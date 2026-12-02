@@ -1,7 +1,5 @@
 import { delay, http, HttpResponse } from 'msw';
 import type { ZodType } from 'zod';
-import comparisonFixture from '../../../shared/fixtures/comparison-six.json';
-import negativeFixture from '../../../shared/fixtures/negative-total.json';
 import partialFixture from '../../../shared/fixtures/import-clean-partial.json';
 import snapshotsFixture from '../../../shared/fixtures/import-snapshots.json';
 import { apiUrl } from '@/shared/api/client';
@@ -11,29 +9,8 @@ import type { Car, Command, Confirmation, Schema } from '@/entities/comparison/c
 import { inputs, isField, overrideInput } from '@/entities/comparison/validation';
 import { losses, partNames, project } from './aggregate';
 import { change } from './commands';
+import { demoCars } from './demo';
 
-const demoPhotos: Record<string, string> = {
-  ToyotaCamry: 'camry-xv50-silver.jpg',
-  Mazda6: 'mazda6-gj.jpg',
-  HondaAccord: 'accord-ix.jpg',
-  ToyotaRAV4: 'rav4-xa40.jpg',
-  'NissanX-Trail': 'x-trail-t32.jpg',
-};
-const seededCars = (comparisonFixture as Car[]).map((car) => {
-  const { listing } = car;
-  const file = demoPhotos[listing.brand + listing.model];
-  if (!file) return car;
-  const image = 'https://assets.example.test/demo/vehicles/' + file;
-  const snapshot = { ...listing, image_url: image, image_urls: [image] };
-  if (listing.model === 'Camry') {
-    snapshot.description_status = 'available';
-    snapshot.description =
-      'Синтетическое описание для демонстрации. Продавец предлагает осмотреть автомобиль по записи.\n\n' +
-      'Дополнительные фотографии и документы можно обсудить при осмотре.\n\n' +
-      'Этот текст используется в локальном режиме сравнения.';
-  }
-  return { ...car, listing: snapshot };
-});
 const cleanCar = partialFixture as Car;
 const snapshots = snapshotsFixture as Schema['ListingSnapshot'][];
 const replayMs = 24 * 60 * 60 * 1000;
@@ -196,14 +173,7 @@ export function mvpHandlers(
   return [
     http.post(apiUrl(config.baseUrl, '/api/session'), () => {
       const token = 'mock-' + crypto.randomUUID();
-      const cars =
-        config.scenario === 'seeded'
-          ? seededCars.slice(0, 5)
-          : config.scenario === 'showcase'
-            ? seededCars
-            : config.scenario === 'negative'
-              ? [negativeFixture as Car]
-              : [];
+      const cars = demoCars(config.scenario);
       save(token, { cars, replay: {}, plans: {} });
       return response({ token, token_type: 'bearer' }, 201);
     }),

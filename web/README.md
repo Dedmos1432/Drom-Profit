@@ -22,13 +22,31 @@ npm run dev
 | 990000905 | Данные источника некорректны |
 | 990000906 | Источник вернул другое объявление |
 
-```powershell
-$env:VITE_API_MODE = 'mock'
-$env:VITE_MOCK_SCENARIO = 'seeded'
-npm run dev
+## Подготовленные сценарии
+
+| Команда | Сценарий | Что откроется |
+| --- | --- | --- |
+| `npm run dev:demo` | `seeded` | Пять автомобилей. Toyota Camry заполнена для проверки всех виджетов |
+| `npm run dev:showcase` | `showcase` | Шесть автомобилей. Nissan X-Trail содержит длинные характеристики и заметку |
+| `npm run dev:empty` | `empty` | Пустое сравнение для новой сессии этого сценария |
+| `npm run dev:negative` | `negative` | Согласованный пример с итогом −50 000 ₽ |
+
+Команды работают в Windows и запускают MSW на origin страницы. Откройте адрес из вывода Vite. Для параллельного запуска добавьте, например, `-- --port 5183`. Сценарий `list-error` доступен через `VITE_MOCK_SCENARIO` при обычном запуске в mock-режиме.
+
+Данные сохраняются при перезагрузке отдельно для каждого сценария и origin. Чтобы заново открыть эталон, используйте отдельный профиль браузера или очистите одну mock-сессию. Для второго способа откройте нужный локальный стенд и выполните в консоли браузера следующий код. Укажите его сценарий в первой строке.
+
+```js
+const scenario = 'seeded'
+const key = 'drom-profit.session.mock.1.0.mock.' + scenario + '.' + encodeURIComponent(location.origin)
+const token = localStorage.getItem(key)
+if (token && /^mock-[a-f\d-]+$/.test(token)) {
+  localStorage.removeItem('drom-profit.mock.1.0.' + scenario + '.' + token)
+  localStorage.removeItem(key)
+  location.reload()
+}
 ```
 
-`seeded` открывает пять автомобилей, `showcase` — шесть, `negative` — пример с итогом −50 000 ₽, `list-error` — ошибку первого чтения с возможностью повтора. Для каждого сценария и origin браузер хранит свою локальную анонимную сессию. Перезагрузка восстанавливает сохранённые данные. Для новой пустой сессии используйте отдельный браузерный профиль.
+Этот сброс затрагивает ключ выбранного сценария и соответствующий mock-агрегат на открытом origin. Реальные сессии используют отдельный ключ.
 
 ## Подключение Core
 
@@ -59,6 +77,7 @@ npm run build
 | `camry-xv50-silver.jpg`        | VistaSunset            | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)   | [Toyota Camry XV50](https://commons.wikimedia.org/wiki/File:2015_Toyota_Camry_Atara_S_Silver_Pearl.jpg)                               |
 | `accord-ix.jpg`                | MooFridge              | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)   | [Honda Accord IX](https://commons.wikimedia.org/wiki/File:2016-2017_Honda_Accord_V6_Touring.jpg)                                      |
 | `mazda6-gj.jpg`                | Tokumeigakarinoaoshima | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)   | [Mazda Atenza GJ, японская версия Mazda 6](<https://commons.wikimedia.org/wiki/File:Mazda_ATENZA_SEDAN_20S_PROACTIVE_(GJ)_front.JPG>) |
+| `kia-optima-jf-2018.jpg` | Throwawayacc222 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [Kia Optima JF 2018](https://commons.wikimedia.org/wiki/File:2018_Kia_Optima_S_front.jpg) |
 | `x-trail-t32.jpg`              | Tokumeigakarinoaoshima | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)   | [Nissan X-Trail T32](<https://commons.wikimedia.org/wiki/File:Silver_Nissan_X-TRAIL_20X_(T32)_front.JPG>)                             |
 | `rav4-xa40.jpg`                | RL GNZLZ               | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) | [Toyota RAV4 XA40](https://commons.wikimedia.org/wiki/File:Toyota_Rav4_2016.jpg)                                                      |
 | `camry-xv50-white.jpg` | Throwawayacc222 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [Camry XV50 спереди](https://commons.wikimedia.org/wiki/File:2016_Toyota_Camry_Exclusive_white_front.jpg) |
