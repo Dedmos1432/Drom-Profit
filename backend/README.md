@@ -1,8 +1,58 @@
 # Drom Profit Core Backend
 
-FastAPI хранит анонимные выборки в PostgreSQL. API использует общий OpenAPI v0.3.0 и согласованные правила расчёта. [OpenAPI](../shared/openapi.yaml) · [Правила расчёта](../docs/calculation-rules.md)
+FastAPI хранит анонимные выборки в PostgreSQL 17.6 и реализует API 1.0.0. [OpenAPI](../shared/openapi.yaml)
 
-## Локальный запуск через Docker Compose
+## Docker Compose для API 1.0.0
+
+Выполняйте команды из `backend/`. Нужны Docker Engine, Compose с поддержкой `gw_priority` и OpenSSL. Первая сборка загружает образы и Python-зависимости. Имена проектов ниже выделены для локальной разработки и тестов. Скрипт создаёт секреты один раз и откажется перезаписывать существующий каталог.
+
+```bash
+mkdir -p .local
+sh prepare-compose.sh dev .local/core-stage51-dev
+sh prepare-compose.sh test .local/core-stage51-test
+
+dev() { docker compose --env-file .local/core-stage51-dev/compose.env -p drom-core-stage51-dev "$@"; }
+test_stack() { docker compose --env-file .local/core-stage51-test/compose.env -p drom-core-stage51-test --profile test "$@"; }
+```
+
+### Разработка и demo API
+
+```bash
+dev build backend
+dev up -d --wait --wait-timeout 60 backend redis api-loopback
+dev exec -T backend python -m app.infra_health backend
+dev exec -T backend python -m app.infra_health redis
+curl -fsS http://127.0.0.1:8000/openapi.json >/dev/null
+```
+
+Миграции применяет одноразовый сервис `migrate`. PostgreSQL healthcheck выполняет аутентифицированный `SELECT 1`. Проверка Backend запрашивает локальный HTTP и сверяет текущую ревизию БД с Alembic head. Проверка Redis выполняет аутентифицированный `PING`. Redis не входит в зависимости готовности API, поэтому сохранённые данные и demo-сценарии доступны при его остановке.
+
+Redis 7.4.8 закреплён по digest и доступен только во внутренней сети проекта. У него нет порта на хосте. ACL разрешает учётной записи Backend только `PING` на этом этапе. Используются выделенный том, AOF с `appendfsync always` и `noeviction`. Контейнер Backend читает URL из `DROM_REDIS_URL_FILE`. Поддерживаются лимиты подключения и команды в `DROM_REDIS_CONNECT_TIMEOUT_MS` и `DROM_REDIS_COMMAND_TIMEOUT_MS`. `DROM_REDIS_NAMESPACE` зарезервирован для следующего этапа.
+
+### G2a и HTTP lifecycle
+
+```bash
+test_stack up -d --wait --wait-timeout 60 postgres-test redis-test
+test_stack build tests
+test_stack exec -T postgres-test postgres --version
+test_stack run --rm --no-deps tests python -m app.infra_health redis
+test_stack run --rm --no-deps tests python -m pytest -q -p no:cacheprovider \
+  tests/test_migrations.py tests/test_money_migration.py tests/test_core_schema.py \
+  tests/test_core_http.py
+```
+
+Тестовый контейнер подключается к `drom_profit_test` по loopback в сетевом пространстве `postgres-test`. PostgreSQL хранит тестовые данные в tmpfs, pytest выделяет отдельную схему каждому тесту. Redis для тестов использует отдельную внутреннюю сеть, учётные данные и отдельный том.
+
+### Остановка
+
+```bash
+dev down
+test_stack down
+```
+
+Эти команды адресуют только указанные проекты и сохраняют именованные тома. При остановке тестового PostgreSQL его временные данные исчезают.
+
+## Первоначальный MVP · историческая справка
 
 На Linux нужен Docker Engine со сборщиком образов. На Windows и macOS используйте Docker Desktop. В Windows выберите режим Linux containers. Для публикации портов нужен Engine с поддержкой приоритета шлюза сети. Конфигурация проверена на Engine 29. Compose **2.33.1 или новее** поддерживает используемый параметр `gw_priority`. Версии сервера и Compose показывают `docker version` и `docker compose version`.
 

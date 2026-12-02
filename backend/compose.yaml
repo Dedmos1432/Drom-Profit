@@ -3,23 +3,39 @@ x-postgres: &postgres
   image: postgres:17.6-bookworm
   pull_policy: ${DROM_POSTGRES_PULL_POLICY:-missing}
   healthcheck:
-    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U drom -d \"$$POSTGRES_DB\""]
+    test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -X -h 127.0.0.1 -U drom -d \"$$POSTGRES_DB\" -Atqc 'SELECT 1'"]
     interval: 3s
     timeout: 3s
     retries: 15
+
+x-redis: &redis
+  image: redis:7.4.8-bookworm@sha256:3e0669e42d4fe421c9dea0ba5fbc04d336b80b4f32a6c7d25bee3a1d089288a1
+  pull_policy: ${DROM_REDIS_PULL_POLICY:-missing}
+  command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+  mem_limit: 192m
+  secrets: [redis_acl, redis_url]
+  healthcheck:
+    test:
+      - CMD-SHELL
+      - |
+        url=$$(cat /run/secrets/redis_url) &&
+        rest=$${url#redis://drom:} &&
+        [ "$$(REDISCLI_AUTH="$${rest%%@*}" redis-cli --user drom --raw ping)" = PONG ]
+    interval: 5s
+    timeout: 2s
+    retries: 3
 
 x-app: &app
   image: ${COMPOSE_PROJECT_NAME}-backend:local
   pull_policy: never
   networks: [database]
-  environment:
+  environment: &app-environment
     DROM_DATABASE_URL: postgresql+psycopg://drom@postgres:5432/drom_profit
     PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD locally}
     DROM_DB_POOL_SIZE: ${DROM_DB_POOL_SIZE:-10}
     DROM_DB_MAX_OVERFLOW: ${DROM_DB_MAX_OVERFLOW:-5}
     DROM_CORS_ORIGINS: ${DROM_CORS_ORIGINS:-}
     DROM_LISTINGS_SOURCE: ${DROM_LISTINGS_SOURCE:-demo}
-    DROM_LISTINGS_EXTRA_FIXTURE: ${DROM_LISTINGS_EXTRA_FIXTURE:-}
   volumes: &shared
     - type: bind
       source: ../shared
@@ -61,6 +77,14 @@ services:
 
   backend:
     <<: *app
+    networks: [database, redis-private]
+    secrets: [redis_url]
+    environment:
+      <<: *app-environment
+      DROM_REDIS_URL_FILE: /run/secrets/redis_url
+      DROM_REDIS_CONNECT_TIMEOUT_MS: ${DROM_REDIS_CONNECT_TIMEOUT_MS:-250}
+      DROM_REDIS_COMMAND_TIMEOUT_MS: ${DROM_REDIS_COMMAND_TIMEOUT_MS:-500}
+      DROM_REDIS_NAMESPACE: ${DROM_REDIS_NAMESPACE:-demo}
     build:
       context: .
       target: runtime
@@ -70,11 +94,26 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "from http.client import HTTPConnection; c=HTTPConnection('127.0.0.1',8000,timeout=2); c.request('GET','/openapi.json'); assert c.getresponse().status==200"]
+      test: ["CMD", "python", "-m", "app.infra_health", "backend"]
       interval: 10s
       timeout: 4s
       retries: 5
       start_period: 5s
+
+  redis:
+    <<: *redis
+    networks: [redis-private]
+    volumes:
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis_data:/data
+
+  redis-test:
+    <<: *redis
+    profiles: [test]
+    networks: [test-redis]
+    volumes:
+      - ./redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis_test_data:/data
 
   postgres-test:
     <<: *postgres
@@ -83,7 +122,7 @@ services:
       POSTGRES_USER: drom
       POSTGRES_DB: drom_profit_test
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD locally}
-    networks: [test-database]
+    networks: [test-database, test-redis]
     tmpfs: [/var/lib/postgresql/data]
 
   tests:
@@ -97,6 +136,7 @@ services:
       postgres-test:
         condition: service_healthy
     network_mode: service:postgres-test
+    secrets: [redis_url]
     environment:
       DROM_TEST_DATABASE_URL: postgresql+psycopg://drom@127.0.0.1:5432/drom_profit_test
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD locally}
@@ -104,6 +144,8 @@ services:
       DROM_DB_MAX_OVERFLOW: ${DROM_DB_MAX_OVERFLOW:-5}
       DROM_LOAD_ROUNDS: ${DROM_LOAD_ROUNDS:-5}
       DROM_LISTINGS_SOURCE: demo
+      DROM_REDIS_URL_FILE: /run/secrets/redis_url
+      DROM_REDIS_NAMESPACE: test
     volumes: *shared
 
   api-loopback:
@@ -151,5 +193,16 @@ networks:
     internal: true
   test-database:
     internal: true
+  redis-private:
+    internal: true
+  test-redis:
+    internal: true
 volumes:
   postgres_data:
+  redis_data:
+  redis_test_data:
+secrets:
+  redis_acl:
+    file: ${DROM_COMPOSE_REDIS_ACL_FILE:-.local/redis.acl}
+  redis_url:
+    file: ${DROM_COMPOSE_REDIS_URL_FILE:-.local/redis.url}

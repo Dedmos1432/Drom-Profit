@@ -11,3 +11,5 @@ venv/
 .env.*
 !.env.example
 /HANDOFF.md
+
+/.local/
