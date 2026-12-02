@@ -1,27 +1,31 @@
 # Drom Profit — фиксация контракта и рабочие ветки
 
-## Статус кандидата
+## Зафиксированная версия
 
-База G0 — `origin/main` на `b75ea2e189cebd70136e8a3031b95155b95f6a99`. Исходный Android — `origin/review/android-integration` на `e0dee67fc1063b601cd888e9ef8cc3bf8baadc24`. В `chore/mvp-contract` хранится один кандидат OpenAPI 1.0.0 вместе со схемами, документацией и векторами. `integration/mvp-next` до G1 является предварительной интеграционной основой. Развёртывание обновлённого MVP требует реализации и приёмки.
+База G0 — `origin/main` на `b75ea2e189cebd70136e8a3031b95155b95f6a99`. Исходный Android — `origin/review/android-integration` на `e0dee67fc1063b601cd888e9ef8cc3bf8baadc24`. Согласованный снимок OpenAPI 1.0.0, схем и векторов опубликован в `chore/mvp-contract` на `e0635f19701d6737cf28b90f22d3a06ea16591d7`. `integration/mvp-next` — основа разработки. Развёртывание обновлённого MVP требует реализации и приёмки.
 
 Актуальные источники — [продукт 1.1](product-specification.md), [техническая спецификация](technical-specification.md), [данные](data-model.md), [Parser–Core](parser-core.md), [Redis](redis-operations.md), [OpenAPI](../shared/openapi.yaml) и [синтетические fixtures](../shared/fixtures/README.md). [Закрытие REV-01–16](technical-review-resolution.md) описывает подготовку пакета. Для Web сверяйтесь с финальной Figma «Drom Profit — MVP Design (Copy)» и [закрытием A01–A20](../reference/Drom-Profit-Figma-Audit-Resolution.md). Ссылку на командную копию Figma закрепляет Web / Team Lead. [План реализации](implementation-plan.md)
 
 Прежние `docs/MVP.md`, `docs/architecture.md`, `docs/calculation-rules.md`, прежние интеграционный бэклог и runbook, аудиты и release/demo заметки описывают путь первоначального MVP. Документация текущего кода в `backend/`, `web/` и Android review содержит команды и свойства реализации API 0.3.0. Для запуска первоначального MVP используйте [снимок GitHub main](https://github.com/Dedmos1432/Drom-Profit/tree/b75ea2e189cebd70136e8a3031b95155b95f6a99).
 
-## G1 и готовность владельцев
+## Решение Team Lead по G1
 
-Для фиксации запишите подтверждения всех владельцев на один commit кандидата. Сверьте статические векторы, TS codegen и compile smoke, Kotlin DTO, Redis fail-closed, порядок replay и план миграций. Kotlin должен подтвердить сериализацию и декодирование новых общих векторов, включая token + token_type, типизированные 409, строгие Long, nullable/omit и Decimal как число. Используйте синтетические данные и изолированное окружение. [Команды контрактных проверок](../tools/README.md)
+02.12.2026 Team Lead подтвердил согласование технического контракта разработчиками. **G1 закрыт для текущей итерации Web и Core Backend.** Они начинают параллельно на одной интеграционной основе и используют согласованный OpenAPI 1.0.0, продукт 1.1, Parser–Core, Redis-архитектуру и общие fixtures.
 
-При подготовке веток подтверждения владельцев и результат Kotlin DTO 1.0.0 не представлены. Пока G1 открыт, команды ниже отложены и зависимая реализация не начинается. Доступны подготовка инструментов, тестовых стендов и проверка состава Android.
+**Kotlin DTO 1.0.0 пока не проверены.** Проверка перенесена на этап возобновления Android и больше не блокирует старт Web и Core Backend. При возобновлении Android нужно подтвердить сериализацию и декодирование новых общих векторов, включая token + token_type, типизированные 409, строгие Long, nullable/omit и Decimal как число. Используйте синтетические данные и изолированное окружение. [Команды контрактных проверок](../tools/README.md)
 
-| Владелец | Рабочая ветка | Первые задачи после G1 |
+| Владелец | Рабочая ветка | Статус и первые задачи |
 | --- | --- | --- |
-| №1 Web / Team Lead, Xolopenya | `feature/mvp-next-web` | W1: типы, MSW, общий fixture adapter и API/cache/revision |
-| №2 Android, Dedmos | `feature/mvp-next-android` | A2: Kotlin DTO, Retrofit, авторизация, revision и replay |
-| №3 Core Backend | `feature/mvp-next-backend` | B1 и B7: модель PostgreSQL, атомарность и replay |
-| №4 Listing Import | `feature/mvp-next-import` | P1 и P3: typed adapter, demo fixtures и обработка ошибок |
+| №1 Web / Team Lead, Xolopenya | `feature/mvp-next-web` | Старт сейчас. W1: TS codegen, MSW, общие fixtures и API/cache/revision. |
+| №3 Core Backend | `feature/mvp-next-backend` | Старт сейчас. B1 и B7: модель PostgreSQL, атомарность и replay. Для сценария импорта на первом этапе используется согласованный демонстрационный provider. |
+| №4 Listing Import | `feature/mvp-next-import` | Ветка создана для следующего этапа. Обновление модуля и задачи P1/P3 отложены. |
+| №2 Android, Dedmos | `feature/mvp-next-android` | Ветка создана для следующего этапа. Разработка отложена. При возобновлении проверить Kotlin DTO 1.0.0 и продолжить A2. |
 
-## Создание веток после G1
+## Общая основа рабочих веток
+
+Коммит в `integration/mvp-next`, который фиксирует это решение G1, — общая стартовая точка четырёх веток. Право начать работу на текущем этапе относится к Web и Core Backend.
+
+### Порядок первичного создания веток
 
 Team Lead отмечает подтверждённый SHA интеграционной основы. В PowerShell укажите этот SHA переменной `$approvedBase` и выполните команды. Проверки останавливают создание, если основа изменилась или имя уже занято.
 

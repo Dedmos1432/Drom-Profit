@@ -1,8 +1,8 @@
 # Дром Профит
 
-## Обновлённый MVP · кандидат
+## Обновлённый MVP · старт разработки Web и Core Backend
 
-Ветка `chore/mvp-contract` содержит спецификацию 1.1 и кандидат OpenAPI для API 1.0.0. `integration/mvp-next` служит предварительной основой интеграции. Формальная фиксация контракта (G1) требует подтверждений четырёх владельцев и Kotlin DTO smoke. До G1 можно готовить изолированные стенды. Текущий код обслуживает API 0.3.0. Для развёртывания обновлённого MVP нужны реализация и приёмка.
+Team Lead подтвердил согласование OpenAPI 1.0.0. G1 закрыт для параллельного старта Web и Core Backend от `integration/mvp-next`. Web начинает с MSW и общих fixtures, Core Backend — с согласованным демонстрационным provider. Android и обновление Listing Import отложены. Kotlin DTO 1.0.0 пока не проверены. Проверка перенесена на возобновление Android. Текущий код обслуживает API 0.3.0. Для развёртывания обновлённого MVP нужны реализация и приёмка.
 
 - [Требования продукта и 50 критериев](docs/product-specification.md) · [Техническая спецификация](docs/technical-specification.md) · [План](docs/implementation-plan.md)
 - [OpenAPI](shared/openapi.yaml) · [Parser–Core](docs/parser-core.md) · [PostgreSQL](docs/data-model.md) · [Redis](docs/redis-operations.md)
