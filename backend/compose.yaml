@@ -45,7 +45,7 @@ x-app: &app
         create_host_path: false
 
 x-loopback: &loopback
-  image: python:3.14.0-slim-bookworm
+  image: python:3.14.10-slim-bookworm
   pull_policy: missing
   user: "10001:10001"
   read_only: true

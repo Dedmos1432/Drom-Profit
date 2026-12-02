@@ -4,7 +4,7 @@ Core Backend Drom Profit обслуживает анонимные выборк�
 
 ## Стек
 
-Python 3.14.0, FastAPI, Pydantic 2, SQLAlchemy 2, Psycopg 3, PostgreSQL 17.6, Alembic и Redis 7.4.8. Зависимости устанавливаются из [requirements.txt](requirements.txt) и [requirements-dev.txt](requirements-dev.txt).
+Python 3.14.10, FastAPI, Pydantic 2, SQLAlchemy 2, Psycopg 3, PostgreSQL 17.6, Alembic и Redis 7.4.8. Зависимости устанавливаются из [requirements.txt](requirements.txt) и [requirements-dev.txt](requirements-dev.txt).
 
 ## Структура проекта
 
