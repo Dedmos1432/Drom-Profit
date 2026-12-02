@@ -151,7 +151,7 @@ def test_synthetic_source_failure_wire(db_url, failure, status):
         assert client.get("/api/cars", headers=auth).json() == []
 
 
-def test_cors_preflight_and_safe_errors(db_url, monkeypatch):
+def test_cors_preflight_and_safe_errors(db_url, monkeypatch, caplog):
     from app.services.demo_adapter import DemoParser
 
     class CrashingSource(DemoParser):
@@ -160,7 +160,7 @@ def test_cors_preflight_and_safe_errors(db_url, monkeypatch):
 
     origin = "http://localhost:5173"
     monkeypatch.setenv("DROM_CORS_ORIGINS", origin)
-    with TestClient(create_app(db_url, importer=CrashingSource()), raise_server_exceptions=False) as client:
+    with TestClient(create_app(db_url, importer=CrashingSource())) as client:
         for method in ("PUT", "DELETE"):
             for allowed in (True, False):
                 preflight = client.options("/api/cars/example", headers={
@@ -188,6 +188,9 @@ def test_cors_preflight_and_safe_errors(db_url, monkeypatch):
             assert set(reply.headers["Access-Control-Expose-Headers"].split(", ")) == {
                 "Cache-Control", "Retry-After", "WWW-Authenticate",
             }
+    assert "synthetic internal details" not in caplog.text
+    assert sum(record.getMessage() == "request_failed exception_type=RuntimeError"
+               for record in caplog.records) == 2
 
 
 def test_retry_after_is_persisted_and_exposed(db_url, settings, monkeypatch):

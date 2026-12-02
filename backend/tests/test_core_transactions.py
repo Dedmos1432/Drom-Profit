@@ -287,7 +287,8 @@ def test_response_lost_after_commit_replays_on_another_connection(client, header
     assert row_count(sql_engine, "operation_replays") == 2
 
 
-def test_import_replay_rechecks_tombstone_after_concurrent_delete(client, headers):
+@pytest.mark.parametrize("reuse_expired_key", [False, True])
+def test_import_replay_rechecks_tombstone_after_concurrent_delete(client, headers, sql_engine, reuse_expired_key):
     key = str(uuid4())
     car = import_car(client, headers, key=key)
     token = command(client, headers, car, "DELETE").json()["confirmation"]["confirmation_token"]
@@ -308,12 +309,23 @@ def test_import_replay_rechecks_tombstone_after_concurrent_delete(client, header
             try:
                 assert replay_read.wait(timeout=5)
                 assert command(client, headers, car, "DELETE", token=token).status_code == 204
+                if reuse_expired_key:
+                    with sql_engine.begin() as conn:
+                        conn.execute(text("UPDATE operation_replays SET expires_at = clock_timestamp() "
+                                          "WHERE operation_key = :key"), {"key": key})
+                    replacement = import_car(client, headers, key=key)
+                    assert replacement["id"] != car["id"]
             finally:
                 resume.set()
             replay = pending.result(timeout=5)
     finally:
         event.remove(engine, "after_cursor_execute", pause_replay)
-    assert (replay.status_code, replay.json()["code"]) == (409, "replay_invalidated")
+    if reuse_expired_key:
+        assert replay.status_code == 201
+        assert replay.json() == replacement
+        assert client.get("/api/cars", headers=headers).json() == [replacement]
+    else:
+        assert (replay.status_code, replay.json()["code"]) == (409, "replay_invalidated")
 
 
 def test_waiting_mutation_does_not_hold_import_key_gate(client, headers, sql_engine):

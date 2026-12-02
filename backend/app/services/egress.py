@@ -84,6 +84,8 @@ class Budget:
         before = monotonic()
         sleep(delay)
         self.wait_left -= monotonic() - before
+        if self.wait_left <= 0:
+            raise unavailable()
 
 
 @dataclass(frozen=True)

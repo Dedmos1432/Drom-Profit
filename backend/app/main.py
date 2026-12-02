@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 import logging
 from os import environ
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -67,7 +67,17 @@ def create_app(db_url=None, importer=None) -> FastAPI:
 
     @app.middleware("http")
     async def no_store(request, call_next):
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            # Starlette re-raises errors handled by its top-level 500 handler.
+            # Keep DB diagnostics and provider details out of the server log.
+            logging.getLogger("uvicorn.error").error("request_failed exception_type=%s", type(exc).__name__)
+            headers = {"Vary": "Origin"}
+            if request.headers.get("origin") in origins:
+                headers["Access-Control-Allow-Origin"] = request.headers["origin"]
+                headers["Access-Control-Expose-Headers"] = ", ".join(exposed_headers)
+            response = JSONResponse({"code": "internal_error", "message": "Внутренняя ошибка сервера"}, 500, headers)
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -107,14 +117,6 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                     reason = "invalid_negative"
             errors.append({"field": safe_field(field), "reason": reason, "message": "Проверьте поле"})
         return JSONResponse({"code": code, "message": "Проверьте поля запроса", "field_errors": errors}, 422)
-
-    @app.exception_handler(Exception)
-    async def server_error(request: Request, _exc):
-        headers = {"Cache-Control": "no-store", "Vary": "Origin"}
-        if request.headers.get("origin") in origins:
-            headers["Access-Control-Allow-Origin"] = request.headers["origin"]
-            headers["Access-Control-Expose-Headers"] = ", ".join(exposed_headers)
-        return JSONResponse({"code": "internal_error", "message": "Внутренняя ошибка сервера"}, 500, headers)
 
     app.include_router(router)
     return app

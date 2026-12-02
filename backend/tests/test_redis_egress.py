@@ -16,6 +16,7 @@ from redis.exceptions import NoPermissionError, TimeoutError as RedisTimeout
 from app.errors import APIError
 from app.main import create_app
 from app.redis_connection import RedisSettings
+from app.services import egress
 from app.services.egress import Budget, EgressCoordinator, Policy
 from app.services.listing_cache import ListingCache
 from core_http_helpers import SNAPSHOTS
@@ -244,6 +245,27 @@ def test_wait_and_command_deadlines(gate):
     rejected(short.reserve, lease)
     assert short.client.pttl(short.keys[1]) == -2
     short.release(lease)
+
+
+def test_late_wakeup_exhausts_flight_wait_budget(gate, monkeypatch):
+    short = EgressCoordinator(gate.cache, replace(gate.policy, scope=f"test-{uuid4().hex}",
+                                                  wait_ms=100, operation_ms=5000))
+    seed(short)
+    held = flight(short)
+    elapsed = 0
+
+    def resume_late(delay):
+        nonlocal elapsed
+        assert delay == 0.05
+        short.release(held)
+        elapsed += 1
+
+    monkeypatch.setattr(egress, "monotonic", lambda: monotonic() + elapsed)
+    monkeypatch.setattr(egress, "sleep", resume_late)
+    rejected(short.snapshot, target(), lambda _: pytest.fail("No fetch after the wait budget expires"))
+    assert elapsed == 1
+    assert short.client.pttl(held.key) == short.client.pttl(short.keys[1]) == -2
+    assert state(short)["status"] == "ready"
 
 
 def test_known_unsent_can_close_slot_after_deadline(gate):

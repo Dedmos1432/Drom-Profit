@@ -190,22 +190,23 @@ def _replay_result(row, fingerprint):
 
 def _historical(db, sid, key, fingerprint):
     row = _live_replay(db, sid, key)
-    if row is None:
-        return None
-    _check_fingerprint(row, fingerprint)
-    if row["status_code"] == 204 or row["state"] == "invalidated":
-        return _replay_result(row, fingerprint)
-    # Lock car before key gate even on the replay path. DELETE can win either side.
-    exists = db.scalar(select(s.cars.c.id).where(s.cars.c.id == row["car_id"], s.cars.c.session_id == sid)
-                       .with_for_update(read=True))
-    row = _live_replay(db, sid, key)
-    if row is None:
+    while row is not None:
+        _check_fingerprint(row, fingerprint)
+        if row["status_code"] == 204 or row["state"] == "invalidated":
+            return _replay_result(row, fingerprint)
+        # Lock the car before checking the replay again. DELETE can win either side.
+        car_id = row["car_id"]
+        exists = db.scalar(select(s.cars.c.id).where(s.cars.c.id == car_id, s.cars.c.session_id == sid)
+                           .with_for_update(read=True))
+        row = _live_replay(db, sid, key)
+        if row is not None and row["car_id"] == car_id:
+            result = _replay_result(row, fingerprint)
+            if not exists:
+                raise not_found()
+            return result
+        # An expired key may now refer to another car. Release the old lock first.
         db.rollback()
-        return None
-    result = _replay_result(row, fingerprint)
-    if not exists:
-        raise not_found()
-    return result
+    return None
 
 
 def _lease(db, sid, key, fingerprint):
