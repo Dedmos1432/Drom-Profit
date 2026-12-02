@@ -14,6 +14,7 @@ from . import store
 from .domain import DomainError
 from .db import make_engine, session_for
 from .errors import APIError
+from .http_support import safe_field
 from .redis_connection import RedisSettings
 from .routes import router
 from .services.demo_adapter import DemoParser, ImportAdapter
@@ -57,11 +58,12 @@ def create_app(db_url=None, importer=None) -> FastAPI:
     origins = [v.strip() for v in environ.get("DROM_CORS_ORIGINS", "").split(",") if v.strip()]
     if "*" in origins:
         raise ValueError("DROM_CORS_ORIGINS требует список точных origins")
+    exposed_headers = ["Retry-After", "WWW-Authenticate", "Cache-Control"]
     app.add_middleware(CORSMiddleware, allow_origins=origins,
                        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
                        allow_headers=["Authorization", "Content-Type", "Idempotency-Key",
                                       "X-Car-Revision", "X-Confirmation-Token"],
-                       expose_headers=["Retry-After", "WWW-Authenticate", "Cache-Control"])
+                       expose_headers=exposed_headers)
 
     @app.middleware("http")
     async def no_store(request, call_next):
@@ -103,7 +105,7 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 code = "validation_error" if _request.url.path.endswith("/bargain") else "amount_out_of_range"
                 if error["type"] == "greater_than_equal":
                     reason = "invalid_negative"
-            errors.append({"field": field[:200] or "body", "reason": reason, "message": "Проверьте поле"})
+            errors.append({"field": safe_field(field), "reason": reason, "message": "Проверьте поле"})
         return JSONResponse({"code": code, "message": "Проверьте поля запроса", "field_errors": errors}, 422)
 
     @app.exception_handler(Exception)
@@ -111,6 +113,7 @@ def create_app(db_url=None, importer=None) -> FastAPI:
         headers = {"Cache-Control": "no-store", "Vary": "Origin"}
         if request.headers.get("origin") in origins:
             headers["Access-Control-Allow-Origin"] = request.headers["origin"]
+            headers["Access-Control-Expose-Headers"] = ", ".join(exposed_headers)
         return JSONResponse({"code": "internal_error", "message": "Внутренняя ошибка сервера"}, 500, headers)
 
     app.include_router(router)

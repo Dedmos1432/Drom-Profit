@@ -2,10 +2,15 @@
 
 from uuid import uuid4
 
+from contract_http_helpers import ContractHTTP, OPERATIONS
 from core_http_helpers import SNAPSHOTS, command, command_headers, import_car
 
 
-def test_complete_car_lifecycle(client, headers):
+def test_complete_car_lifecycle(client):
+    client = ContractHTTP(client)
+    session = client.post("/api/session")
+    assert session.status_code == 201
+    headers = {"Authorization": f"Bearer {session.json()['token']}"}
     assert client.get("/api/cars", headers=headers).json() == []
     imported = import_car(client, headers)
     car = imported
@@ -62,9 +67,11 @@ def test_complete_car_lifecycle(client, headers):
     reply = command(client, headers, car, "DELETE", token=confirmation["confirmation_token"])
     assert reply.status_code == 204 and reply.content == b""
     assert client.get("/api/cars", headers=headers).json() == []
+    assert client.operations == set(OPERATIONS)
 
 
 def test_replay_precedes_revision_and_tombstones(client, headers):
+    client = ContractHTTP(client)
     import_key = str(uuid4())
     car = import_car(client, headers, key=import_key)
     key = str(uuid4())

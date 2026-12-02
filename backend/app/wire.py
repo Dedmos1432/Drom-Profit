@@ -1,6 +1,6 @@
 """Strict HTTP DTOs for the MVP 1.0 wire contract."""
 from typing import Annotated, Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
 
 
 class WireModel(BaseModel):
@@ -71,7 +71,16 @@ class Session(WireModel):
 
 
 class OverrideInput(WireModel):
-    value: Annotated[str, Field(min_length=1, max_length=500)] | int | Annotated[float, Field(ge=0, le=1000000000)]
+    # Keep integer tokens as int for field-specific validation. JSON Schema number covers both.
+    value: Annotated[
+        Annotated[str, Field(min_length=1, max_length=500)]
+        | Annotated[int, Field(ge=0, le=1_000_000_000)]
+        | Annotated[float, Field(ge=0, le=1_000_000_000)],
+        WithJsonSchema({"oneOf": [
+            {"type": "string", "minLength": 1, "maxLength": 500},
+            {"type": "number", "minimum": 0, "maximum": 1_000_000_000},
+        ], "x-field-rules": "override-fields.json"}),
+    ]
     comment: Annotated[str, Field(min_length=1, max_length=4000)] | None = None
 
 
@@ -300,7 +309,7 @@ class CarDetail(WireModel):
     created_at: Annotated[str, Field(pattern='Z$', json_schema_extra={'format': 'date-time'})]
     listing: ListingSnapshot
     effective_characteristics: Characteristics
-    overrides: list[Override]
+    overrides: list[Annotated[Override, Field(discriminator="field")]]
     report_url: Annotated[str, Field(min_length=1, max_length=2048, pattern='^https?://', json_schema_extra={'format': 'uri'})] | None
     accident_status: Literal['unchecked', 'clear', 'found']
     accidents: list[Accident]
