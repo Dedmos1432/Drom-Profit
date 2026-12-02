@@ -97,7 +97,7 @@
   },
   "typography": {
     "family": {
-      "ui": { "$type": "fontFamily", "$value": "system-ui, Arial, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif" }
+      "ui": { "$type": "fontFamily", "$value": "Roboto, Arial, 'Segoe UI', system-ui, 'Helvetica Neue', sans-serif" }
     },
     "weight": {
       "regular": { "$type": "fontWeight", "$value": 400 },

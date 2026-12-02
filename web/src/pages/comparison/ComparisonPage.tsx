@@ -1,153 +1,232 @@
-import { useRef } from 'react';
-import { Link } from 'react-router';
-import { useComparison } from '@/entities/comparison/api';
-import { useCars } from '@/entities/vehicle/api';
-import { useComparisonSelection } from '@/features/select-for-comparison/ComparisonSelection';
-import { ApiError } from '@/shared/api/client';
-import {
-  Alert,
-  Badge,
-  Breadcrumbs,
-  Button,
-  EmptyState,
-  ErrorState,
-  Inline,
-  PageHeader,
-  Spinner,
-  Stack,
-} from '@/shared/ui';
-import { comparisonColumns } from '@/widgets/comparison-table/columns';
+import { CarFront } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import type { Car } from '@/entities/comparison/contract';
+import { carName, carPlace } from '@/entities/comparison/presentation';
+import type { Entry } from '@/entities/comparison/presentation';
+import { useCars } from '@/entities/comparison/useCars';
+import { importError, useWrite } from '@/entities/comparison/useWrite';
+import { Alert, Button, ErrorState, Input, Modal, Spinner } from '@/shared/ui';
 import { ComparisonTable } from '@/widgets/comparison-table/ComparisonTable';
-import { ComparisonWarnings } from '@/widgets/comparison-table/ComparisonWarnings';
+import {
+  DescriptionDialog,
+  OperationDialog,
+  ReportDialog,
+} from '@/widgets/car-records/RecordDialogs';
+import { RecordsDialog } from '@/widgets/car-records/RecordsDialog';
+import styles from './ComparisonPage.module.css';
+
+type Target = Entry | 'description' | 'report' | 'remove';
 
 export default function ComparisonPage() {
-  const selection = useComparisonSelection();
-  const cars = useCars(true);
-  const available = new Set(cars.data?.map(({ id }) => id));
-  const ids = selection.ids.filter((id) => available.has(id));
-  const missing = selection.ids.length - ids.length;
-  const loadingCars = cars.isFetching;
-  const carsReady = cars.isSuccess && !loadingCars && !cars.isPaused;
-  const comparison = useComparison(ids, carsReady);
-  const change = useRef<HTMLAnchorElement>(null);
-  const error = comparison.error;
-  const missingCar = error instanceof ApiError && error.status === 404;
+  const query = useCars();
+  const cars = query.data ?? [];
+  const importer = useWrite(query.write, query.refresh);
+  const writer = useWrite(query.write, query.refresh);
+  const { control, handleSubmit, reset } = useForm({ defaultValues: { url: '' } });
+  const [dialog, setDialog] = useState<{ id: string; target: Target }>();
+  const [announcement, setAnnouncement] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const car = cars.find((entry) => entry.id === dialog?.id);
+  const target = dialog?.target;
 
-  async function retry() {
-    if (!missingCar) {
-      await comparison.refetch({ cancelRefetch: false });
-      return;
-    }
-    const latest = await cars.refetch({ cancelRefetch: false });
-    if (latest.isSuccess && ids.every((id) => latest.data.some((car) => car.id === id))) {
-      await comparison.refetch({ cancelRefetch: false });
+  function close() {
+    writer.clear();
+    setDialog(undefined);
+    if (target === 'report' && car) {
+      requestAnimationFrame(() => {
+        if (document.activeElement !== document.body) return;
+        const label = 'Управлять ссылкой на отчёт · ' + carName(car);
+        const button = Array.from(scrollRef.current?.querySelectorAll('button') ?? []).find(
+          (action) => action.getAttribute('aria-label') === label,
+        );
+        (button ?? inputRef.current)?.focus({ preventScroll: true });
+      });
     }
   }
 
-  function content() {
-    if (loadingCars) return <Spinner label="Проверяем состав сравнения…" />;
-    if (!carsReady)
-      return (
-        <ErrorState
-          title="Не удалось загрузить выборку"
-          description="Повторите запрос, чтобы проверить доступность выбранных автомобилей."
-          action={
-            <Button onClick={() => void cars.refetch({ cancelRefetch: false })}>
-              Повторить загрузку
-            </Button>
-          }
-        />
-      );
-
-    if (ids.length < 2)
-      return (
-        <EmptyState
-          title={
-            ids.length === 0
-              ? 'Автомобили для сравнения не выбраны'
-              : 'Для сравнения нужен ещё один автомобиль'
-          }
-          description="Выберите в своей выборке два или больше автомобилей."
-          action={<Link to="/">Вернуться в выборку</Link>}
-        />
-      );
-
-    if (comparison.isFetching) return <Spinner label="Обновляем результаты сравнения…" />;
-    if (comparison.isError || comparison.isPaused || !comparison.data)
-      return (
-        <ErrorState
-          title={
-            missingCar
-              ? 'Один или несколько автомобилей недоступны'
-              : 'Не удалось загрузить сравнение'
-          }
-          description={
-            missingCar
-              ? 'Проверьте состав сравнения и повторите запрос.'
-              : error instanceof ApiError && error.kind === 'invalid_response'
-                ? 'Сервер вернул некорректное сравнение.'
-                : 'Повторите запрос, чтобы получить актуальные показатели.'
-          }
-          action={<Button onClick={() => void retry()}>Повторить запрос</Button>}
-        />
-      );
-
-    const result = comparison.data;
-    const columns = comparisonColumns(cars.data ?? [], result.items);
-    return (
-      <Stack>
-        {result.provisional && (
-          <Inline>
-            <Badge tone="warning">Предварительное сравнение</Badge>
-          </Inline>
-        )}
-        <ComparisonWarnings result={result} columns={columns} />
-        <p>
-          Затраты на приобретение включают цену и учтённые вложения. Для сравнения мы учитываем вашу
-          оценку преимуществ. Разница показана относительно минимальной скорректированной стоимости.
-        </p>
-        <ComparisonTable
-          columns={columns}
-          result={result}
-          onExclude={(id) => {
-            change.current?.focus({ preventScroll: true });
-            selection.select(id, false);
-          }}
-        />
-      </Stack>
+  function deleteCar(selected: Car) {
+    void writer.submit(
+      {
+        route: '/api/cars/{car_id}',
+        method: 'delete',
+        params: { car_id: selected.id },
+      },
+      selected.revision,
+      () => {
+        setAnnouncement('Автомобиль удалён: ' + carName(selected));
+        close();
+        requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+      },
     );
   }
 
+  function open(selected: Car, target: Target) {
+    if (writer.pending || writer.plan) return;
+    writer.clear();
+    setDialog({ id: selected.id, target });
+    if (target === 'remove') deleteCar(selected);
+  }
+
+  const invalidLink =
+    importer.error?.code === 'invalid_url' || importer.error?.code === 'unsupported_source';
+  const empty = !cars.length && !query.isPending && !query.isError;
   return (
-    <Stack gap="roomy">
-      <Breadcrumbs
-        items={[
-          { label: 'Моя выборка', link: <Link to="/">Моя выборка</Link> },
-          { label: 'Сравнение' },
-        ]}
-      />
-      <PageHeader
-        title="Сравнение автомобилей"
-        description={carsReady ? <span role="status">В сравнении · {ids.length}</span> : undefined}
-        actions={
-          <Link ref={change} to="/">
-            Изменить состав
-          </Link>
-        }
-      />
-      {carsReady && missing > 0 && (
-        <Alert tone="warning" title="Часть выбранных автомобилей недоступна">
-          <Stack gap="tight">
-            <p>В сравнении участвуют автомобили, которые остались в вашей выборке.</p>
-            <div>
-              <Button variant="secondary" onClick={() => selection.retain(ids)}>
-                Убрать недоступные из состава
+    <section className={styles.page}>
+      <h1>Сравнение автомобилей</h1>
+      <p className={styles.intro}>
+        Добавляйте автомобили по ссылке и сравнивайте их с учётом состояния и необходимых вложений
+      </p>
+      <form
+        className={styles.import}
+        noValidate
+        onSubmit={(event) => {
+          void handleSubmit(({ url }) => {
+            if (!url.trim()) return;
+            void importer.submit(
+              { route: '/api/cars/import', method: 'post', body: { url: url.trim() } },
+              undefined,
+              (result) => {
+                if (!result) return;
+                reset();
+                setAnnouncement(carName(result) + ' добавлен в сравнение');
+                requestAnimationFrame(() => {
+                  const scroll = scrollRef.current;
+                  const column = Array.from(
+                    scroll?.querySelectorAll<HTMLElement>('[data-car-id]') ?? [],
+                  ).find((header) => header.dataset.carId === result.id);
+                  if (!scroll || !column) return;
+                  const viewport = scroll.getBoundingClientRect();
+                  const bounds = column.getBoundingClientRect();
+                  if (bounds.right > viewport.right)
+                    scroll.scrollLeft += bounds.right - viewport.right;
+                  if (!document.querySelector('dialog[open]'))
+                    inputRef.current?.focus({ preventScroll: true });
+                });
+              },
+            );
+          })(event);
+        }}
+      >
+        <Controller
+          name="url"
+          control={control}
+          render={({ field }) => (
+            <div className={styles.importFields}>
+              <Input
+                name={field.name}
+                value={field.value}
+                onBlur={field.onBlur}
+                ref={(control) => {
+                  field.ref(control);
+                  inputRef.current = control;
+                }}
+                onChange={(event) => {
+                  importer.clear();
+                  field.onChange(event);
+                }}
+                disabled={importer.pending}
+                type="url"
+                maxLength={2048}
+                label="Ссылка на объявление"
+                placeholder="https://auto.drom.ru/..."
+                aria-invalid={invalidLink}
+                aria-describedby={importer.error ? 'import-error' : undefined}
+              />
+              <Button
+                type="submit"
+                className={styles.addButton}
+                loading={importer.pending}
+                disabled={!field.value.trim() || query.isPending || (query.isError && !query.data)}
+              >
+                {importer.pending ? 'Добавляем…' : 'Добавить'}
               </Button>
             </div>
-          </Stack>
-        </Alert>
+          )}
+        />
+        {importer.error && (
+          <Alert id="import-error" tone="error" role="alert" title={importError(importer.error)} />
+        )}
+        {importer.pending && !empty && (
+          <p className={styles.intro} role="status">
+            Получаем данные объявления
+          </p>
+        )}
+      </form>
+
+      <div className={styles.srOnly} role="status">
+        {announcement}
+      </div>
+      {query.isPending && <Spinner label="Загружаем сравнение…" />}
+      {query.isError && (
+        <ErrorState
+          title="Не удалось загрузить список автомобилей"
+          action={
+            <Button loading={query.isFetching} onClick={() => void query.refetch()}>
+              Повторить
+            </Button>
+          }
+        />
       )}
-      {content()}
-    </Stack>
+      {empty && (
+        <div className={styles.empty} role={importer.pending ? 'status' : undefined}>
+          {importer.pending ? (
+            <>
+              <Spinner label="Получаем данные объявления" />
+              <h2>Добавляем первый автомобиль</h2>
+            </>
+          ) : (
+            <>
+              <CarFront size={28} aria-hidden="true" />
+              <h2>Добавьте первый автомобиль</h2>
+              <p>Вставьте ссылку на объявление Дрома, чтобы начать сравнение</p>
+            </>
+          )}
+        </div>
+      )}
+      {cars.length > 0 && <ComparisonTable cars={cars} open={open} scrollRef={scrollRef} />}
+
+      {car && target === 'description' && <DescriptionDialog car={car} close={close} />}
+      {car && target === 'report' && <ReportDialog car={car} flow={writer} close={close} />}
+      {car && target && typeof target !== 'string' && (
+        <RecordsDialog car={car} initial={target} flow={writer} close={close} />
+      )}
+      {car && target === 'remove' && writer.error && !writer.plan && (
+        <Modal
+          open
+          onClose={close}
+          closeDisabled={writer.pending}
+          title="Удалить автомобиль?"
+          className={styles.removeError}
+        >
+          <h3>{carName(car)}</h3>
+          <p>{carPlace(car)}</p>
+          <Alert
+            role="alert"
+            tone="error"
+            title={
+              writer.error.code === 'revision_conflict'
+                ? 'Данные автомобиля изменились. Проверьте обновлённые сведения и повторите действие.'
+                : 'Не удалось удалить автомобиль. Попробуйте ещё раз'
+            }
+          />
+          <div className={styles.retryActions}>
+            <Button variant="secondary" disabled={writer.pending} onClick={close}>
+              Отмена
+            </Button>
+            <Button variant="danger" loading={writer.pending} onClick={() => deleteCar(car)}>
+              Повторить
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {writer.plan && <OperationDialog flow={writer} car={car} />}
+      {target === 'remove' && writer.pending && !writer.plan && (
+        <span className={styles.srOnly} role="status">
+          Проверяем последствия удаления автомобиля
+        </span>
+      )}
+    </section>
   );
 }

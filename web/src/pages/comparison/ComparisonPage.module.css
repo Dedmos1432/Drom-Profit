@@ -1,0 +1,76 @@
+.page {
+  --dp-comparison-detail: #f0f6fc;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  block-size: calc(100dvh - 112px);
+  gap: 4px;
+}
+
+.page > h1 {
+  font-size: 36px;
+  line-height: 46px;
+}
+.intro {
+  color: var(--dp-color-semantic-text-secondary);
+}
+
+.import {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+  margin-block: 7px 20px;
+}
+
+.importFields {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.importFields .addButton {
+  min-width: 105px;
+  border-radius: 8px;
+}
+.importFields .addButton:disabled {
+  border-color: var(--dp-color-semantic-border-divider);
+}
+
+.empty {
+  display: flex;
+  min-height: 220px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--dp-color-semantic-background-panel);
+  border: 1px solid var(--dp-color-semantic-border-divider);
+  border-radius: var(--dp-radius-panel);
+  color: var(--dp-color-semantic-text-secondary);
+  padding: 20px;
+  text-align: center;
+}
+.empty > svg {
+  margin-bottom: 4px;
+}
+.empty h2 {
+  color: var(--dp-color-semantic-text-primary);
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.removeError {
+  width: min(464px, calc(100vw - 48px));
+}
+.retryActions {
+  display: flex;
+  justify-content: end;
+  gap: 10px;
+}

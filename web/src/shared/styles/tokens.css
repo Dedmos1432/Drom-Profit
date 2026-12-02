@@ -70,7 +70,7 @@
   --dp-color-semantic-status-error-text: var(--dp-color-palette-red);
   --dp-color-semantic-status-error-surface: var(--dp-color-palette-red-soft);
   --dp-color-semantic-brand-accent: var(--dp-color-palette-brand-red);
-  --dp-typography-family-ui: system-ui, Arial, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --dp-typography-family-ui: Roboto, Arial, 'Segoe UI', system-ui, 'Helvetica Neue', sans-serif;
   --dp-typography-weight-regular: 400;
   --dp-typography-weight-medium: 500;
   --dp-typography-weight-semibold: 600;

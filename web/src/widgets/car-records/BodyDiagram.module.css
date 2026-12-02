@@ -1,0 +1,26 @@
+.static,
+.interactive {
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+}
+
+.interactive svg * {
+  pointer-events: none;
+}
+
+.interactive svg [data-part-id] > :is(use, path) {
+  cursor: pointer;
+  pointer-events: visiblePainted;
+}
+
+.interactive svg [data-part-id]:focus-visible > path[stroke] {
+  stroke: var(--dp-color-semantic-action-focus);
+  stroke-width: 3px;
+}
+
+.coat {
+  fill: var(--dp-color-semantic-text-primary);
+  font-weight: 700;
+  font-size: 13px;
+}

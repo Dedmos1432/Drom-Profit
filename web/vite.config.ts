@@ -10,7 +10,7 @@ export default defineConfig({
     alias: { '@': fromProject('./src') },
   },
   server: {
-    fs: { allow: [fromProject('./'), fromProject('../shared/fixtures/')] },
+    fs: { allow: [fromProject('./'), fromProject('../shared/'), fromProject('../assets/body/')] },
   },
   test: {
     environment: 'jsdom',
