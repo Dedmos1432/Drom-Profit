@@ -18,7 +18,8 @@ postgres_password=$(openssl rand -hex 32)
 redis_password=$(openssl rand -hex 32)
 redis_hash=$(printf '%s' "$redis_password" | openssl dgst -sha256 -r)
 redis_hash=${redis_hash%% *}
-printf 'user default off\nuser drom on #%s -@all +ping\n' "$redis_hash" > "$directory/redis.acl"
+printf 'user default off\nuser drom on #%s -@all +ping +getrange +pttl +time +set +multi +exec +discard ~drom:listing:*\n' \
+    "$redis_hash" > "$directory/redis.acl"
 printf 'redis://drom:%s@%s:6379/0\n' "$redis_password" "$redis_host" > "$directory/redis.url"
 # Compose mounts local secrets as files. The parent stays private on the host.
 chmod 0444 "$directory/redis.acl" "$directory/redis.url"

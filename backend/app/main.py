@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import logging
 from os import environ
 
 from fastapi import FastAPI, Request
@@ -13,13 +14,25 @@ from . import store
 from .domain import DomainError
 from .db import make_engine, session_for
 from .errors import APIError
+from .redis_connection import RedisSettings
 from .routes import router
 from .services.demo_adapter import DemoParser, ImportAdapter
+from .services.listing_cache import ListingCache
 
 
 def create_app(db_url=None, importer=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app):
+        client = None
+        cache = None
+        try:
+            settings = RedisSettings.from_env()
+            if settings is not None:
+                client = settings.connect()
+                cache = ListingCache(client, settings)
+        except ValueError:
+            logging.getLogger("uvicorn.error.listing_cache").warning("listing_cache outcome=configuration_fault")
+        app.state.parser = ImportAdapter(importer or DemoParser(), environ.get("DROM_LISTINGS_SOURCE", "demo"), cache)
         engine = make_engine(db_url)
         app.state.engine = engine
         app.state.read_engine = engine.execution_options(
@@ -36,10 +49,11 @@ def create_app(db_url=None, importer=None) -> FastAPI:
             await run_in_threadpool(check_schema)
             yield
         finally:
+            if client is not None:
+                await run_in_threadpool(client.close)
             await run_in_threadpool(engine.dispose)
 
     app = FastAPI(title="Drom Profit", version="1.0.0", lifespan=lifespan)
-    app.state.parser = ImportAdapter(importer or DemoParser(), environ.get("DROM_LISTINGS_SOURCE", "demo"))
     origins = [v.strip() for v in environ.get("DROM_CORS_ORIGINS", "").split(",") if v.strip()]
     if "*" in origins:
         raise ValueError("DROM_CORS_ORIGINS требует список точных origins")

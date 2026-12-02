@@ -85,6 +85,7 @@ services:
       DROM_REDIS_CONNECT_TIMEOUT_MS: ${DROM_REDIS_CONNECT_TIMEOUT_MS:-250}
       DROM_REDIS_COMMAND_TIMEOUT_MS: ${DROM_REDIS_COMMAND_TIMEOUT_MS:-500}
       DROM_REDIS_NAMESPACE: ${DROM_REDIS_NAMESPACE:-demo}
+      DROM_LISTING_CACHE_TTL_SECONDS: ${DROM_LISTING_CACHE_TTL_SECONDS:-1800}
     build:
       context: .
       target: runtime
@@ -144,7 +145,7 @@ services:
       DROM_DB_MAX_OVERFLOW: ${DROM_DB_MAX_OVERFLOW:-5}
       DROM_LOAD_ROUNDS: ${DROM_LOAD_ROUNDS:-5}
       DROM_LISTINGS_SOURCE: demo
-      DROM_REDIS_URL_FILE: /run/secrets/redis_url
+      DROM_TEST_REDIS_URL_FILE: /run/secrets/redis_url
       DROM_REDIS_NAMESPACE: test
     volumes: *shared
 

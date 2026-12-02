@@ -27,7 +27,16 @@ curl -fsS http://127.0.0.1:8000/openapi.json >/dev/null
 
 Миграции применяет одноразовый сервис `migrate`. PostgreSQL healthcheck выполняет аутентифицированный `SELECT 1`. Проверка Backend запрашивает локальный HTTP и сверяет текущую ревизию БД с Alembic head. Проверка Redis выполняет аутентифицированный `PING`. Redis не входит в зависимости готовности API, поэтому сохранённые данные и demo-сценарии доступны при его остановке.
 
-Redis 7.4.8 закреплён по digest и доступен только во внутренней сети проекта. У него нет порта на хосте. ACL разрешает учётной записи Backend только `PING` на этом этапе. Используются выделенный том, AOF с `appendfsync always` и `noeviction`. Контейнер Backend читает URL из `DROM_REDIS_URL_FILE`. Поддерживаются лимиты подключения и команды в `DROM_REDIS_CONNECT_TIMEOUT_MS` и `DROM_REDIS_COMMAND_TIMEOUT_MS`. `DROM_REDIS_NAMESPACE` зарезервирован для следующего этапа.
+Redis 7.4.8 закреплён по digest и доступен только во внутренней сети проекта. У него нет порта на хосте. ACL разрешает `PING`, чтение времени Redis и команды кэша только для `drom:listing:*`. Используются выделенный том, AOF с `appendfsync always` и `noeviction`. Контейнер Backend читает URL из `DROM_REDIS_URL_FILE`. Подключение ограничено 250 мс, команда 500 мс по умолчанию. Значения задаются через `DROM_REDIS_CONNECT_TIMEOUT_MS` и `DROM_REDIS_COMMAND_TIMEOUT_MS`. Для теста вне Compose можно задать `DROM_REDIS_URL` с адресом отдельного Redis.
+
+`DROM_REDIS_NAMESPACE` задаёт окружение ключей кэша, `DROM_LISTING_CACHE_TTL_SECONDS` задаёт TTL (1800 с по умолчанию). При cache miss, испорченной записи или отказе Redis demo читает локальный fixture. Проверка `app.infra_health redis` проверяет `PING` и чтение в пространстве кэша без записи. События `listing_cache outcome=hit|miss|invalid_miss|redis_fault|configuration_fault` в журнале Backend пригодны для подсчёта частоты и доли попаданий. События содержат только исход операции.
+
+Для ранее созданных локальных секретов 5.1 обновите ACL на остановленных проектах. Эта операция сохраняет пароль и тома:
+
+```bash
+sed -i 's/ -@all +ping$/ -@all +ping +getrange +pttl +time +set +multi +exec +discard ~drom:listing:*/' \
+  .local/core-stage51-dev/redis.acl .local/core-stage51-test/redis.acl
+```
 
 ### G2a и HTTP lifecycle
 
@@ -35,13 +44,25 @@ Redis 7.4.8 закреплён по digest и доступен только во
 test_stack up -d --wait --wait-timeout 60 postgres-test redis-test
 test_stack build tests
 test_stack exec -T postgres-test postgres --version
-test_stack run --rm --no-deps tests python -m app.infra_health redis
+test_stack run --rm --no-deps -e DROM_REDIS_URL_FILE=/run/secrets/redis_url tests python -m app.infra_health redis
 test_stack run --rm --no-deps tests python -m pytest -q -p no:cacheprovider \
   tests/test_migrations.py tests/test_money_migration.py tests/test_core_schema.py \
   tests/test_core_http.py
 ```
 
 Тестовый контейнер подключается к `drom_profit_test` по loopback в сетевом пространстве `postgres-test`. PostgreSQL хранит тестовые данные в tmpfs, pytest выделяет отдельную схему каждому тесту. Redis для тестов использует отдельную внутреннюю сеть, учётные данные и отдельный том.
+
+### Redis-кэш и отказ Redis
+
+```bash
+test_stack run --rm --no-deps tests python -m pytest -q -p no:cacheprovider tests/test_listing_cache.py
+test_stack stop redis-test
+test_stack run --rm --no-deps -e DROM_TEST_REDIS_EXPECT_DOWN=1 tests python -m pytest -q \
+  -p no:cacheprovider tests/test_listing_cache.py -k redis_is_stopped
+test_stack up -d --wait --wait-timeout 60 redis-test
+```
+
+Для каждого сценария кэша используется отдельный тестовый namespace. Значения уходят по TTL.
 
 ### Остановка
 

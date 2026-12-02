@@ -2,15 +2,14 @@
 
 import sys
 from http.client import HTTPConnection
-from os import environ
-from pathlib import Path
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from redis import Redis
 from sqlalchemy import text
 
 from .db import make_engine
+from .redis_connection import RedisSettings
+from .services.listing_cache import ListingCache
 
 
 def check_backend():
@@ -32,14 +31,11 @@ def check_backend():
 
 
 def check_redis():
-    secret_path = environ.get("DROM_REDIS_URL_FILE")
-    url = Path(secret_path).read_text().strip() if secret_path else environ["DROM_REDIS_URL"]
-    timeout = int(environ.get("DROM_REDIS_COMMAND_TIMEOUT_MS", "500")) / 1000
-    connect_timeout = int(environ.get("DROM_REDIS_CONNECT_TIMEOUT_MS", "250")) / 1000
-    if timeout <= 0 or connect_timeout <= 0:
+    settings = RedisSettings.from_env()
+    if settings is None:
         return False
-    with Redis.from_url(url, socket_timeout=timeout, socket_connect_timeout=connect_timeout) as redis:
-        return redis.ping() is True
+    with settings.connect() as client:
+        return ListingCache(client, settings).ready()
 
 
 def main():

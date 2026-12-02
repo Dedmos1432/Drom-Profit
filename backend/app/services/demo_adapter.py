@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from ..domain import DomainError, measurement
 from ..errors import APIError
 from ..formats import validate_timestamp, validate_uri
+from ..redis_connection import CacheUnavailable
 from ..wire import ListingSnapshot
 
 SHARED = Path(__file__).resolve().parents[3] / "shared"
@@ -69,6 +70,9 @@ def checked_snapshot(target, result):
             validate_uri(url)
             if not urlsplit(url).hostname:
                 raise ValueError("Missing image host")
+        for value in (*listing.values(), *listing["characteristics"].values()):
+            if isinstance(value, str) and ("\x00" in value or re.search(r"[\ud800-\udfff]", value)):
+                raise ValueError("Invalid snapshot text")
     except (DomainError, ValidationError, ValueError):
         raise invalid_response() from None
     if (snapshot.source, snapshot.listing_id, snapshot.listing_url) != (
@@ -116,9 +120,10 @@ class DemoParser:
 
 
 class ImportAdapter:
-    def __init__(self, parser: Parser, mode: str):
+    def __init__(self, parser: Parser, mode: str, cache=None):
         self.parser = parser
         self.mode = mode
+        self.cache = cache
 
     def canonicalize(self, url):
         if self.mode != "demo":
@@ -144,4 +149,22 @@ class ImportAdapter:
         return result
 
     def snapshot(self, target):
-        return checked_snapshot(target, self.parser.fetch_normalized(target))
+        # Until the live gate is integrated only the offline demo can fetch.
+        if self.mode != "demo" or target["provider_mode"] != "demo":
+            raise APIError(503, "source_unavailable", "Внешний импорт временно недоступен")
+        cache = self.cache
+        if cache is not None:
+            try:
+                cached = cache.get(target)
+                if cached is not None:
+                    return cached
+            except CacheUnavailable:
+                cache = None
+        snapshot = checked_snapshot(target, self.parser.fetch_normalized(target))
+        if cache is not None:
+            try:
+                cache.put(target, snapshot)
+            except CacheUnavailable:
+                # The local fixture remains usable if Redis fails after a miss.
+                pass
+        return snapshot
