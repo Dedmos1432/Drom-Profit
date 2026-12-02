@@ -1,7 +1,9 @@
 import {
   ArrowRightLeft,
+  ArrowRight,
   Calculator,
   CarFront,
+  ChevronDown,
   Clock3,
   Layers,
   MessageCircle,
@@ -13,7 +15,7 @@ import {
   TriangleAlert,
   Wrench,
 } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Car, Command } from '@/entities/comparison/contract';
 import {
@@ -32,12 +34,11 @@ import { BodyDiagram } from './BodyDiagram';
 import { deleteRecord, formFor, selectedPart, statusLabels } from './forms';
 import { RecordForm } from './RecordForm';
 import { CarModal, useLeave } from './RecordDialogs';
-import { overviewRows, rows } from './record-rows';
+import { overviewRows, overviewSummary, rows } from './record-rows';
 import type { RecordRow } from './record-rows';
 import styles from './Records.module.css';
 
-const nav = [
-  [['all', Layers]],
+const sectionGroups = [
   [
     ['overrides', ArrowRightLeft],
     ['expenses', Calculator],
@@ -54,6 +55,8 @@ const nav = [
   ],
   [['notes', MessageCircle]],
 ] as const;
+const nav = [[['all', Layers]], ...sectionGroups] as const;
+const overviewSections = sectionGroups.flat();
 const explanations: Partial<Record<Section, string>> = {
   expenses: 'Оцените необходимые вложения в автомобиль',
   benefits: 'Учитывайте условия покупки и дополнительную ценность автомобиля для себя',
@@ -108,7 +111,7 @@ function Card({
   onToggle?: () => void;
   overview?: boolean;
 }) {
-  const { entry, title, detail, sourceLabel, amount, included } = record;
+  const { entry, title, detail, source, sourceLabel, amount, included, change } = record;
   return (
     <article className={`${styles.card} ${included === false ? styles.excluded : ''}`}>
       <div className={styles.cardText}>
@@ -120,12 +123,31 @@ function Card({
         >
           {title}
         </button>
+        {change && (
+          <div className={styles.overviewChange}>
+            <del>{change.original}</del>
+            <ArrowRight size={16} aria-hidden="true" />
+            <strong>{change.saved}</strong>
+          </div>
+        )}
         {detail && <p className={styles.recordText}>{detail}</p>}
-        {overview && sourceLabel && <p className={styles.muted}>{sourceLabel}</p>}
+        {overview && source && sourceLabel && (
+          <button
+            type="button"
+            className={styles.overviewSource}
+            aria-label={'Источник: ' + sourceLabel}
+            disabled={busy}
+            onClick={() => onOpen(source)}
+          >
+            {sourceLabel}
+          </button>
+        )}
         {included === false && <p className={styles.muted}>Не учитывается</p>}
       </div>
       <div className={styles.cardActions}>
-        {amount === null && entry.section === 'expenses' && included !== false ? (
+        {overview && amount === null ? (
+          <span className={styles.muted}>{entry.section === 'expenses' ? 'Не оценено' : '—'}</span>
+        ) : amount === null && entry.section === 'expenses' && included !== false ? (
           <button
             type="button"
             className={styles.textButton}
@@ -164,6 +186,110 @@ function Card({
         )}
       </div>
     </article>
+  );
+}
+
+function RecordsOverview({
+  car,
+  busy,
+  collapsed,
+  setCollapsed,
+  onOpen,
+}: {
+  car: Car;
+  busy: boolean;
+  collapsed: ReadonlySet<Section>;
+  setCollapsed: (sections: ReadonlySet<Section>) => void;
+  onOpen: (entry: Entry) => void;
+}) {
+  const id = useId();
+  const groups = overviewSections
+    .map(([name, Icon]) => ({ name, Icon, records: overviewRows(car, name) }))
+    .filter(({ records }) => records.length > 0);
+
+  if (!groups.length) {
+    return (
+      <div className={styles.overviewEmpty}>
+        <Layers size={24} aria-hidden="true" />
+        <h2>Добавьте информацию об автомобиле</h2>
+        <p>
+          Выберите нужный раздел в меню слева, чтобы уточнить характеристики, внести результаты
+          проверки или рассчитать расходы
+        </p>
+      </div>
+    );
+  }
+
+  const allCollapsed = groups.every(({ name }) => collapsed.has(name));
+  return (
+    <div className={styles.overview}>
+      <h2>Все записи</h2>
+      <div className={styles.overviewIntro}>
+        <p>Вся сохранённая информация об автомобиле</p>
+        <button
+          type="button"
+          className={styles.textButton}
+          disabled={busy}
+          onClick={() => setCollapsed(new Set(allCollapsed ? [] : groups.map(({ name }) => name)))}
+        >
+          {allCollapsed ? 'Развернуть всё' : 'Свернуть всё'}
+        </button>
+      </div>
+      <div className={styles.overviewGroups}>
+        {groups.map(({ name, Icon, records }) => {
+          const expanded = !collapsed.has(name);
+          const panelId = id + '-' + name;
+          const { caption, amount } = overviewSummary(car, name);
+          return (
+            <section key={name} className={styles.overviewGroup}>
+              <h3>
+                <button
+                  type="button"
+                  className={styles.overviewHeader}
+                  aria-expanded={expanded}
+                  aria-controls={panelId}
+                  disabled={busy}
+                  onClick={() => {
+                    const next = new Set(collapsed);
+                    if (expanded) next.add(name);
+                    else next.delete(name);
+                    setCollapsed(next);
+                  }}
+                >
+                  <span className={`${styles.overviewTitle} ${styles[name] ?? ''}`}>
+                    <Icon size={18} aria-hidden="true" />
+                    {sectionNames[name]}
+                  </span>
+                  {' '}
+                  <span className={styles.overviewSummary}>
+                    {caption}
+                    {amount !== undefined && (
+                      <>
+                        {' '}
+                        <strong className={styles[name]}>{rubles(amount)}</strong>
+                      </>
+                    )}
+                  </span>
+                  <ChevronDown size={16} aria-hidden="true" className={styles.overviewChevron} />
+                </button>
+              </h3>
+              <div id={panelId} className={styles.overviewPanel} hidden={!expanded}>
+                {expanded &&
+                  records.map((record) => (
+                    <Card
+                      key={record.entry.item}
+                      record={record}
+                      busy={busy}
+                      onOpen={onOpen}
+                      overview
+                    />
+                  ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -213,6 +339,7 @@ export function RecordsDialog({
   const [target, setTarget] = useState(() => defaults(car, initial));
   const [dirty, setDirty] = useState(false);
   const [version, setVersion] = useState(0);
+  const [collapsedOverview, setCollapsedOverview] = useState<ReadonlySet<Section>>(() => new Set());
   const guard = useLeave(dirty, flow.pending);
   const surface = useRef<HTMLDivElement>(null);
   const partSelect = useRef<HTMLSelectElement>(null);
@@ -220,6 +347,14 @@ export function RecordsDialog({
   const baseRevision = useRef(car.revision);
   const deleting = useRef(false);
   const { section, item } = target;
+  const categoryField =
+    (section === 'legal' || section === 'usage') && item?.startsWith('cat_') ? item : undefined;
+  const persistentForm =
+    section === 'body' ||
+    section === 'legal' ||
+    section === 'usage' ||
+    item === 'bargain' ||
+    item === 'status';
   useLayoutEffect(() => {
     if (surface.current) surface.current.scrollTop = 0;
   }, [section]);
@@ -243,7 +378,7 @@ export function RecordsDialog({
 
   function cancel() {
     flow.clear();
-    if (section === 'body' || item === 'bargain' || item === 'status') {
+    if (persistentForm) {
       returnToPartSelect.current = section === 'body';
       setVersion((previous) => previous + 1);
       return;
@@ -260,7 +395,7 @@ export function RecordsDialog({
     void flow.submit(command, baseRevision.current, (result) => {
       baseRevision.current = result?.revision ?? car.revision;
       setDirty(false);
-      if (item === 'bargain' || item === 'status' || section === 'body') {
+      if (persistentForm) {
         returnToPartSelect.current = section === 'body';
         setVersion((previous) => previous + 1);
       } else {
@@ -324,6 +459,7 @@ export function RecordsDialog({
         )
       }
       focus={section !== 'body' || initial.item === item}
+      focusField={categoryField}
       reveal={section !== 'body' && item !== 'bargain' && item !== 'status'}
     />
   );
@@ -415,44 +551,26 @@ export function RecordsDialog({
               </div>
             ))}
           </nav>
-          <div className={styles.surface} ref={surface}>
+          <div
+            className={`${styles.surface} ${section === 'all' ? styles.overviewSurface : ''}`}
+            ref={surface}
+          >
             <div className={styles.section}>
-              <h2>{title}</h2>
+              {section !== 'all' && <h2>{title}</h2>}
               {explanations[section] && <p className={styles.muted}>{explanations[section]}</p>}
               {flow.error && !flow.plan && (
                 <Alert role="alert" tone="error" title={saveError(flow.error, deleting.current)} />
               )}
 
-              {section === 'all' &&
-                (!car.has_user_records ? (
-                  <div className={styles.empty}>
-                    <h3>Добавьте информацию об автомобиле</h3>
-                    <p>
-                      Выберите нужный раздел в меню слева, чтобы уточнить характеристики, внести
-                      результаты проверки или рассчитать расходы
-                    </p>
-                  </div>
-                ) : (
-                  nav.flat().map(([name]) => {
-                    const records = overviewRows(car, name);
-                    return (
-                      records.length > 0 && (
-                        <section key={name} className={styles.group}>
-                          <h3>{sectionNames[name]}</h3>
-                          {records.map((record) => (
-                            <Card
-                              key={record.entry.item}
-                              record={record}
-                              busy={busy}
-                              onOpen={move}
-                              overview
-                            />
-                          ))}
-                        </section>
-                      )
-                    );
-                  })
-                ))}
+              {section === 'all' && (
+                <RecordsOverview
+                  car={car}
+                  busy={busy}
+                  collapsed={collapsedOverview}
+                  setCollapsed={setCollapsedOverview}
+                  onOpen={(entry) => move(entry, entry.section === 'body')}
+                />
+              )}
 
               {section === 'overrides' && (
                 <>

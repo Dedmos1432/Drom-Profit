@@ -15,6 +15,7 @@ export function RecordForm({
   onCancel,
   leading,
   focus = true,
+  focusField,
   reveal = false,
 }: {
   spec: FormSpec;
@@ -25,6 +26,7 @@ export function RecordForm({
   onCancel: () => void;
   leading?: React.ReactNode;
   focus?: boolean;
+  focusField?: string;
   reveal?: boolean;
 }) {
   const {
@@ -44,12 +46,15 @@ export function RecordForm({
   useEffect(() => {
     if (focus)
       queueMicrotask(() => {
-        container.current
-          ?.querySelector<HTMLElement>('input, textarea, select')
-          ?.focus({ preventScroll: true });
-        if (reveal) container.current?.scrollIntoView?.({ block: 'nearest' });
+        const form = container.current;
+        const selected = focusField
+          ? form?.querySelector<HTMLElement>(`[name="${focusField}"]`)
+          : undefined;
+        const control = selected ?? form?.querySelector<HTMLElement>('input, textarea, select');
+        control?.focus({ preventScroll: true });
+        if (reveal) (selected ?? form)?.scrollIntoView?.({ block: 'nearest' });
       });
-  }, [focus, reveal]);
+  }, [focus, focusField, reveal]);
 
   function evaluate(draft: Draft) {
     try {

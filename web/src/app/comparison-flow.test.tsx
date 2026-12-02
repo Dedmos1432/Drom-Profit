@@ -73,13 +73,17 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
   expect(screen.getAllByRole('columnheader')).toHaveLength(3);
 });
 
-async function openDemoRecords() {
+function renderDemo() {
   const demo = { ...config, scenario: 'seeded' } as const;
   server.use(...mvpHandlers(demo, localStorage, undefined, 0));
   render(<App config={demo} />);
-  const [camry] = await screen.findAllByRole('button', { name: 'Все записи' });
-  await userEvent.click(camry!);
-  return screen.findByRole('dialog', { name: 'Toyota Camry' });
+}
+
+async function openDemoRecords(name = 'Toyota Camry') {
+  renderDemo();
+  const buttons = await screen.findAllByRole('button', { name: 'Все записи' });
+  fireEvent.click(buttons[name === 'Mazda 6' ? 1 : 0]!);
+  return screen.findByRole('dialog', { name });
 }
 
 it('enables a changed bargain and updates the total after saving through MSW', async () => {
@@ -100,22 +104,106 @@ it('enables a changed bargain and updates the total after saving through MSW', a
   expect(await table.findByText(/2\s267\s000/)).toBeVisible();
 });
 
-it('updates the expense summary and comparison total and keeps the linked source reachable', async () => {
+it('keeps the disclosure state and updates the expense summary and comparison total after a save', async () => {
   const widget = await openDemoRecords();
   const editor = within(widget);
   const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
-  await userEvent.click(editor.getByRole('button', { name: 'Расходы' }));
-  expect(editor.queryByRole('button', { name: /^Источник/ })).toBeNull();
-  await userEvent.click(editor.getByRole('button', { name: /Редактировать: Износ сайлентблоков/ }));
-  expect(editor.getByRole('button', { name: 'Источник · Техническое состояние' })).toBeVisible();
+  fireEvent.click(editor.getByRole('button', { name: 'Уточнения 4 записи' }));
+  const expenseGroup = editor.getByRole('button', { name: /^Расходы 4 записи 37\s000 ₽$/ });
+  const expensePanel = within(
+    document.getElementById(expenseGroup.getAttribute('aria-controls')!)!,
+  );
+  fireEvent.click(expensePanel.getByRole('button', { name: 'Износ сайлентблоков' }));
   const estimate = editor.getByRole('textbox', { name: /Предполагаемая стоимость/ });
+  expect(estimate).toHaveValue('12000');
   fireEvent.change(estimate, { target: { value: '15000' } });
-  await userEvent.click(editor.getByRole('button', { name: 'Сохранить расход' }));
+  fireEvent.click(editor.getByRole('button', { name: 'Сохранить расход' }));
   expect(await table.findByText(/2\s240\s000/)).toBeVisible();
   expect(editor.getByText(/^40\s000 ₽$/)).toBeVisible();
-  await userEvent.click(editor.getByRole('button', { name: /Редактировать: Износ сайлентблоков/ }));
-  await userEvent.click(editor.getByRole('button', { name: 'Источник · Техническое состояние' }));
+  fireEvent.click(editor.getByRole('button', { name: 'Все записи' }));
+  expect(editor.getByRole('button', { name: /^Расходы 4 записи 40\s000 ₽$/ })).toBeVisible();
+  expect(editor.getByRole('button', { name: 'Уточнения 4 записи' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+});
+
+it('keeps sources reachable without adding links to compact expense cards', async () => {
+  const editor = within(await openDemoRecords());
+  fireEvent.click(editor.getByRole('button', { name: 'Расходы' }));
+  expect(editor.queryByRole('button', { name: /^Источник/ })).toBeNull();
+  fireEvent.click(editor.getByRole('button', { name: /Редактировать: Износ сайлентблоков/ }));
+  fireEvent.click(editor.getByRole('button', { name: 'Источник · Техническое состояние' }));
   expect(editor.getByRole('heading', { name: 'Техническое состояние' })).toBeVisible();
+});
+
+it('opens saved categories in navigation order and operates the disclosures from the keyboard', async () => {
+  const widget = await openDemoRecords();
+  const editor = within(widget);
+  const groups = editor.getAllByRole('button', { expanded: true });
+  expect(groups.map((group) => group.textContent?.replace(/\s+/g, ' '))).toEqual([
+    'Уточнения 4 записи',
+    'Расходы 4 записи 37 000 ₽',
+    'Преимущества 4 преимущества · Торг 50 000 ₽',
+    'Состояние кузова Проверено 6 из 13 деталей',
+    'Тех. состояние 2 недостатка',
+    'ДТП 2 происшествия',
+    'Юридическая информация 2 риска',
+    'История эксплуатации 1 особенность',
+    'Текстовые заметки 3 записи',
+  ]);
+  const [overrides, expenses] = groups;
+  overrides!.focus();
+  await userEvent.keyboard('[Space]');
+  expect(overrides).toHaveAttribute('aria-expanded', 'false');
+  expect(overrides).toHaveFocus();
+  expect(expenses).toHaveAttribute('aria-expanded', 'true');
+  const controlled = document.getElementById(overrides!.getAttribute('aria-controls')!);
+  expect(controlled).not.toBeVisible();
+  const toggle = editor.getByRole('button', { name: 'Свернуть всё' });
+  toggle.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(editor.getAllByRole('button', { expanded: false })).toHaveLength(9);
+  expect(toggle).toHaveAccessibleName('Развернуть всё');
+  await userEvent.keyboard('[Space]');
+  expect(editor.getAllByRole('button', { expanded: true })).toHaveLength(9);
+  expect(controlled).toBeVisible();
+});
+
+it('shows only saved groups and retains explicitly clear checks for other cars', async () => {
+  const mazda = within(await openDemoRecords('Mazda 6'));
+  expect(mazda.getAllByRole('button', { expanded: true })).toHaveLength(8);
+  expect(mazda.queryByRole('button', { name: /^Уточнения .*/ })).not.toBeInTheDocument();
+  expect(mazda.getByRole('button', { name: 'Тех. состояние Без замечаний' })).toBeVisible();
+  expect(
+    mazda.getByRole('button', { name: 'Юридическая информация Риски не обнаружены' }),
+  ).toBeVisible();
+});
+
+it('shows only the empty guidance for a car without saved records', async () => {
+  renderDemo();
+  fireEvent.click(await screen.findByRole('button', { name: 'Добавить информацию' }));
+  const kia = within(await screen.findByRole('dialog', { name: 'Kia Optima' }));
+  expect(kia.getByRole('heading', { name: 'Добавьте информацию об автомобиле' })).toBeVisible();
+  expect(kia.queryByRole('button', { expanded: true })).not.toBeInTheDocument();
+  expect(kia.queryByRole('button', { name: 'Свернуть всё' })).not.toBeInTheDocument();
+});
+
+it('opens the exact body part, editable characteristic and legal category from the overview', async () => {
+  const editor = within(await openDemoRecords());
+  const back = editor.getByRole('button', { name: 'Все записи' });
+  await userEvent.click(editor.getByRole('button', { name: 'Задний бампер' }));
+  const part = editor.getByRole('combobox', { name: 'Деталь кузова' });
+  expect(part).toHaveValue('rear-bumper');
+  expect(part).toHaveFocus();
+  await userEvent.click(back);
+  await userEvent.click(editor.getByRole('button', { name: 'Пробег' }));
+  expect(editor.getByRole('combobox', { name: 'Характеристика' })).toHaveValue('mileage_km');
+  await userEvent.click(back);
+  await userEvent.click(editor.getByRole('button', { name: 'Проблемы с документами' }));
+  const category = editor.getByRole('checkbox', { name: 'Проблемы с документами' });
+  expect(category).toBeChecked();
+  expect(category).toHaveFocus();
 });
 
 it('selects the same body part by SVG keyboard controls and by the dropdown', async () => {

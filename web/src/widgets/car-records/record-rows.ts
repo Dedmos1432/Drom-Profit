@@ -5,6 +5,7 @@ import {
   fieldNames,
   legalLabels,
   partNames,
+  plural,
   rubles,
   usageLabels,
 } from '@/entities/comparison/presentation';
@@ -20,6 +21,7 @@ export type RecordRow = {
   canDelete?: boolean;
   source?: Entry;
   sourceLabel?: string;
+  change?: { original: string; saved: string };
 };
 
 const benefitSources: Record<NonNullable<Schema['Benefit']['source_key']>, Entry> = {
@@ -146,17 +148,107 @@ export function rows(car: Car, section: Section): RecordRow[] {
   }
 }
 
-export function overviewRows(car: Car, section: Section) {
+export function overviewRows(car: Car, section: Section): RecordRow[] {
+  if (section === 'overrides') {
+    return car.overrides.map(({ field, value, comment }) => ({
+      entry: { section, item: field },
+      title: fieldNames[field],
+      change: {
+        original: characteristic(field, car.listing.characteristics[field] ?? null),
+        saved: characteristic(field, value),
+      },
+      detail: comment ?? undefined,
+    }));
+  }
   const list = rows(car, section);
-  if (section === 'benefits' && car.economy.bargain > 0) {
-    return [
-      {
+  if (section === 'benefits') {
+    const ordered = [...list.filter((row) => row.source), ...list.filter((row) => !row.source)];
+    const { bargain, price_after_bargain } = car.economy;
+    if (bargain > 0) {
+      ordered.unshift({
         entry: { section, item: 'bargain' },
         title: 'Торг с продавцом',
-        detail: rubles(car.economy.bargain),
-      },
-      ...list,
-    ];
+        detail: 'Цена с учётом торга: ' + rubles(price_after_bargain),
+        amount: -bargain,
+      });
+    }
+    return ordered;
+  }
+  if ((section === 'legal' || section === 'usage') && car[section].status === 'found') {
+    const check = car[section];
+    const labels = { ...legalLabels, ...usageLabels };
+    const categories: RecordRow[] = check.categories.map((category) => ({
+      entry: { section, item: 'cat_' + category },
+      title: labels[category][0],
+    }));
+    if (check.comment) {
+      categories.push({
+        entry: { section, item: 'status' },
+        title: 'Комментарий к проверке',
+        detail: check.comment,
+      });
+    }
+    return categories;
   }
   return list;
+}
+
+const count = (value: number, singular: string, few: string, many: string) =>
+  value + ' ' + plural(value, singular, few, many);
+
+export function overviewSummary(
+  car: Car,
+  section: Exclude<Section, 'all'>,
+): { caption: string; amount?: number } {
+  const { economy } = car;
+  switch (section) {
+    case 'overrides':
+      return { caption: count(car.overrides.length, 'запись', 'записи', 'записей') };
+    case 'expenses':
+      return {
+        caption: count(car.expenses.length, 'запись', 'записи', 'записей'),
+        amount: economy.expenses_total,
+      };
+    case 'benefits': {
+      const positions = car.benefits.length;
+      const caption = count(positions, 'преимущество', 'преимущества', 'преимуществ');
+      if (economy.bargain > 0) {
+        return { caption: positions ? caption + ' · Торг' : 'Торг', amount: economy.bargain };
+      }
+      const priced = car.benefits.some((benefit) => benefit.included && benefit.amount !== null);
+      return { caption, amount: priced ? economy.benefits_total : undefined };
+    }
+    case 'body':
+      return {
+        caption: `Проверено ${car.body_summary.checked_count} из ${car.body_parts.length} деталей`,
+      };
+    case 'technical':
+      return {
+        caption: car.defects.length
+          ? count(car.defects.length, 'недостаток', 'недостатка', 'недостатков')
+          : statusLabels.technical[car.technical_status],
+      };
+    case 'accidents':
+      return {
+        caption: car.accidents.length
+          ? count(car.accidents.length, 'происшествие', 'происшествия', 'происшествий')
+          : statusLabels.accidents[car.accident_status],
+      };
+    case 'legal':
+      return {
+        caption:
+          car.legal.status === 'found'
+            ? count(car.legal.categories.length, 'риск', 'риска', 'рисков')
+            : statusLabels.legal[car.legal.status],
+      };
+    case 'usage':
+      return {
+        caption:
+          car.usage.status === 'found'
+            ? count(car.usage.categories.length, 'особенность', 'особенности', 'особенностей')
+            : statusLabels.usage[car.usage.status],
+      };
+    case 'notes':
+      return { caption: count(car.notes.length, 'запись', 'записи', 'записей') };
+  }
 }
