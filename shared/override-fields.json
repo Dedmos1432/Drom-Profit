@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "override_null": "rejected; DELETE restores original",
+  "put_comment_omitted": "equivalent to explicit null; clears saved comment",
+  "required_nullable_read": "must be present, null means unknown",
+  "fields": {
+    "year": {
+      "json_schema": {
+        "type": "integer",
+        "format": "int32",
+        "minimum": 1000,
+        "maximum": 9999
+      },
+      "unit": "год",
+      "nullable": false,
+      "read_nullable": true,
+      "override_clock": "UTC calendar year"
+    },
+    "city": {
+      "json_schema": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "unit": "текст",
+      "nullable": false,
+      "read_nullable": true
+    },
+    "mileage_km": {
+      "json_schema": {
+        "type": "integer",
+        "format": "int32",
+        "minimum": 0,
+        "maximum": 1000000000
+      },
+      "unit": "км",
+      "nullable": false,
+      "read_nullable": true
+    },
+    "owner_count": {
+      "json_schema": {
+        "type": "integer",
+        "format": "int32",
+        "minimum": 1,
+        "maximum": 10000
+      },
+      "unit": "владельцы",
+      "nullable": false,
+      "read_nullable": true,
+      "original_zero_requires_verified_source": true
+    },
+    "body_type": {
+      "json_schema": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "unit": "текст",
+      "nullable": false,
+      "read_nullable": true
+    },
+    "trim": {
+      "json_schema": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "unit": "текст",
+      "nullable": false,
+      "read_nullable": true
+    },
+    "sunroof": {
+      "json_schema": {
+        "type": "string",
+        "enum": [
+          "yes",
+          "no"
+        ]
+      },
+      "unit": "enum",
+      "nullable": false,
+      "read_nullable": true,
+      "original_always_null": true
+    },
+    "steering_side": {
+      "json_schema": {
+        "type": "string",
+        "enum": [
+          "left",
+          "right"
+        ]
+      },
+      "unit": "enum",
+      "nullable": false,
+      "read_nullable": true
+    },
+    "fuel_type": {
+      "json_schema": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "unit": "текст",
+      "nullable": false,
+      "read_nullable": true
+    },
+    "engine_volume_l": {
+      "json_schema": {
+        "type": "number",
+        "minimum": 0,
+        "exclusiveMinimum": true,
+        "maximum": 100,
+        "x-max-decimal-places": 3
+      },
+      "unit": "л",
+      "nullable": false,
+      "read_nullable": true
+    },
+    "power_hp": {
+      "json_schema": {
+        "type": "integer",
+        "format": "int32",
+        "minimum": 1,
+        "maximum": 100000
+      },
+      "unit": "л. с.",
+      "nullable": false,
+      "read_nullable": true
+    },
+    "transmission": {
+      "json_schema": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "unit": "текст",
+      "nullable": false,
+      "read_nullable": true
+    },
+    "drive_type": {
+      "json_schema": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 500
+      },
+      "unit": "текст",
+      "nullable": false,
+      "read_nullable": true
+    }
+  }
+}

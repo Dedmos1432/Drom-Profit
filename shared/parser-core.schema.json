@@ -1,0 +1,691 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "id": "urn:drom-profit:parser-core:v1",
+  "title": "Drom Profit Parser–Core v1",
+  "definitions": {
+    "CanonicalListing": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider_mode": {
+          "type": "string",
+          "enum": [
+            "demo",
+            "live"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "drom"
+          ]
+        },
+        "listing_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{3,11}$",
+          "minLength": 4,
+          "maxLength": 12
+        },
+        "canonical_url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "format": "uri",
+          "pattern": "^https://"
+        }
+      },
+      "required": [
+        "provider_mode",
+        "source",
+        "listing_id",
+        "canonical_url"
+      ]
+    },
+    "OriginalCharacteristics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "year": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": 1000,
+          "maximum": 9999
+        },
+        "city": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "mileage_km": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": 0,
+          "maximum": 1000000000
+        },
+        "owner_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "body_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "trim": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "sunroof": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            null
+          ]
+        },
+        "steering_side": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "left",
+            "right",
+            null
+          ]
+        },
+        "fuel_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "engine_volume_l": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "exclusiveMinimum": true,
+          "maximum": 100,
+          "x-max-decimal-places": 3
+        },
+        "power_hp": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "transmission": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "drive_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "year",
+        "city",
+        "mileage_km",
+        "owner_count",
+        "body_type",
+        "trim",
+        "sunroof",
+        "steering_side",
+        "fuel_type",
+        "engine_volume_l",
+        "power_hp",
+        "transmission",
+        "drive_type"
+      ],
+      "description": "Оригинальные характеристики. Поле sunroof всегда явно null."
+    },
+    "ListingSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": [
+            "drom"
+          ]
+        },
+        "listing_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{3,11}$",
+          "minLength": 4,
+          "maxLength": 12
+        },
+        "listing_url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "fetched_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "brand": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "price": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 1000000000000
+        },
+        "image_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 2048,
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "image_urls": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "format": "uri",
+            "pattern": "^https://"
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "market_valuation": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 1000000000000
+        },
+        "description_status": {
+          "type": "string",
+          "enum": [
+            "available",
+            "absent",
+            "unavailable"
+          ]
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 100000
+        },
+        "characteristics": {
+          "$ref": "#/definitions/OriginalCharacteristics"
+        }
+      },
+      "required": [
+        "source",
+        "listing_id",
+        "listing_url",
+        "fetched_at",
+        "brand",
+        "model",
+        "price",
+        "image_url",
+        "image_urls",
+        "market_valuation",
+        "description_status",
+        "description",
+        "characteristics"
+      ],
+      "description": "Неизменяемый снимок. Дополнительные инварианты описаны во внутренней схеме Parser–Core и проверяются до записи.",
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "properties": {
+                "description_status": {
+                  "type": "string",
+                  "enum": [
+                    "available"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100000
+                }
+              }
+            },
+            {
+              "properties": {
+                "description_status": {
+                  "type": "string",
+                  "enum": [
+                    "absent",
+                    "unavailable"
+                  ]
+                },
+                "description": {
+                  "enum": [
+                    null
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "NormalizeResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "snapshot"
+              ]
+            },
+            "provider_mode": {
+              "type": "string",
+              "enum": [
+                "demo",
+                "live"
+              ]
+            },
+            "target": {
+              "$ref": "#/definitions/CanonicalListing"
+            },
+            "listing": {
+              "$ref": "#/definitions/ListingSnapshot"
+            }
+          },
+          "required": [
+            "kind",
+            "provider_mode",
+            "target",
+            "listing"
+          ]
+        },
+        {
+          "$ref": "#/definitions/ImportFailure"
+        }
+      ]
+    },
+    "ImportFailure": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid_url"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "unsupported_source"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "source_forbidden"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "listing_unavailable"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "missing_price"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "source_rate_limited"
+              ]
+            },
+            "retry_after_seconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "kind",
+            "code",
+            "retry_after_seconds"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "source_identity_mismatch"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "source_invalid_response"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "source_unavailable"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ]
+        }
+      ]
+    },
+    "CanonicalResult": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/CanonicalListing"
+        },
+        {
+          "$ref": "#/definitions/CanonicalFailure"
+        }
+      ]
+    },
+    "CanonicalFailure": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "invalid_url"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "failure"
+              ]
+            },
+            "code": {
+              "type": "string",
+              "enum": [
+                "unsupported_source"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ]
+        }
+      ]
+    }
+  },
+  "x-operations": {
+    "canonicalize": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "provider_mode": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "live"
+            ]
+          }
+        },
+        "required": [
+          "url",
+          "provider_mode"
+        ]
+      },
+      "output": {
+        "$ref": "#/definitions/CanonicalResult"
+      }
+    },
+    "fetch_normalized": {
+      "input": {
+        "$ref": "#/definitions/CanonicalListing"
+      },
+      "output": {
+        "$ref": "#/definitions/NormalizeResult"
+      }
+    }
+  },
+  "x-http-error-mapping": {
+    "invalid_url": 400,
+    "unsupported_source": 400,
+    "source_forbidden": 403,
+    "listing_unavailable": 404,
+    "missing_price": 422,
+    "source_rate_limited": 429,
+    "source_identity_mismatch": 502,
+    "source_invalid_response": 502,
+    "source_unavailable": 503
+  },
+  "x-core-errors": {
+    "duplicate_listing": 409,
+    "source_unavailable": 503
+  },
+  "x-identity": "Строка 4–12 ASCII цифр без ведущего нуля. Для успешного результата target и ListingSnapshot совпадают по source/id, а URL результата является первоначальным URL или допустимым финальным URL того же ID."
+}

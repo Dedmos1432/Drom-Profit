@@ -1,0 +1,39 @@
+[
+  {
+    "case": "delta",
+    "header": "120",
+    "now": "2026-12-01T10:00:00Z",
+    "expected": 120
+  },
+  {
+    "case": "http_date_ceil",
+    "header": "Tue, 01 Dec 2026 10:02:00 GMT",
+    "now": "2026-12-01T10:00:00.500Z",
+    "expected": 120
+  },
+  {
+    "case": "expired_date_minimum_header",
+    "header": "Tue, 01 Dec 2026 09:59:59 GMT",
+    "now": "2026-12-01T10:00:00Z",
+    "expected": 1
+  },
+  {
+    "case": "missing",
+    "header": null,
+    "now": "2026-12-01T10:00:00Z",
+    "expected": 60
+  },
+  {
+    "case": "invalid_delta",
+    "header": "-10",
+    "now": "2026-12-01T10:00:00Z",
+    "expected": 60
+  },
+  {
+    "case": "durable_max",
+    "header": "15",
+    "now": "2026-12-01T10:00:00Z",
+    "existing_seconds": 100,
+    "expected": 100
+  }
+]

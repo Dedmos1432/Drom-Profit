@@ -1,0 +1,53 @@
+# Drom Profit — закрытие замечаний технического ревью
+
+02.12.2026 · финальный кандидат технического пакета. Основа — Drom-Profit-Technical-Package.zip, техническое ревью REV-01–16 и дополнение о Redis. Продукт 1.1, его 50 критериев приёмки, семь исходных экономических примеров и геометрия SVG сохранены. Файлы пакета подготовлены вне репозитория.
+
+## Результат
+
+Три контрактных блока закрыты **на уровне спецификации и проверенных векторов**:
+
+1. Зафиксирован новый публичный wire-контракт на 34 операциях. Единственная схема сессии, 13 типизированных уточнений, строгие деньги и revision, Decimal как JSON number, явная required nullable семантика, типизированные ошибки и заголовки.
+2. Зафиксированы подтверждение по непрозрачному токену, order of ownership/replay/revision, PostgreSQL leases и атомарные user replay, результат повторов после DELETE, поздний ответ и сроки гарантий. Redis не участвует в пользовательском commit.
+3. Зафиксирована машиночитаемая граница Parser–Core, числовой канонический ID, typed errors и передача Retry-After. Redis-кэш и общая координация live import добавлены в технический стек. Потеря Redis переводит требующие его операции live импорта в 503 source_unavailable. Запросы к уже сохранённым данным и успешный PostgreSQL replay продолжают работать.
+
+Новых нерешённых продуктовых вопросов, блокирующих подготовку параллельной работы, не выявлено. Кандидат можно передать владельцам общего контракта. Генерация TS, строгий compile smoke и минимальные Pydantic probes прошли. Для формального freeze остаются подтверждение владельцами и проверка Kotlin DTO в подготовленной среде. Управление существующими данными, реальный live smoke и визуальная/мобильная приёмка остаются отдельными этапами.
+
+В таблице пути указаны относительно корня ZIP. «Закрыто в пакете» означает, что исправлены договор, документация и предусмотренные векторы. Базовые реализации Backend, Web, Android и Redis не выдаются за готовые.
+
+## REV-01–16
+
+| REV ID | Исправление | Изменённый файл | Выполненная проверка | Остаточный риск | Статус |
+|---|---|---|---|---|---|
+| REV-01 | Один 201 token+token_type="bearer", внутренний session_id, no-store и 401 Bearer challenge | shared/openapi.yaml, docs/technical-specification.md, HTTP vectors | Положительный 201, отрицательный 201 с session_id, 401 с/без challenge; Pydantic session probes | Интеграционные сборки клиентов и реальные middleware headers | Закрыто в пакете |
+| REV-02 | Словарь 13 полей, связь field/value во входном runtime contract и oneOf в ответе, strict integers, Decimal number, null/omit, UTC и UUID | shared/override-fields.json, shared/openapi.yaml, docs/technical-specification.md, override/validation vectors | 26 override и 25 input векторов, Pydantic strict int и Decimal serialization | Kotlin parity, production DTO и PostgreSQL scale | Закрыто в пакете |
+| REV-03 | Сужены коды по операциям и статусам, обязательный 409 payload, field reason, унифицированы заголовки, определены framework fallback и CORS | shared/openapi.yaml, docs/technical-specification.md, HTTP vectors | 28 HTTP векторов, проверка обязательных заголовков и отсутствия body у 204 | CORS и маппинг ошибок реального FastAPI | Закрыто в пакете |
+| REV-04 | X-Confirmation-Token на рискованных командах, 409 план, привязка token к действию/revision/последствиям, TTL 5 мин | shared/openapi.yaml, docs/technical-specification.md, replay vectors | Проверены структура плана, отсутствие подтверждения отчёта, срок и конфликт в модели переходов | Аутентификация токена, фактическое одинарное подтверждение в UI | Закрыто в пакете |
+| REV-05 | Fingerprint с конкретными route keys, общий порядок car/key gate, PostgreSQL lease для импорта, durable replay/204/tombstone, invalidated 409 и 24 ч | docs/technical-specification.md, docs/data-model.md, shared/openapi.yaml, replay vectors | 15 исходов команд, 11 fingerprint и 3 клиентских вектора | PostgreSQL гонки, потеря commit-ответа и очистка не выполнялись | Закрыто в пакете |
+| REV-06 | Canonicalize по 4–12 ASCII цифрам без ведущего нуля, сравнение target/DTO и разрешённого final URL, обязательные поля, named unique | shared/parser-core.schema.json, docs/parser-core.md, docs/data-model.md, Parser–Core vectors | 6 снимков, проверки отсутствия цены, mismatched ID/mode и ведущего нуля | Исходные данные live и допустимый набор хостов | Закрыто в пакете |
+| REV-07 | Раздельные 403/429, типизированные секунды Retry-After через worker, чистый 201 partial, локальный provider из шести snapshots | shared/openapi.yaml, docs/parser-core.md, docs/redis-operations.md, fixtures | Parser/HTTP mapping и 6 Retry-After векторов, шесть снимков сохранены побайтно | Старый transport ещё не исправлен в runtime. Требуется отдельный PR и synthetic smoke | Закрыто в пакете |
+| REV-08 | NOT NULL, явные ветки origin, составные FK MATCH SIMPLE, именованный UNIQUE, SQL и агрегатные ограничения | docs/data-model.md, docs/integration-tests.md, aggregate vectors | Негативные векторы origin/состояния и модель rollback описаны. Контрактные векторы выполнены | Итоговый DDL и SQL negative tests после реализации | Закрыто в пакете |
+| REV-09 | Чистая БД и live cutover разделены, исторические Alembic и зависимость 0002 от app.money_audit сохранены в плане | docs/data-model.md, docs/implementation-plan.md | Сопоставлены план, сырой migration head и отдельные gates | Инвентаризация/backup/restore старых БД до cutover | Закрыто в пакете |
+| REV-10 | Redis rate gate per HTTP hop, persisted cooldown, owner slot, hard deadlines, при отказе 503 без прямого fallback | docs/redis-operations.md, docs/parser-core.md, docs/implementation-plan.md, redis/retry vectors | 9 policy и 6 Retry-After векторов, включая redirect, restart/cooldown и недоступность Redis | Нужны реальный Redis AOF/restart и тест двух worker на подставном источнике | Закрыто в пакете |
+| REV-11 | listing_cache PostgreSQL заменён Redis envelope с namespace/version, fetched_at/cached_at/expires_at, single-flight и TTL | docs/redis-operations.md, docs/data-model.md, docs/technical-specification.md, redis vectors | Статические hit/expired/demo/live ветки и отсутствие прежней таблицы в целевой модели | Проверка правил хранения, noeviction и очистки AOF | Закрыто в пакете |
+| REV-12 | Проверяются состояния проверок, source/origin, 13 уникальных деталей, галерея, описание, оригинальный люк и derived | docs/technical-specification.md, docs/data-model.md, aggregate vectors, checker | 8 CarDetail и 5 сценариев инвариантов. Производные сверены по источнику | Runtime reconciliation и сохранность оценки при гонках | Закрыто в пакете |
+| REV-13 | Contract-only PR обозначен промежуточным. В плане сверка FastAPI без подмены app.openapi и smoke нового head | docs/implementation-plan.md, docs/technical-specification.md, CODEX-REVIEW.md | Документы и условия выпуска согласованы между собой | Действительные маршруты, версии зависимостей и smoke после runtime PR | Закрыто в пакете |
+| REV-14 | Границы int64/int32, отрицательный итог, валидация URL отчёта без credentials и fetch | shared/openapi.yaml, docs/technical-specification.md, validation vectors | 7 итогов, независимость рынка, positive/negative входы для денежных полей и URL | Runtime URL parser и совместимость сериализаторов | Закрыто в пакете |
+| REV-15 | Checker расширен, payload/протокол и Redis векторы, исходные SVG и 50 AC сохранены | tools/, shared/fixtures/, assets/body/ | OAI schema, refs, semantics, JSON, 13 общих part-id, XML refs, неизменность эталонов | Несколько SVG, клавиатура и Figma требуют Web-приёмки | Закрыто в пакете |
+| REV-16 | План B1+B7 параллельно, общий Parser–Core/Redis, Web на MSW, Android без нового дизайна, предложены ближайшие AGENTS | docs/implementation-plan.md, AGENTS.proposed.md, proposed-agents/* | Роли и gates сверены, устаревшие требования убраны из актуальных редакций | Утверждение пакета владельцами и отдельный contract PR | Закрыто в пакете |
+
+## Что реально проверено
+
+- Выполнены python tools/check_contract_fixtures.py и python tools/check_pydantic_vectors.py на распакованном финальном кандидате. Структурный валидатор — официальная OAI 3.0.x meta-schema 2021-09-28 из release tag 3.0.4. Статическая семантика проверена отдельными проверками параметров, ссылок, операций, заголовков, payload и векторов, включая обязательные ошибки. Специализированный CLI openapi-spec-validator не установлен.
+- 34 уникальных operationId, внутренние refs, path/header, 28 HTTP, 26 override, 25 validation input, 5 aggregate, 11 Parser–Core. Проверены 8 CarDetail, 6 ListingSnapshot, 7 экономических примеров, 13 полей и 13 part-id. Прогнаны 15 результатов replay/confirmation, 11 fingerprints, 3 late-response правила, 9 Redis policy и 6 Retry-After/cooldown векторов. Эти переходы — статические эталонные модели.
+- Pydantic 2.13.4: 2 session, 4 typed 409, 10 strict money, 6 decimal. Минимальные совместимые модели на fixtures, а не FastAPI runtime.
+- TypeScript: openapi-typescript 7.13.0 сгенерировал типы, tsc 5.9.3 --strict --noEmit проверил contract-smoke.ts. Позитивные и негативные проверки покрывают Session, typed overrides, required nullable, 409 и заголовки. Генерация шла во временном каталоге с уже имеющимися зависимостями Web. Полный production build Web в эту проверку не входит.
+- Kotlin/Gradle DTO, APK, браузер, PostgreSQL/Redis runtime, live import и миграции не запускались. SDK и Gradle cache не найдены, специализированный валидатор не установлен. Ни одна проверка не использовала рабочую БД или реальный источник.
+- Сохранены исходные байты продуктовой спецификации, экономических витрин, шести импортных snapshots и двух SVG. Исторический аудит в reference оставлен с явной пометкой о приоритете нового договора.
+
+## Что можно вести параллельно
+
+Сейчас доступны настройка изолированных стендов, подготовка Web-каркаса и проверка состава Android review. После G1 №3 начинает B1+B7 (чистая PostgreSQL и сквозные транзакции), №4 — P1/P3 (typed adapter, demo и исправление 429), №1 — W1 и Web на MSW, №2 — A2 (DTO и сеть). №3 и №4 согласованно распределяют Redis: Core владеет client/infra/cache и состоянием gate, Listing Import применяет общий permit на каждый hop, устанавливает cooldown и прокидывает типизированные ошибки. Старые данные не блокируют clean DB. Перед live отдельно подтвердить права на поля, volume/ACL, egress guards, реальный AOF restart и backup/restore.
+
+## Репозиторий
+
+Проверенный локальный HEAD feat/web-init 986d4d31727a96b5dd57ddfc2cc9e95f799c10ac. Рабочее дерево и индекс чистые. Репозиторий, БД, ветки, миграции, зависимости и конфигурация runtime не менялись. Внешних запросов к объявлениям не выполнялось.

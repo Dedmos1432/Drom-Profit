@@ -1,0 +1,186 @@
+{
+  "id": "da1c3738-4907-5e53-b41f-dcdac9ebd71b",
+  "revision": 1,
+  "created_at": "2026-12-01T10:00:00Z",
+  "listing": {
+    "source": "drom",
+    "listing_id": "990000003",
+    "listing_url": "https://auto.drom.ru/demo/990000003.html",
+    "fetched_at": "2026-12-01T10:00:00Z",
+    "brand": "Kia",
+    "model": "Optima",
+    "price": 1820000,
+    "image_url": null,
+    "image_urls": [],
+    "market_valuation": null,
+    "description_status": "absent",
+    "description": null,
+    "characteristics": {
+      "year": 2018,
+      "city": "Владивосток",
+      "mileage_km": null,
+      "owner_count": null,
+      "body_type": null,
+      "trim": null,
+      "sunroof": null,
+      "steering_side": null,
+      "fuel_type": null,
+      "engine_volume_l": null,
+      "power_hp": null,
+      "transmission": null,
+      "drive_type": null
+    }
+  },
+  "effective_characteristics": {
+    "year": 2018,
+    "city": "Владивосток",
+    "mileage_km": null,
+    "owner_count": null,
+    "body_type": null,
+    "trim": null,
+    "sunroof": null,
+    "steering_side": null,
+    "fuel_type": null,
+    "engine_volume_l": null,
+    "power_hp": null,
+    "transmission": null,
+    "drive_type": null
+  },
+  "overrides": [],
+  "report_url": null,
+  "accident_status": "unchecked",
+  "accidents": [],
+  "legal": {
+    "status": "unchecked",
+    "categories": [],
+    "comment": null
+  },
+  "usage": {
+    "status": "unchecked",
+    "categories": [],
+    "comment": null
+  },
+  "technical_status": "unchecked",
+  "defects": [],
+  "body_parts": [
+    {
+      "part_id": "front-bumper",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "hood",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "front-left-fender",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "front-right-fender",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "rear-left-door",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "front-right-door",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "rear-right-door",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "rear-left-fender",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "rear-right-fender",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "roof",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "trunk-lid",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "rear-bumper",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "front-left-door",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    }
+  ],
+  "body_summary": {
+    "checked_count": 0,
+    "normal_count": 0,
+    "painted_count": 0,
+    "replaced_count": 0,
+    "repair_count": 0,
+    "all_clear": false
+  },
+  "expenses": [],
+  "benefits": [],
+  "notes": [],
+  "has_user_records": false,
+  "economy": {
+    "listing_price": 1820000,
+    "bargain": 0,
+    "price_after_bargain": 1820000,
+    "expenses_total": 0,
+    "acquisition_cost": 1820000,
+    "benefits_total": 0,
+    "comparison_total": 1820000,
+    "unpriced_expense_count": 0,
+    "included_expense_count": 0,
+    "included_benefit_count": 0,
+    "expense_count": 0,
+    "benefit_count": 0,
+    "green_tag_amount": 0,
+    "red_tag_amount": 0
+  }
+}

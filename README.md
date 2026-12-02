@@ -1,5 +1,18 @@
 # Дром Профит
 
+## Обновлённый MVP · кандидат
+
+Ветка `chore/mvp-contract` содержит спецификацию 1.1 и кандидат OpenAPI для API 1.0.0. `integration/mvp-next` служит предварительной основой интеграции. Формальная фиксация контракта (G1) требует подтверждений четырёх владельцев и Kotlin DTO smoke. До G1 можно готовить изолированные стенды. Текущий код обслуживает API 0.3.0. Для развёртывания обновлённого MVP нужны реализация и приёмка.
+
+- [Требования продукта и 50 критериев](docs/product-specification.md) · [Техническая спецификация](docs/technical-specification.md) · [План](docs/implementation-plan.md)
+- [OpenAPI](shared/openapi.yaml) · [Parser–Core](docs/parser-core.md) · [PostgreSQL](docs/data-model.md) · [Redis](docs/redis-operations.md)
+- [Общие fixtures](shared/fixtures/README.md) · [Команды проверок](tools/README.md) · [Интеграционные сценарии](docs/integration-tests.md)
+- [Статус G1, владельцы и ветки](docs/contract-workflow.md) · [Закрытие REV-01–16](docs/technical-review-resolution.md)
+
+## Первоначальный MVP · историческая справка
+
+Команды и описания ниже относятся к версии на [исходном commit main](https://github.com/Dedmos1432/Drom-Profit/tree/b75ea2e189cebd70136e8a3031b95155b95f6a99). Для воспроизведения используйте отдельный checkout на этом commit. Указанные ниже сценарии, архитектура, экономика и вычисленные суммы описывают API 0.3.0.
+
 Дром Профит помогает покупателю подержанного автомобиля собрать отобранные им машины в одну выборку и сравнить варианты. Цена объявления видна сразу, а необходимый ремонт, оснащение и замечания по истории и осмотру приходится учитывать отдельно. Приложение объединяет эти данные и показывает, насколько они меняют сравнение.
 
 ## Возможности и статус MVP
@@ -58,7 +71,7 @@ Toyota Camry, Honda Accord, Mazda 6, Nissan X-Trail и Toyota RAV4 имеют п
 
 ## API и тестирование
 
-Локальный адрес API — `127.0.0.1:8000`. Доступны [Swagger UI](http://127.0.0.1:8000/docs), [работающий контракт](http://127.0.0.1:8000/openapi.json) и [общий OpenAPI YAML](shared/openapi.yaml).
+Локальный адрес API — `127.0.0.1:8000`. Доступны [Swagger UI](http://127.0.0.1:8000/docs), [работающий контракт](http://127.0.0.1:8000/openapi.json) и [OpenAPI 0.3.0](https://github.com/Dedmos1432/Drom-Profit/blob/b75ea2e189cebd70136e8a3031b95155b95f6a99/shared/openapi.yaml).
 
 - Backend проверяется pytest в отдельной PostgreSQL через Compose-профиль `test`. [Команды](backend/README.md#тесты)
 - Web из `web` — `npm.cmd run test -- --maxWorkers=2`, `npm.cmd run typecheck`, `npm.cmd run lint` и `npm.cmd run build`. [Инструкция Web](web/README.md)

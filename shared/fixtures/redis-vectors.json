@@ -1,0 +1,101 @@
+[
+  {
+    "case": "fresh_cache_during_cooldown",
+    "live": true,
+    "redis_ready": true,
+    "cache": "fresh",
+    "cooldown_seconds": 60,
+    "pending": false,
+    "lease_owner": true,
+    "delay_ms": 0,
+    "expected": "snapshot"
+  },
+  {
+    "case": "unavailable_redis",
+    "live": true,
+    "redis_ready": false,
+    "cache": "miss",
+    "cooldown_seconds": 0,
+    "pending": false,
+    "lease_owner": false,
+    "delay_ms": 0,
+    "expected": "503"
+  },
+  {
+    "case": "cold_redis_authority",
+    "live": true,
+    "redis_ready": false,
+    "cache": "expired",
+    "cooldown_seconds": 0,
+    "pending": false,
+    "lease_owner": false,
+    "delay_ms": 0,
+    "expected": "503"
+  },
+  {
+    "case": "expired_cache_cooldown_after_restart",
+    "live": true,
+    "redis_ready": true,
+    "cache": "expired",
+    "cooldown_seconds": 30,
+    "pending": false,
+    "lease_owner": true,
+    "delay_ms": 0,
+    "expected": "429"
+  },
+  {
+    "case": "unknown_http_outcome",
+    "live": true,
+    "redis_ready": true,
+    "cache": "miss",
+    "cooldown_seconds": 0,
+    "pending": true,
+    "lease_owner": true,
+    "delay_ms": 0,
+    "expected": "503"
+  },
+  {
+    "case": "lost_flight_lease",
+    "live": true,
+    "redis_ready": true,
+    "cache": "miss",
+    "cooldown_seconds": 0,
+    "pending": false,
+    "lease_owner": false,
+    "delay_ms": 0,
+    "expected": "wait_refetch"
+  },
+  {
+    "case": "redirect_hop_interval",
+    "live": true,
+    "redis_ready": true,
+    "cache": "miss",
+    "cooldown_seconds": 0,
+    "pending": false,
+    "lease_owner": true,
+    "delay_ms": 1500,
+    "expected": "wait_refetch"
+  },
+  {
+    "case": "next_hop_permitted",
+    "live": true,
+    "redis_ready": true,
+    "cache": "miss",
+    "cooldown_seconds": 0,
+    "pending": false,
+    "lease_owner": true,
+    "delay_ms": 0,
+    "expected": "request"
+  },
+  {
+    "case": "demo_no_redis",
+    "live": false,
+    "redis_ready": false,
+    "cache": "miss",
+    "cooldown_seconds": 0,
+    "pending": false,
+    "lease_owner": false,
+    "delay_ms": 0,
+    "expected": "local_demo"
+  }
+]

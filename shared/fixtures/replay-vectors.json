@@ -1,0 +1,470 @@
+{
+  "commands": [
+    {
+      "case": "lost_response_after_commit",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "complete",
+        "same_fingerprint": true,
+        "revision_matches": false,
+        "risk": false,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": true
+      },
+      "outcome": "replay",
+      "writes": false
+    },
+    {
+      "case": "same_key_during_import",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "pending",
+        "same_fingerprint": true,
+        "revision_matches": true,
+        "risk": false,
+        "token_valid": false,
+        "delete": false,
+        "is_import": true,
+        "within_window": true,
+        "is_retry": true
+      },
+      "outcome": "operation_in_progress",
+      "writes": false
+    },
+    {
+      "case": "same_key_after_commit",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "complete",
+        "same_fingerprint": true,
+        "revision_matches": true,
+        "risk": false,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": true
+      },
+      "outcome": "replay",
+      "writes": false
+    },
+    {
+      "case": "same_key_different_payload",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "complete",
+        "same_fingerprint": false,
+        "revision_matches": true,
+        "risk": false,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": true
+      },
+      "outcome": "idempotency_conflict",
+      "writes": false
+    },
+    {
+      "case": "same_key_other_target",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "complete",
+        "same_fingerprint": false,
+        "revision_matches": true,
+        "risk": false,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": true
+      },
+      "outcome": "idempotency_conflict",
+      "writes": false
+    },
+    {
+      "case": "first_of_two_same_revision",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "new",
+        "same_fingerprint": true,
+        "revision_matches": true,
+        "risk": false,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": false
+      },
+      "outcome": "commit",
+      "writes": true
+    },
+    {
+      "case": "second_of_two_same_revision",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "new",
+        "same_fingerprint": true,
+        "revision_matches": false,
+        "risk": false,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": false
+      },
+      "outcome": "revision_conflict",
+      "writes": false
+    },
+    {
+      "case": "delete_replay",
+      "state": {
+        "car_exists": false,
+        "owner": true,
+        "phase": "complete",
+        "same_fingerprint": true,
+        "revision_matches": true,
+        "risk": true,
+        "token_valid": false,
+        "delete": true,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": true
+      },
+      "outcome": "204_replay",
+      "writes": false
+    },
+    {
+      "case": "after_delete_other_command",
+      "state": {
+        "car_exists": false,
+        "owner": true,
+        "phase": "invalidated",
+        "same_fingerprint": true,
+        "revision_matches": true,
+        "risk": false,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": true
+      },
+      "outcome": "replay_invalidated",
+      "writes": false
+    },
+    {
+      "case": "expired_replay_client_refetch",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "new",
+        "same_fingerprint": true,
+        "revision_matches": true,
+        "risk": false,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": false,
+        "is_retry": true
+      },
+      "outcome": "refetch_no_automatic_send",
+      "writes": false
+    },
+    {
+      "case": "expired_token_on_new_command",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "new",
+        "same_fingerprint": true,
+        "revision_matches": true,
+        "risk": true,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": false
+      },
+      "outcome": "confirmation_required",
+      "writes": false
+    },
+    {
+      "case": "expired_token_after_commit",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "complete",
+        "same_fingerprint": true,
+        "revision_matches": true,
+        "risk": true,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": true
+      },
+      "outcome": "replay",
+      "writes": false
+    },
+    {
+      "case": "fresh_confirmed_command",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "new",
+        "same_fingerprint": true,
+        "revision_matches": true,
+        "risk": true,
+        "token_valid": true,
+        "delete": true,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": false
+      },
+      "outcome": "commit",
+      "writes": true
+    },
+    {
+      "case": "stale_confirmation",
+      "state": {
+        "car_exists": true,
+        "owner": true,
+        "phase": "new",
+        "same_fingerprint": true,
+        "revision_matches": false,
+        "risk": true,
+        "token_valid": true,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": false
+      },
+      "outcome": "revision_conflict",
+      "writes": false
+    },
+    {
+      "case": "foreign_target",
+      "state": {
+        "car_exists": true,
+        "owner": false,
+        "phase": "new",
+        "same_fingerprint": true,
+        "revision_matches": true,
+        "risk": false,
+        "token_valid": false,
+        "delete": false,
+        "is_import": false,
+        "within_window": true,
+        "is_retry": false
+      },
+      "outcome": "not_found",
+      "writes": false
+    }
+  ],
+  "fingerprint": {
+    "base": {
+      "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+      "method": "PUT",
+      "target": {
+        "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "field": "sunroof"
+      },
+      "body": {
+        "value": "yes",
+        "comment": null
+      },
+      "revision": 3,
+      "confirmation_token": null
+    },
+    "same": [
+      {
+        "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "method": "PUT",
+        "target": {
+          "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+          "field": "sunroof"
+        },
+        "body": {
+          "comment": null,
+          "value": "yes"
+        },
+        "revision": 3,
+        "confirmation_token": null
+      },
+      {
+        "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "method": "PUT",
+        "target": {
+          "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+          "field": "sunroof"
+        },
+        "body": {
+          "value": "yes"
+        },
+        "revision": 3,
+        "confirmation_token": null
+      }
+    ],
+    "different": [
+      {
+        "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "method": "PUT",
+        "target": {
+          "car_id": "e3635ced-8c95-429a-9b06-47c6d6aafe31",
+          "field": "sunroof"
+        },
+        "body": {
+          "value": "yes",
+          "comment": null
+        },
+        "revision": 3,
+        "confirmation_token": null
+      },
+      {
+        "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "method": "PUT",
+        "target": {
+          "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+          "field": "steering_side"
+        },
+        "body": {
+          "value": "yes",
+          "comment": null
+        },
+        "revision": 3,
+        "confirmation_token": null
+      },
+      {
+        "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "method": "PUT",
+        "target": {
+          "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+          "item_id": "e3635ced-8c95-429a-9b06-47c6d6aafe31"
+        },
+        "body": {
+          "value": "yes",
+          "comment": null
+        },
+        "revision": 3,
+        "confirmation_token": null
+      },
+      {
+        "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "method": "PUT",
+        "target": {
+          "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+          "part_id": "hood"
+        },
+        "body": {
+          "value": "yes",
+          "comment": null
+        },
+        "revision": 3,
+        "confirmation_token": null
+      },
+      {
+        "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "method": "PUT",
+        "target": {
+          "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+          "field": "sunroof"
+        },
+        "body": {
+          "value": "no",
+          "comment": null
+        },
+        "revision": 3,
+        "confirmation_token": null
+      },
+      {
+        "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "method": "PUT",
+        "target": {
+          "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+          "field": "sunroof"
+        },
+        "body": {
+          "value": "yes",
+          "comment": null
+        },
+        "revision": 4,
+        "confirmation_token": null
+      },
+      {
+        "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "method": "PUT",
+        "target": {
+          "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+          "field": "sunroof"
+        },
+        "body": {
+          "value": "yes",
+          "comment": null
+        },
+        "revision": 3,
+        "confirmation_token": "fixture-confirmation-token"
+      },
+      {
+        "scope": "e3635ced-8c95-429a-9b06-47c6d6aafe31",
+        "method": "PUT",
+        "target": {
+          "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+          "field": "sunroof"
+        },
+        "body": {
+          "value": "yes",
+          "comment": null
+        },
+        "revision": 3,
+        "confirmation_token": null
+      },
+      {
+        "scope": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+        "method": "DELETE",
+        "target": {
+          "car_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+          "field": "sunroof"
+        },
+        "body": {
+          "value": "yes",
+          "comment": null
+        },
+        "revision": 3,
+        "confirmation_token": null
+      }
+    ]
+  },
+  "client": [
+    {
+      "case": "stale_revision",
+      "known_revision": 7,
+      "incoming_revision": 6,
+      "deleted": false,
+      "outcome": "keep_current_refetch"
+    },
+    {
+      "case": "late_response_after_delete",
+      "known_revision": 7,
+      "incoming_revision": 8,
+      "deleted": true,
+      "outcome": "keep_deleted_refetch"
+    },
+    {
+      "case": "newer_car",
+      "known_revision": 7,
+      "incoming_revision": 8,
+      "deleted": false,
+      "outcome": "apply"
+    }
+  ]
+}

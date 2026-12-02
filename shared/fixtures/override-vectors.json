@@ -1,0 +1,235 @@
+[
+  {
+    "case": "year",
+    "field": "year",
+    "body": {
+      "value": 2024,
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "city",
+    "field": "city",
+    "body": {
+      "value": "Владивосток",
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "mileage_km",
+    "field": "mileage_km",
+    "body": {
+      "value": 0,
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "owner_count",
+    "field": "owner_count",
+    "body": {
+      "value": 1,
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "body_type",
+    "field": "body_type",
+    "body": {
+      "value": "Лифтбэк",
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "trim",
+    "field": "trim",
+    "body": {
+      "value": "Спортивный пакет",
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "sunroof",
+    "field": "sunroof",
+    "body": {
+      "value": "yes",
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "steering_side",
+    "field": "steering_side",
+    "body": {
+      "value": "right",
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "fuel_type",
+    "field": "fuel_type",
+    "body": {
+      "value": "Гибрид",
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "engine_volume_l",
+    "field": "engine_volume_l",
+    "body": {
+      "value": 2.125,
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "power_hp",
+    "field": "power_hp",
+    "body": {
+      "value": 150,
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "transmission",
+    "field": "transmission",
+    "body": {
+      "value": "Робот с двумя сцеплениями",
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "drive_type",
+    "field": "drive_type",
+    "body": {
+      "value": "Передний",
+      "comment": null
+    },
+    "accepted": true
+  },
+  {
+    "case": "fractional_owner",
+    "field": "owner_count",
+    "body": {
+      "value": 1.5,
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "zero_owner_override",
+    "field": "owner_count",
+    "body": {
+      "value": 0,
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "invalid_sunroof",
+    "field": "sunroof",
+    "body": {
+      "value": "maybe",
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "null_override",
+    "field": "sunroof",
+    "body": {
+      "value": null,
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "wrong_steering",
+    "field": "steering_side",
+    "body": {
+      "value": "center",
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "too_precise_engine",
+    "field": "engine_volume_l",
+    "body": {
+      "value": 2.1234,
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "string_decimal",
+    "field": "engine_volume_l",
+    "body": {
+      "value": "2.1",
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "zero_engine",
+    "field": "engine_volume_l",
+    "body": {
+      "value": 0,
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "future_year",
+    "field": "year",
+    "body": {
+      "value": 2027,
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "whitespace_city",
+    "field": "city",
+    "body": {
+      "value": "  ",
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "bool_mileage",
+    "field": "mileage_km",
+    "body": {
+      "value": true,
+      "comment": null
+    },
+    "accepted": false
+  },
+  {
+    "case": "comment_omitted",
+    "field": "city",
+    "body": {
+      "value": "Хабаровск"
+    },
+    "accepted": true,
+    "expected_comment": null
+  },
+  {
+    "case": "sunroof_no",
+    "field": "sunroof",
+    "body": {
+      "value": "no"
+    },
+    "accepted": true
+  }
+]

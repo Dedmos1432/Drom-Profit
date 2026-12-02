@@ -1,0 +1,602 @@
+[
+  {
+    "case": "session",
+    "operation": "createSession",
+    "status": 201,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "token": "fixture-only-session-example",
+      "token_type": "bearer"
+    },
+    "accepted": true
+  },
+  {
+    "case": "session_must_not_include_id",
+    "operation": "createSession",
+    "status": 201,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "token": "fixture-only-session-example",
+      "token_type": "bearer",
+      "session_id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6"
+    },
+    "accepted": false
+  },
+  {
+    "case": "requires_bearer",
+    "operation": "listCars",
+    "status": 401,
+    "headers": {
+      "Cache-Control": "no-store",
+      "WWW-Authenticate": "Bearer"
+    },
+    "body": {
+      "code": "unauthorized",
+      "message": "Требуется токен сессии"
+    },
+    "accepted": true
+  },
+  {
+    "case": "requires_challenge",
+    "operation": "listCars",
+    "status": 401,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "unauthorized",
+      "message": "Требуется токен сессии"
+    },
+    "accepted": false
+  },
+  {
+    "case": "partial_success",
+    "operation": "importCar",
+    "status": 201,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "id": "da1c3738-4907-5e53-b41f-dcdac9ebd71b",
+      "revision": 1,
+      "created_at": "2026-12-01T10:00:00Z",
+      "listing": {
+        "source": "drom",
+        "listing_id": "990000003",
+        "listing_url": "https://auto.drom.ru/demo/990000003.html",
+        "fetched_at": "2026-12-01T10:00:00Z",
+        "brand": "Kia",
+        "model": "Optima",
+        "price": 1820000,
+        "image_url": null,
+        "image_urls": [],
+        "market_valuation": null,
+        "description_status": "absent",
+        "description": null,
+        "characteristics": {
+          "year": 2018,
+          "city": "Владивосток",
+          "mileage_km": null,
+          "owner_count": null,
+          "body_type": null,
+          "trim": null,
+          "sunroof": null,
+          "steering_side": null,
+          "fuel_type": null,
+          "engine_volume_l": null,
+          "power_hp": null,
+          "transmission": null,
+          "drive_type": null
+        }
+      },
+      "effective_characteristics": {
+        "year": 2018,
+        "city": "Владивосток",
+        "mileage_km": null,
+        "owner_count": null,
+        "body_type": null,
+        "trim": null,
+        "sunroof": null,
+        "steering_side": null,
+        "fuel_type": null,
+        "engine_volume_l": null,
+        "power_hp": null,
+        "transmission": null,
+        "drive_type": null
+      },
+      "overrides": [],
+      "report_url": null,
+      "accident_status": "unchecked",
+      "accidents": [],
+      "legal": {
+        "status": "unchecked",
+        "categories": [],
+        "comment": null
+      },
+      "usage": {
+        "status": "unchecked",
+        "categories": [],
+        "comment": null
+      },
+      "technical_status": "unchecked",
+      "defects": [],
+      "body_parts": [
+        {
+          "part_id": "front-bumper",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "hood",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "front-left-fender",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "front-right-fender",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "rear-left-door",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "front-right-door",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "rear-right-door",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "rear-left-fender",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "rear-right-fender",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "roof",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "trunk-lid",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "rear-bumper",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        },
+        {
+          "part_id": "front-left-door",
+          "status": "unchecked",
+          "repair_required": false,
+          "paint_thickness_um": null,
+          "comment": null
+        }
+      ],
+      "body_summary": {
+        "checked_count": 0,
+        "normal_count": 0,
+        "painted_count": 0,
+        "replaced_count": 0,
+        "repair_count": 0,
+        "all_clear": false
+      },
+      "expenses": [],
+      "benefits": [],
+      "notes": [],
+      "has_user_records": false,
+      "economy": {
+        "listing_price": 1820000,
+        "bargain": 0,
+        "price_after_bargain": 1820000,
+        "expenses_total": 0,
+        "acquisition_cost": 1820000,
+        "benefits_total": 0,
+        "comparison_total": 1820000,
+        "unpriced_expense_count": 0,
+        "included_expense_count": 0,
+        "included_benefit_count": 0,
+        "expense_count": 0,
+        "benefit_count": 0,
+        "green_tag_amount": 0,
+        "red_tag_amount": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "case": "invalid_url",
+    "operation": "importCar",
+    "status": 400,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "invalid_url",
+      "message": "Укажите корректную ссылку на объявление"
+    },
+    "accepted": true
+  },
+  {
+    "case": "unsupported_source",
+    "operation": "importCar",
+    "status": 400,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "unsupported_source",
+      "message": "Укажите ссылку на объявление Дрома"
+    },
+    "accepted": true
+  },
+  {
+    "case": "source_forbidden",
+    "operation": "importCar",
+    "status": 403,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "source_forbidden",
+      "message": "Не удалось получить данные объявления. Проверьте ссылку"
+    },
+    "accepted": true
+  },
+  {
+    "case": "listing_unavailable",
+    "operation": "importCar",
+    "status": 404,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "listing_unavailable",
+      "message": "Не удалось получить данные объявления. Проверьте ссылку"
+    },
+    "accepted": true
+  },
+  {
+    "case": "duplicate_listing",
+    "operation": "importCar",
+    "status": 409,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "duplicate_listing",
+      "message": "Этот автомобиль уже добавлен в сравнение"
+    },
+    "accepted": true
+  },
+  {
+    "case": "missing_price",
+    "operation": "importCar",
+    "status": 422,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "missing_price",
+      "message": "Не удалось получить цену автомобиля из объявления"
+    },
+    "accepted": true
+  },
+  {
+    "case": "source_identity_mismatch",
+    "operation": "importCar",
+    "status": 502,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "source_identity_mismatch",
+      "message": "Не удалось получить данные объявления. Проверьте ссылку"
+    },
+    "accepted": true
+  },
+  {
+    "case": "source_invalid_response",
+    "operation": "importCar",
+    "status": 502,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "source_invalid_response",
+      "message": "Не удалось получить данные объявления. Проверьте ссылку"
+    },
+    "accepted": true
+  },
+  {
+    "case": "source_unavailable",
+    "operation": "importCar",
+    "status": 503,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "source_unavailable",
+      "message": "Не удалось загрузить объявление. Попробуйте ещё раз"
+    },
+    "accepted": true
+  },
+  {
+    "case": "redis_unavailable",
+    "operation": "importCar",
+    "status": 503,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "source_unavailable",
+      "message": "Не удалось загрузить объявление. Попробуйте ещё раз"
+    },
+    "accepted": true
+  },
+  {
+    "case": "cooldown",
+    "operation": "importCar",
+    "status": 429,
+    "headers": {
+      "Cache-Control": "no-store",
+      "Retry-After": "60"
+    },
+    "body": {
+      "code": "source_rate_limited",
+      "message": "Не удалось загрузить объявление. Попробуйте ещё раз"
+    },
+    "accepted": true
+  },
+  {
+    "case": "cooldown_requires_header",
+    "operation": "importCar",
+    "status": 429,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "source_rate_limited",
+      "message": "Повторите позже"
+    },
+    "accepted": false
+  },
+  {
+    "case": "error_wrong_status",
+    "operation": "importCar",
+    "status": 503,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "source_forbidden",
+      "message": "Временная ошибка"
+    },
+    "accepted": false
+  },
+  {
+    "case": "requires_confirm",
+    "operation": "deleteDefect",
+    "status": 409,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "confirmation_required",
+      "message": "Подтвердите удаление",
+      "confirmation": {
+        "revision": 1,
+        "items": [
+          {
+            "kind": "expense",
+            "key": "e3635ced-8c95-429a-9b06-47c6d6aafe31",
+            "title": "Расход по результату осмотра",
+            "amount": 12000,
+            "included": true
+          }
+        ],
+        "before_total": 2237000,
+        "after_total": 2225000,
+        "confirmation_token": "fixture-only-opaque-plan-token-v1",
+        "expires_at": "2026-12-01T10:05:00Z"
+      }
+    },
+    "accepted": true
+  },
+  {
+    "case": "requires_confirm_payload",
+    "operation": "deleteDefect",
+    "status": 409,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "confirmation_required",
+      "message": "Подтвердите удаление"
+    },
+    "accepted": false
+  },
+  {
+    "case": "report_needs_no_confirm",
+    "operation": "deleteReport",
+    "status": 409,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "confirmation_required",
+      "message": "Подтвердите удаление",
+      "confirmation": {
+        "revision": 1,
+        "items": [
+          {
+            "kind": "expense",
+            "key": "e3635ced-8c95-429a-9b06-47c6d6aafe31",
+            "title": "Расход по результату осмотра",
+            "amount": 12000,
+            "included": true
+          }
+        ],
+        "before_total": 2237000,
+        "after_total": 2225000,
+        "confirmation_token": "fixture-only-opaque-plan-token-v1",
+        "expires_at": "2026-12-01T10:05:00Z"
+      }
+    },
+    "accepted": false
+  },
+  {
+    "case": "requires_current_revision",
+    "operation": "putBargain",
+    "status": 409,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "revision_conflict",
+      "message": "Данные изменились",
+      "current_revision": 8
+    },
+    "accepted": true
+  },
+  {
+    "case": "revision_payload_missing",
+    "operation": "putBargain",
+    "status": 409,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "revision_conflict",
+      "message": "Данные изменились"
+    },
+    "accepted": false
+  },
+  {
+    "case": "delete_replay",
+    "operation": "deleteCar",
+    "status": 204,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": null,
+    "accepted": true
+  },
+  {
+    "case": "other_replay_invalidated",
+    "operation": "putBargain",
+    "status": 409,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "replay_invalidated",
+      "message": "Автомобиль удалён"
+    },
+    "accepted": true
+  },
+  {
+    "case": "bargain_invalid_negative",
+    "operation": "putBargain",
+    "status": 422,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "validation_error",
+      "message": "Проверьте поля запроса",
+      "field_errors": [
+        {
+          "field": "amount",
+          "reason": "invalid_negative",
+          "message": "Сумма торга не может быть отрицательной"
+        }
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "case": "bargain_invalid_integer",
+    "operation": "putBargain",
+    "status": 422,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "validation_error",
+      "message": "Проверьте поля запроса",
+      "field_errors": [
+        {
+          "field": "amount",
+          "reason": "invalid_integer",
+          "message": "Укажите сумму в целых рублях"
+        }
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "case": "bargain_must_be_less_than_price",
+    "operation": "putBargain",
+    "status": 422,
+    "headers": {
+      "Cache-Control": "no-store"
+    },
+    "body": {
+      "code": "validation_error",
+      "message": "Проверьте поля запроса",
+      "field_errors": [
+        {
+          "field": "amount",
+          "reason": "must_be_less_than_price",
+          "message": "Сумма торга должна быть меньше цены объявления"
+        }
+      ]
+    },
+    "accepted": true
+  }
+]
