@@ -41,6 +41,7 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
     await userEvent.keyboard('[Space]');
     expect(control).toHaveAttribute('aria-expanded', 'true');
   }
+  expect(screen.getAllByText('Нет заметок')).toHaveLength(2);
   await userEvent.click(notes);
   expect(notes).toHaveAttribute('aria-expanded', 'false');
   expect(economy).toHaveAttribute('aria-expanded', 'true');
@@ -70,6 +71,87 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
   await add(990000001);
   expect(await screen.findByRole('alert')).toHaveTextContent('Этот автомобиль уже добавлен');
   expect(screen.getAllByRole('columnheader')).toHaveLength(3);
+});
+
+async function openDemoRecords() {
+  const demo = { ...config, scenario: 'seeded' } as const;
+  server.use(...mvpHandlers(demo, localStorage, undefined, 0));
+  render(<App config={demo} />);
+  const [camry] = await screen.findAllByRole('button', { name: 'Все записи' });
+  await userEvent.click(camry!);
+  return screen.findByRole('dialog', { name: 'Toyota Camry' });
+}
+
+it('enables a changed bargain and updates the total after saving through MSW', async () => {
+  const widget = await openDemoRecords();
+  const editor = within(widget);
+  const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
+  await userEvent.click(editor.getByRole('button', { name: 'Преимущества' }));
+  const input = editor.getByRole('textbox', { name: 'Сумма торга, ₽' });
+  const save = editor.getByRole('button', { name: 'Сохранить' });
+  expect(save).toBeDisabled();
+  expect(editor.getByRole('button', { name: 'Отмена' })).toBeDisabled();
+  fireEvent.change(input, { target: { value: '20000' } });
+  expect(editor.getByText(/Цена с учётом торга: 2\s280\s000/)).toBeVisible();
+  expect(save).toBeEnabled();
+  expect(editor.getByRole('button', { name: 'Отмена' })).toBeEnabled();
+  expect(table.getByText(/2\s237\s000/)).toBeVisible();
+  await userEvent.click(save);
+  expect(await table.findByText(/2\s267\s000/)).toBeVisible();
+});
+
+it('updates the expense summary and comparison total and keeps the linked source reachable', async () => {
+  const widget = await openDemoRecords();
+  const editor = within(widget);
+  const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
+  await userEvent.click(editor.getByRole('button', { name: 'Расходы' }));
+  expect(editor.queryByRole('button', { name: /^Источник/ })).toBeNull();
+  await userEvent.click(editor.getByRole('button', { name: /Редактировать: Износ сайлентблоков/ }));
+  expect(editor.getByRole('button', { name: 'Источник · Техническое состояние' })).toBeVisible();
+  const estimate = editor.getByRole('textbox', { name: /Предполагаемая стоимость/ });
+  fireEvent.change(estimate, { target: { value: '15000' } });
+  await userEvent.click(editor.getByRole('button', { name: 'Сохранить расход' }));
+  expect(await table.findByText(/2\s240\s000/)).toBeVisible();
+  expect(editor.getByText(/^40\s000 ₽$/)).toBeVisible();
+  await userEvent.click(editor.getByRole('button', { name: /Редактировать: Износ сайлентблоков/ }));
+  await userEvent.click(editor.getByRole('button', { name: 'Источник · Техническое состояние' }));
+  expect(editor.getByRole('heading', { name: 'Техническое состояние' })).toBeVisible();
+});
+
+it('selects the same body part by SVG keyboard controls and by the dropdown', async () => {
+  const widget = await openDemoRecords();
+  const editor = within(widget);
+  await userEvent.click(editor.getByRole('button', { name: 'Состояние кузова' }));
+  const selector = () => editor.getByRole('combobox', { name: 'Деталь кузова' });
+  const diagram = editor.getByRole('group', { name: 'Детали кузова' });
+  expect(diagram.querySelectorAll('[data-part-id]')).toHaveLength(13);
+  const hood = within(diagram).getByRole('button', { name: /^Капот,/ });
+  hood.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(hood).toHaveAttribute('aria-pressed', 'true');
+  expect(selector()).toHaveValue('hood');
+  expect(hood.querySelector('[data-part-feedback=focus]')).toBeInTheDocument();
+  await userEvent.selectOptions(selector(), 'front-left-door');
+  const door = within(diagram).getByRole('button', { name: /^Передняя левая дверь,/ });
+  expect(door).toHaveAttribute('aria-pressed', 'true');
+  expect(door).toHaveAttribute('data-state', 'painted');
+  expect(hood).toHaveAttribute('aria-pressed', 'false');
+  expect(selector()).toHaveFocus();
+});
+
+it('shows each lost defect once and retains its related expense in the confirmation', async () => {
+  const widget = await openDemoRecords();
+  const editor = within(widget);
+  await userEvent.click(editor.getByRole('button', { name: 'Тех. состояние' }));
+  await userEvent.click(editor.getByRole('radio', { name: 'Без замечаний' }));
+  await userEvent.click(editor.getByRole('button', { name: 'Сохранить' }));
+  const dialog = within(
+    await screen.findByRole('dialog', { name: 'Изменить результат проверки?' }),
+  );
+  expect(dialog.getAllByText('Износ сайлентблоков')).toHaveLength(1);
+  expect(dialog.getByText(/Связанный расход · 12\s000/)).toBeVisible();
+  expect(dialog.getByText(/Связанный расход · Без суммы/)).toBeVisible();
+  expect(dialog.getByText(/2\s237\s000.*2\s225\s000/)).toBeVisible();
 });
 
 it('preserves a dirty note on navigation and a failed save, then restores it after reload', async () => {

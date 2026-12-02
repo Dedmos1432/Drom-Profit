@@ -13,7 +13,7 @@ import {
   TriangleAlert,
   Wrench,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Car, Command } from '@/entities/comparison/contract';
 import {
@@ -108,7 +108,7 @@ function Card({
   onToggle?: () => void;
   overview?: boolean;
 }) {
-  const { entry, title, detail, source, sourceLabel, amount, included } = record;
+  const { entry, title, detail, sourceLabel, amount, included } = record;
   return (
     <article className={`${styles.card} ${included === false ? styles.excluded : ''}`}>
       <div className={styles.cardText}>
@@ -121,18 +121,7 @@ function Card({
           {title}
         </button>
         {detail && <p className={styles.recordText}>{detail}</p>}
-        {source && !overview ? (
-          <button
-            type="button"
-            className={styles.textButton}
-            disabled={busy}
-            onClick={() => onOpen(source)}
-          >
-            {sourceLabel}
-          </button>
-        ) : (
-          sourceLabel && <p className={styles.muted}>{sourceLabel}</p>
-        )}
+        {overview && sourceLabel && <p className={styles.muted}>{sourceLabel}</p>}
         {included === false && <p className={styles.muted}>Не учитывается</p>}
       </div>
       <div className={styles.cardActions}>
@@ -226,25 +215,40 @@ export function RecordsDialog({
   const [version, setVersion] = useState(0);
   const guard = useLeave(dirty, flow.pending);
   const surface = useRef<HTMLDivElement>(null);
+  const partSelect = useRef<HTMLSelectElement>(null);
+  const returnToPartSelect = useRef(false);
   const baseRevision = useRef(car.revision);
   const deleting = useRef(false);
   const { section, item } = target;
+  useLayoutEffect(() => {
+    if (surface.current) surface.current.scrollTop = 0;
+  }, [section]);
+  useLayoutEffect(() => {
+    if (returnToPartSelect.current) {
+      partSelect.current?.focus({ preventScroll: true });
+      returnToPartSelect.current = false;
+    }
+  }, [item, version]);
 
-  function move(next: Entry) {
+  function move(next: Entry, focusPartSelect = false) {
     const destination = defaults(car, next);
     if (destination.section === section && destination.item === item) return;
     guard.leave(() => {
       flow.clear();
       baseRevision.current = car.revision;
-      if (destination.section !== section) surface.current?.scrollTo(0, 0);
+      returnToPartSelect.current = focusPartSelect;
       setTarget(destination);
     });
   }
 
   function cancel() {
     flow.clear();
-    if (section !== 'body' && item !== 'bargain' && item !== 'status') setTarget({ section });
-    else setVersion((previous) => previous + 1);
+    if (section === 'body' || item === 'bargain' || item === 'status') {
+      returnToPartSelect.current = section === 'body';
+      setVersion((previous) => previous + 1);
+      return;
+    }
+    setTarget({ section });
     requestAnimationFrame(() =>
       surface.current?.querySelector<HTMLElement>('[data-record-trigger]')?.focus(),
     );
@@ -257,6 +261,7 @@ export function RecordsDialog({
       baseRevision.current = result?.revision ?? car.revision;
       setDirty(false);
       if (item === 'bargain' || item === 'status' || section === 'body') {
+        returnToPartSelect.current = section === 'body';
         setVersion((previous) => previous + 1);
       } else {
         setTarget({ section });
@@ -281,21 +286,26 @@ export function RecordsDialog({
   }
 
   const part = section === 'body' ? selectedPart(car, item) : undefined;
+  const sectionRows = rows(car, section);
+  const related = sectionRows.find((record) => record.entry.item === item);
+  const source = related?.source;
   const spec = formFor(car, target);
   const form: ReactNode = spec && (
     <RecordForm
       key={section + ':' + item + ':' + version}
       spec={spec}
-      busy={flow.pending || !!flow.plan}
+      busy={flow.pending}
+      awaitingConfirmation={!!flow.plan}
       onDirty={setDirty}
       onSave={save}
       onCancel={cancel}
       leading={
-        part && (
+        part ? (
           <Select
+            ref={partSelect}
             label="Деталь кузова"
             value={part.part_id}
-            onChange={(event) => move({ section: 'body', item: event.target.value })}
+            onChange={(event) => move({ section: 'body', item: event.target.value }, true)}
           >
             {car.body_parts.map((value) => (
               <option value={value.part_id} key={value.part_id}>
@@ -303,12 +313,20 @@ export function RecordsDialog({
               </option>
             ))}
           </Select>
+        ) : (
+          source && (
+            <div>
+              <button type="button" className={styles.textButton} onClick={() => move(source)}>
+                Источник · {related?.sourceLabel}
+              </button>
+            </div>
+          )
         )
       }
       focus={section !== 'body' || initial.item === item}
+      reveal={section !== 'body' && item !== 'bargain' && item !== 'status'}
     />
   );
-  const sectionRows = rows(car, section);
   const empty = emptyMessages[section];
   const title =
     section === 'overrides'

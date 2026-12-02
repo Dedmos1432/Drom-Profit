@@ -188,12 +188,22 @@
 }
 .noteList {
   display: grid;
-  gap: 10px;
+  gap: 8px;
+}
+.noteList > button + button {
+  border-top: 1px solid var(--dp-color-semantic-border-divider);
+  padding-block-start: 8px;
 }
 .noteText {
   display: block;
   white-space: pre-wrap;
   color: var(--dp-color-semantic-text-primary);
+}
+.benefitValue {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
 }
 
 .caption {

@@ -199,7 +199,21 @@
 }
 .losses {
   margin: 0;
-  padding-inline-start: 20px;
+  padding: 0;
+  max-block-size: min(42vh, 336px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.losses > li {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--dp-color-semantic-border-divider);
+}
+.relatedLosses {
+  margin: 3px 0 0;
+  padding: 0;
+  color: var(--dp-color-semantic-text-secondary);
+  list-style: none;
 }
 
 .card {
@@ -214,7 +228,10 @@
 }
 
 .cardText {
+  display: grid;
+  gap: 2px;
   min-width: 0;
+  line-height: var(--dp-typography-line-height-compact);
 }
 .cardActions {
   display: flex;
@@ -244,7 +261,11 @@
   border: 0;
   color: inherit;
   text-align: start;
-  font-weight: 600;
+  font-weight: var(--dp-typography-weight-medium);
+}
+.cardTitle {
+  justify-self: start;
+  max-width: 100%;
 }
 .cardTitle:hover,
 .textButton:hover {

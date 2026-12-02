@@ -9,19 +9,23 @@ import styles from './Records.module.css';
 export function RecordForm({
   spec,
   busy,
+  awaitingConfirmation = false,
   onDirty,
   onSave,
   onCancel,
   leading,
   focus = true,
+  reveal = false,
 }: {
   spec: FormSpec;
   busy: boolean;
+  awaitingConfirmation?: boolean;
   onDirty: (dirty: boolean) => void;
   onSave: (command: Command) => void;
   onCancel: () => void;
   leading?: React.ReactNode;
   focus?: boolean;
+  reveal?: boolean;
 }) {
   const {
     control,
@@ -43,9 +47,9 @@ export function RecordForm({
         container.current
           ?.querySelector<HTMLElement>('input, textarea, select')
           ?.focus({ preventScroll: true });
-        container.current?.scrollIntoView?.({ block: 'nearest' });
+        if (reveal) container.current?.scrollIntoView?.({ block: 'nearest' });
       });
-  }, [focus]);
+  }, [focus, reveal]);
 
   function evaluate(draft: Draft) {
     try {
@@ -74,11 +78,11 @@ export function RecordForm({
         event.preventDefault();
         setSubmitted(true);
         const ready = evaluate(getValues()).command;
-        if (ready && !busy) onSave(ready);
+        if (ready && !busy && !awaitingConfirmation) onSave(ready);
       }}
     >
       {!spec.inline && <h3 className={styles.formTitle}>{spec.title}</h3>}
-      <fieldset disabled={busy} className={styles.fields}>
+      <fieldset disabled={busy || awaitingConfirmation} className={styles.fields}>
         {leading}
         {description && <p className={styles.muted}>{description}</p>}
         {spec.controls(values).map((definition) => {

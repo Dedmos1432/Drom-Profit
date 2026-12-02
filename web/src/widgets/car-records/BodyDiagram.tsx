@@ -21,6 +21,22 @@ const edges = {
   replaced: 'var(--dp-color-palette-blue-strong)',
   repair: 'var(--dp-color-palette-red)',
 };
+// Anchors and available label widths in the original 216 × 428 viewBox.
+const paintLabels = {
+  'front-bumper': [108, 27, 86],
+  hood: [108, 82, 86],
+  'front-left-fender': [30, 103, 23, 74],
+  'front-right-fender': [186, 103, 23, 74],
+  'front-left-door': [34, 183, 25, 68],
+  'front-right-door': [182, 183, 25, 68],
+  'rear-left-door': [32, 247, 25, 58],
+  'rear-right-door': [184, 247, 25, 58],
+  roof: [108, 224, 76],
+  'rear-left-fender': [31, 325, 22, 53],
+  'rear-right-fender': [185, 325, 22, 53],
+  'trunk-lid': [108, 344, 78],
+  'rear-bumper': [108, 396, 84],
+} satisfies Record<PartId, [number, number, number, number?]>;
 
 export function namespaceSvg(svg: Element, prefix: string) {
   const ids = new Map<string, string>();
@@ -61,6 +77,39 @@ function markup(prefix: string, compact: boolean) {
   return new XMLSerializer().serializeToString(svg);
 }
 
+function addFeedback(group: Element, outline: Element) {
+  if (group.querySelector('[data-part-feedback]')) return;
+  for (const kind of ['halo', 'selection', 'focus']) {
+    const path = outline.cloneNode(false) as Element;
+    path.removeAttribute('id');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('aria-hidden', 'true');
+    path.setAttribute('data-part-feedback', kind);
+    group.append(path);
+  }
+}
+
+function addPaintLabel(layer: Element, part: PartId, value: number) {
+  const [x, y, width, vertical] = paintLabels[part] as [number, number, number, number?];
+  const label = layer.ownerDocument.createElementNS(layer.namespaceURI, 'text') as SVGTextElement;
+  label.setAttribute('x', String(x));
+  label.setAttribute('y', String(y));
+  label.setAttribute('text-anchor', 'middle');
+  label.setAttribute('dominant-baseline', 'central');
+  label.setAttribute('class', styles.coat ?? '');
+  label.textContent = formatNumber(value);
+  layer.append(label);
+  const naturalWidth = label.getComputedTextLength?.() ?? label.textContent.length * 7;
+  if (vertical && naturalWidth > width) {
+    label.setAttribute('transform', `rotate(-90 ${x} ${y})`);
+  }
+  const available = vertical && naturalWidth > width ? vertical : width;
+  if (naturalWidth > available) {
+    label.setAttribute('textLength', String(available));
+    label.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+  }
+}
+
 function update(
   svg: Element,
   parts: Part[],
@@ -71,25 +120,11 @@ function update(
   svg.querySelector('[data-paint-labels]')?.remove();
   const labels = svg.ownerDocument.createElementNS(svg.namespaceURI, 'g');
   labels.setAttribute('data-paint-labels', '');
-  const labelPositions = {
-    'front-bumper': [108, 27],
-    hood: [108, 82],
-    'front-left-fender': [29, 103],
-    'front-right-fender': [187, 103],
-    'front-left-door': [34, 183],
-    'front-right-door': [182, 183],
-    'rear-left-door': [32, 247],
-    'rear-right-door': [184, 247],
-    roof: [108, 224],
-    'rear-left-fender': [32, 325],
-    'rear-right-fender': [184, 325],
-    'trunk-lid': [108, 344],
-    'rear-bumper': [108, 396],
-  } satisfies Record<PartId, [number, number]>;
   if (!interactive) svg.setAttribute('aria-hidden', 'true');
   else {
     svg.setAttribute('role', 'group');
     svg.setAttribute('aria-label', 'Детали кузова');
+    svg.append(labels);
   }
   for (const part of parts) {
     const group = svg.querySelector(`[data-part-id="${part.part_id}"]`);
@@ -98,18 +133,10 @@ function update(
     group.setAttribute('data-state', color);
     group.setAttribute('data-selected', String(part.part_id === selected));
     group.querySelector('use[fill]')?.setAttribute('fill', fills[color]);
-    const outline = group.querySelector('path[stroke]');
-    outline?.setAttribute(
-      'stroke',
-      part.part_id === selected ? 'var(--dp-color-palette-blue)' : edges[color],
-    );
-    if (outline) {
-      const originalWidth =
-        outline.getAttribute('data-original-width') ?? outline.getAttribute('stroke-width') ?? '1';
-      outline.setAttribute('data-original-width', originalWidth);
-      outline.setAttribute('stroke-width', part.part_id === selected ? '2.5' : originalWidth);
-    }
+    const outline = group.querySelector('path[stroke]:not([data-part-feedback])');
+    outline?.setAttribute('stroke', edges[color]);
     if (interactive) {
+      if (outline) addFeedback(group, outline);
       group.setAttribute('tabindex', '0');
       group.setAttribute('role', 'button');
       group.setAttribute('aria-pressed', String(part.part_id === selected));
@@ -126,18 +153,10 @@ function update(
           coat,
       );
       if (part.paint_thickness_um !== null && !compact) {
-        const [x, y] = labelPositions[part.part_id];
-        const label = svg.ownerDocument.createElementNS(svg.namespaceURI, 'text');
-        label.setAttribute('x', String(x));
-        label.setAttribute('y', String(y));
-        label.setAttribute('text-anchor', 'middle');
-        label.setAttribute('class', styles.coat ?? '');
-        label.textContent = formatNumber(part.paint_thickness_um);
-        labels.append(label);
+        addPaintLabel(labels, part.part_id, part.paint_thickness_um);
       }
     }
   }
-  svg.append(labels);
 }
 
 export function BodyDiagram({

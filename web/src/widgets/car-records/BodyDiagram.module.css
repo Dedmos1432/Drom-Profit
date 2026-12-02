@@ -9,18 +9,57 @@
   pointer-events: none;
 }
 
-.interactive svg [data-part-id] > :is(use, path) {
+.interactive svg [data-part-id] > :is(use, path):not([data-part-feedback]) {
   cursor: pointer;
   pointer-events: visiblePainted;
 }
 
-.interactive svg [data-part-id]:focus-visible > path[stroke] {
-  stroke: var(--dp-color-semantic-action-focus);
-  stroke-width: 3px;
+/* SVG groups get a browser focus rectangle even after a mouse click. */
+.interactive svg [data-part-id]:focus {
+  outline: none;
+}
+
+.interactive [data-part-feedback] {
+  opacity: 0;
+  vector-effect: non-scaling-stroke;
+}
+
+.interactive [data-part-feedback='halo'] {
+  stroke: var(--dp-color-semantic-background-surface);
+  stroke-width: 5.2;
+}
+
+.interactive [data-part-feedback='selection'] {
+  stroke: var(--dp-color-semantic-action-primary);
+  stroke-width: 3.2;
+}
+
+.interactive [data-part-feedback='focus'] {
+  stroke: var(--dp-color-semantic-action-selected-text);
+  stroke-width: 3.2;
+  stroke-dasharray: 4 3;
+}
+
+.interactive
+  [data-part-id][data-selected='true']
+  > :is([data-part-feedback='halo'], [data-part-feedback='selection']),
+.interactive
+  [data-part-id]:focus-visible
+  > :is([data-part-feedback='halo'], [data-part-feedback='focus']) {
+  opacity: 1;
+}
+
+.interactive [data-part-id]:hover:not([data-selected='true']) > [data-part-feedback='selection'] {
+  opacity: 0.6;
+  stroke-width: 2;
 }
 
 .coat {
   fill: var(--dp-color-semantic-text-primary);
-  font-weight: 700;
-  font-size: 13px;
+  stroke: var(--dp-color-semantic-background-surface);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-weight: var(--dp-typography-weight-bold);
+  font-size: var(--dp-typography-size-caption);
 }

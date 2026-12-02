@@ -382,15 +382,13 @@ export function ComparisonTable({
                         key={note.id}
                         onClick={() => open(car, { section: 'notes', item: note.id })}
                       >
-                        <strong>{note.title ?? 'Заметка'}</strong>
+                        {note.title && <strong>{note.title}</strong>}
                         <span className={styles.noteText}>{note.text}</span>
                       </Action>
                     ))}
                   </div>
                 ) : (
-                  <Action onClick={() => open(car, { section: 'notes', item: 'new' })}>
-                    + Заметка
-                  </Action>
+                  <span className={styles.caption}>Нет заметок</span>
                 ),
               { detail: true },
             )}
@@ -471,15 +469,20 @@ export function ComparisonTable({
               {row(
                 'Ценность преимуществ',
                 (car) => (
-                  <Action onClick={() => open(car, { section: 'benefits' })}>
+                  <Action
+                    className={styles.benefitValue}
+                    onClick={() => open(car, { section: 'benefits' })}
+                  >
                     {car.economy.benefits_total > 0 && (
                       <span className={styles.positiveText}>
                         −{rubles(car.economy.benefits_total)}
                       </span>
                     )}
-                    {car.economy.included_benefit_count
-                      ? `${car.economy.included_benefit_count} ${plural(car.economy.included_benefit_count, 'преимущество', 'преимущества', 'преимуществ')}`
-                      : '+ Добавить'}
+                    <span>
+                      {car.economy.included_benefit_count
+                        ? `${car.economy.included_benefit_count} ${plural(car.economy.included_benefit_count, 'преимущество', 'преимущества', 'преимуществ')}`
+                        : '+ Добавить'}
+                    </span>
                   </Action>
                 ),
                 { detail: true },

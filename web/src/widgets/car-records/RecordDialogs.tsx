@@ -1,13 +1,14 @@
 import { ExternalLink, FileText, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
-import type { Car } from '@/entities/comparison/contract';
+import type { Car, Command, Schema } from '@/entities/comparison/contract';
 import { carName, carPlace, externalUrl, rubles } from '@/entities/comparison/presentation';
 import { saveError } from '@/entities/comparison/useWrite';
 import type { WriteFlow } from '@/entities/comparison/useWrite';
 import { VehiclePhoto } from '@/entities/vehicle/VehiclePhoto';
 import { Alert, Button, IconButton, Modal } from '@/shared/ui';
-import { reportForm } from './forms';
+import { confirmationLosses } from './confirmation-losses';
+import { reportForm, statusLabels } from './forms';
 import { RecordForm } from './RecordForm';
 import styles from './Records.module.css';
 
@@ -125,13 +126,31 @@ function DirtyDialog({ keep, discard }: { keep: () => void; discard: () => void 
   );
 }
 
+function nextInspectionStatus(command: Command | undefined) {
+  switch (command?.route) {
+    case '/api/cars/{car_id}/accident-status':
+      return statusLabels.accidents[command.body.status];
+    case '/api/cars/{car_id}/technical-status':
+      return statusLabels.technical[command.body.status];
+    case '/api/cars/{car_id}/legal':
+      return statusLabels.legal[command.body.status];
+    case '/api/cars/{car_id}/usage':
+      return statusLabels.usage[command.body.status];
+  }
+}
+
+function lossAmount(item: Schema['LossItem']) {
+  if (item.amount !== null) return rubles(item.amount);
+  if (item.kind === 'expense') return 'Без суммы';
+  if (item.kind === 'benefit') return 'Без оценки';
+}
+
 export function OperationDialog({ flow, car }: { flow: WriteFlow; car?: Car }) {
   const focus = useRef<HTMLButtonElement>(null);
   const plan = flow.plan;
   if (!plan) return null;
   const remove = flow.command?.route === '/api/cars/{car_id}';
-  const route = flow.command?.route ?? '';
-  const status = route.endsWith('-status') || route.endsWith('/usage') || route.endsWith('/legal');
+  const status = nextInspectionStatus(flow.command);
   const title = remove
     ? 'Удалить автомобиль?'
     : status
@@ -161,13 +180,39 @@ export function OperationDialog({ flow, car }: { flow: WriteFlow; car?: Car }) {
         </>
       ) : (
         <>
+          {status && (
+            <p>
+              Новый результат <strong>{status}</strong>
+            </p>
+          )}
           <p>Будут удалены связанные сведения:</p>
-          <ul className={styles.losses}>
-            {plan.items.map((item) => (
-              <li key={item.kind + item.key}>
-                {item.title}
-                {item.amount === null ? '' : ' · ' + rubles(item.amount)}
-                {item.included === false ? ' · Не учитывается' : ''}
+          <ul className={styles.losses} tabIndex={0} aria-label="Последствия изменения">
+            {confirmationLosses(plan, car).map(({ item, related }) => (
+              <li key={item.kind + ':' + item.key}>
+                <strong>{item.title}</strong>
+                {lossAmount(item) && (
+                  <p className={styles.muted}>
+                    {item.kind === 'expense'
+                      ? 'Расход · '
+                      : item.kind === 'benefit'
+                        ? 'Преимущество · '
+                        : ''}
+                    {lossAmount(item)}
+                    {item.included === false ? ' · Не учитывается' : ''}
+                  </p>
+                )}
+                {related.length > 0 && (
+                  <ul className={styles.relatedLosses}>
+                    {related.map((loss) => (
+                      <li key={loss.kind + ':' + loss.key}>
+                        {loss.kind === 'expense' ? 'Связанный расход' : loss.title}
+                        {' · '}
+                        {lossAmount(loss)}
+                        {loss.included === false ? ' · Не учитывается' : ''}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
