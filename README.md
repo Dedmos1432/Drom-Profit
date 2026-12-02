@@ -9,6 +9,8 @@
 - [Общие fixtures](shared/fixtures/README.md) · [Команды проверок](tools/README.md) · [Интеграционные сценарии](docs/integration-tests.md)
 - [Статус G1, владельцы и ветки](docs/contract-workflow.md) · [Закрытие REV-01–16](docs/technical-review-resolution.md)
 
+В интеграционную основу добавлен существующий клиент Android под API 0.3.0. [Перенос и совместимость](docs/ANDROID_INTEGRATION.md)
+
 ## Первоначальный MVP · историческая справка
 
 Команды и описания ниже относятся к версии на [исходном commit main](https://github.com/Dedmos1432/Drom-Profit/tree/b75ea2e189cebd70136e8a3031b95155b95f6a99). Для воспроизведения используйте отдельный checkout на этом commit. Указанные ниже сценарии, архитектура, экономика и вычисленные суммы описывают API 0.3.0.
