@@ -85,7 +85,9 @@ def _read_many(db, sid, car_id=None, *, write=False):
                         item["source_comment"] = None
                     detail[group].append(item)
         for row in rows:
-            domain.refresh(result[row["id"]], row["bargain"])
+            detail = result[row["id"]]
+            detail["overrides"].sort(key=lambda entry: s.FIELDS.index(entry["field"]))
+            domain.refresh(detail, row["bargain"])
     return list(result.values())
 
 
