@@ -18,7 +18,9 @@ postgres_password=$(openssl rand -hex 32)
 redis_password=$(openssl rand -hex 32)
 redis_hash=$(printf '%s' "$redis_password" | openssl dgst -sha256 -r)
 redis_hash=${redis_hash%% *}
-printf 'user default off\nuser drom on #%s -@all +ping +getrange +pttl +time +set +multi +exec +discard ~drom:listing:*\n' \
+# Redis 7.4 checks the disabled default identity while replaying AOF transactions.
+# No client can authenticate as that identity.
+printf 'user default off resetpass -@all +select +multi +exec +set +del +pexpireat ~drom:listing:* ~drom:flight:* ~drom:egress:*\nuser drom on #%s -@all +ping +getrange +pttl +time +set +multi +exec +discard +eval +get ~drom:listing:* ~drom:flight:* ~drom:egress:* (+del ~drom:flight:* ~drom:egress:*:slot)\n' \
     "$redis_hash" > "$directory/redis.acl"
 printf 'redis://drom:%s@%s:6379/0\n' "$redis_password" "$redis_host" > "$directory/redis.url"
 # Compose mounts local secrets as files. The parent stays private on the host.

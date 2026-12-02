@@ -27,16 +27,22 @@ curl -fsS http://127.0.0.1:8000/openapi.json >/dev/null
 
 Миграции применяет одноразовый сервис `migrate`. PostgreSQL healthcheck выполняет аутентифицированный `SELECT 1`. Проверка Backend запрашивает локальный HTTP и сверяет текущую ревизию БД с Alembic head. Проверка Redis выполняет аутентифицированный `PING`. Redis не входит в зависимости готовности API, поэтому сохранённые данные и demo-сценарии доступны при его остановке.
 
-Redis 7.4.8 закреплён по digest и доступен только во внутренней сети проекта. У него нет порта на хосте. ACL разрешает `PING`, чтение времени Redis и команды кэша только для `drom:listing:*`. Используются выделенный том, AOF с `appendfsync always` и `noeviction`. Контейнер Backend читает URL из `DROM_REDIS_URL_FILE`. Подключение ограничено 250 мс, команда 500 мс по умолчанию. Значения задаются через `DROM_REDIS_CONNECT_TIMEOUT_MS` и `DROM_REDIS_COMMAND_TIMEOUT_MS`. Для теста вне Compose можно задать `DROM_REDIS_URL` с адресом отдельного Redis.
+Redis 7.4.8 закреплён по digest и доступен только во внутренней сети проекта. У него нет порта на хосте. ACL разрешает только команды кэша и координации и ограничивает их ключами `drom:listing:*`, `drom:flight:*` и `drom:egress:*`. Удаление разрешено только для flight и slot. Используются выделенный том, AOF с `appendfsync always` и `noeviction`. Контейнер Backend читает URL из `DROM_REDIS_URL_FILE`. Подключение ограничено 250 мс, команда 500 мс по умолчанию. Значения задаются через `DROM_REDIS_CONNECT_TIMEOUT_MS` и `DROM_REDIS_COMMAND_TIMEOUT_MS`. Для теста вне Compose можно задать `DROM_REDIS_URL` с адресом отдельного Redis.
 
 `DROM_REDIS_NAMESPACE` задаёт окружение ключей кэша, `DROM_LISTING_CACHE_TTL_SECONDS` задаёт TTL (1800 с по умолчанию). При cache miss, испорченной записи или отказе Redis demo читает локальный fixture. Проверка `app.infra_health redis` проверяет `PING` и чтение в пространстве кэша без записи. События `listing_cache outcome=hit|miss|invalid_miss|redis_fault|configuration_fault` в журнале Backend пригодны для подсчёта частоты и доли попаданий. События содержат только исход операции.
 
-Для ранее созданных локальных секретов 5.1 обновите ACL на остановленных проектах. Эта операция сохраняет пароль и тома:
+Для ранее созданных локальных секретов выполните обновление ACL на остановленных проектах. Обе команды сохраняют пароли и тома.
 
 ```bash
 sed -i 's/ -@all +ping$/ -@all +ping +getrange +pttl +time +set +multi +exec +discard ~drom:listing:*/' \
   .local/core-stage51-dev/redis.acl .local/core-stage51-test/redis.acl
+sed -i 's| +discard ~drom:listing:\*$| +discard +eval +get ~drom:listing:* ~drom:flight:* ~drom:egress:* (+del ~drom:flight:* ~drom:egress:*:slot)|' \
+  .local/core-stage51-dev/redis.acl .local/core-stage51-test/redis.acl
+sed -i 's|^user default off$|user default off resetpass -@all +select +multi +exec +set +del +pexpireat ~drom:listing:* ~drom:flight:* ~drom:egress:*|' \
+  .local/core-stage51-dev/redis.acl .local/core-stage51-test/redis.acl
 ```
+
+Redis 7.4 использует отключённого пользователя `default` при воспроизведении транзакций AOF. Его ACL разрешает операции восстановления, а `off resetpass` закрывает клиентскую аутентификацию.
 
 ### G2a и HTTP lifecycle
 
@@ -63,6 +69,43 @@ test_stack up -d --wait --wait-timeout 60 redis-test
 ```
 
 Для каждого сценария кэша используется отдельный тестовый namespace. Значения уходят по TTL.
+
+### Координация Redis на синтетическом транспорте
+
+`EgressCoordinator` предоставляет Core-операции flight и slot, выдаёт одноразовое разрешение на старт и сохраняет cooldown до возврата `429`. Прямое сохранение live-снимка в кэш закрыто. Публикация через координатор требует активного flight и успешного завершения hop. В журнале `listing_egress` фиксируются только исходы `wait`, `429`, `503` и `redis_fault`.
+
+Проверка `python -m app.infra_health egress` требует `DROM_LISTING_EGRESS_SCOPE`, `DROM_LISTING_EGRESS_GENERATION` и запись управления с совпадающей политикой. Backend не инициализирует эту запись. Пустое состояние, несовпадение generation и незавершённый запрос без действующего slot оставляют внешние запросы закрытыми. Redis останавливает запуск при обрезанном AOF. При известной или возможной потере состояния требуется операционная сверка, новая generation и учёт остатка cooldown. Откат AOF с сохранённой generation сам по себе не обнаруживается. Выдача разрешения на реальном HTTP hop, нормализация заголовка `Retry-After` и операционная процедура восстановления входят в совместную работу с Listing Import.
+
+```bash
+test_stack up -d --wait --wait-timeout 60 postgres-test redis-test
+test_stack build tests
+test_stack run --rm --no-deps tests python -m pytest -q -p no:cacheprovider \
+  tests/test_redis_egress.py tests/test_listing_cache.py
+
+restart_id=$(openssl rand -hex 8)
+restart_check() {
+  test_stack run --rm --no-deps -e DROM_TEST_EGRESS_RESTART_ID="$restart_id" \
+    -e DROM_TEST_EGRESS_RESTART_PHASE="$1" tests python -m pytest -q -p no:cacheprovider \
+    tests/test_redis_egress.py -k aof_restart
+}
+restart_check seed
+restart_check verify
+test_stack restart redis-test
+test_stack up -d --wait --wait-timeout 60 redis-test
+restart_check verify
+
+test_stack pause redis-test
+(
+  trap 'test_stack unpause redis-test' EXIT
+  test_stack run --rm --no-deps -e DROM_TEST_REDIS_EXPECT_DOWN=1 -e DROM_TEST_REDIS_EXPECT_TIMEOUT=1 \
+    tests python -m pytest -q -p no:cacheprovider tests/test_redis_egress.py -k redis_stopped
+)
+
+test_stack stop redis-test
+test_stack run --rm --no-deps -e DROM_TEST_REDIS_EXPECT_DOWN=1 tests python -m pytest -q \
+  -p no:cacheprovider tests/test_redis_egress.py tests/test_listing_cache.py -k 'redis_stopped or redis_is_stopped'
+test_stack up -d --wait --wait-timeout 60 redis-test
+```
 
 ### Остановка
 

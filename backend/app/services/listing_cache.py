@@ -115,9 +115,14 @@ class ListingCache:
 
     @redis_operation
     def put(self, target, snapshot):
-        key = self.key(target)
+        if target["provider_mode"] != "demo":
+            raise ValueError("Live snapshots require fenced publication")
+        raw, expires_ms = self.encode(target, snapshot, self.client.time())
+        self.client.set(self.key(target), raw, pxat=expires_ms)
+
+    def encode(self, target, snapshot, clock):
         snapshot = self._checked(target, snapshot)
-        cached_at = redis_instant(self.client.time())
+        cached_at = redis_instant(clock)
         # Redis PXAT uses milliseconds, so envelope and key share one expiry.
         cached_at = cached_at.replace(microsecond=cached_at.microsecond // 1000 * 1000)
         expires_at = cached_at + timedelta(seconds=self.settings.ttl_seconds)
@@ -126,7 +131,7 @@ class ListingCache:
         raw = json.dumps(envelope, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode()
         if len(raw) > MAX_BYTES:
             raise CacheUnavailable("Listing cache payload exceeds size limit")
-        self.client.set(key, raw, pxat=expires_at)
+        return raw, clock[0] * 1000 + clock[1] // 1000 + self.settings.ttl_seconds * 1000
 
     @staticmethod
     def _checked(target, snapshot):

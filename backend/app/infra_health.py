@@ -10,6 +10,7 @@ from sqlalchemy import text
 from .db import make_engine
 from .redis_connection import RedisSettings
 from .services.listing_cache import ListingCache
+from .services.egress import EgressCoordinator, Policy
 
 
 def check_backend():
@@ -38,10 +39,18 @@ def check_redis():
         return ListingCache(client, settings).ready()
 
 
+def check_egress():
+    settings, policy = RedisSettings.from_env(), Policy.from_env()
+    if settings is None or policy is None:
+        return False
+    with settings.connect() as client:
+        return EgressCoordinator(ListingCache(client, settings), policy).ready()
+
+
 def main():
-    checks = {"backend": check_backend, "redis": check_redis}
+    checks = {"backend": check_backend, "redis": check_redis, "egress": check_egress}
     if len(sys.argv) != 2 or sys.argv[1] not in checks:
-        print("Usage: python -m app.infra_health {backend|redis}", file=sys.stderr)
+        print("Usage: python -m app.infra_health {backend|redis|egress}", file=sys.stderr)
         return 2
     target = sys.argv[1]
     try:

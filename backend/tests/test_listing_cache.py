@@ -64,7 +64,7 @@ def test_ttl_namespaces_and_timestamps(cache):
     assert cache.get(identity | {"provider_mode": "live"}) is None
     assert ListingCache(cache.client, replace(cache.settings, namespace="test-other")).get(identity) is None
     with pytest.raises(NoPermissionError):
-        cache.client.set("drom:egress:test:state", "must be refused", ex=30)
+        cache.client.set("drom:users:test:record", "must be refused", ex=30)
 
 
 def test_redis_settings_default_timeouts_and_redaction(redis_settings, monkeypatch):
