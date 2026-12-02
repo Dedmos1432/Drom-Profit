@@ -93,6 +93,7 @@ class SyntheticParser(DemoParser):
 
 
 @pytest.mark.parametrize("transform,status,code", [
+    (lambda _: None, 502, "source_invalid_response"),
     (lambda _: {"kind": "failure", "code": "missing_price"}, 422, "missing_price"),
     (lambda r: r | {"listing": r["listing"] | {"listing_id": "990000002"}}, 502, "source_identity_mismatch"),
     (lambda r: r | {"listing": r["listing"] | {"description_status": "available", "description": " "}},

@@ -124,17 +124,3 @@ def new_session(client):
 @pytest.fixture
 def headers(new_session):
     return new_session()
-
-
-@pytest.fixture
-def new_car(client, headers):
-    def create(owner=None, listing_id="990000001"):
-        response = client.post(
-            "/api/cars/import",
-            headers=(owner or headers) | {"Idempotency-Key": str(uuid4())},
-            json={"url": f"https://auto.drom.ru/demo/{listing_id}.html"},
-        )
-        assert response.status_code == 201, response.text
-        return "/api/cars/" + response.json()["id"]
-
-    return create

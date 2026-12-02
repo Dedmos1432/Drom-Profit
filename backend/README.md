@@ -107,6 +107,32 @@ test_stack run --rm --no-deps -e DROM_TEST_REDIS_EXPECT_DOWN=1 tests python -m p
 test_stack up -d --wait --wait-timeout 60 redis-test
 ```
 
+### Полный Backend-прогон и demo smoke
+
+После запуска `postgres-test` и `redis-test` и сборки `tests` выполните:
+
+```bash
+test_stack run --rm --no-deps tests python -m pytest -q -p no:cacheprovider --tb=short -rs
+test_stack run --rm --no-deps \
+  -v "$PWD/../tools:/srv/tools:ro" -v "$PWD/../docs:/srv/docs:ro" -v "$PWD/../assets:/srv/assets:ro" \
+  tests sh -ec 'python --version && python -m pip check && PYTHONPYCACHEPREFIX=/tmp/drom-pycache python -m compileall -q app migrations tests && python /srv/tools/check_contract_fixtures.py && python /srv/tools/check_pydantic_vectors.py'
+```
+
+Фазы восстановления AOF, остановки и тайм-аута Redis запускаются отдельными командами из предыдущего раздела. В непрерывном прогоне эти тесты пропускаются.
+
+```bash
+dev build backend
+dev up -d --wait --wait-timeout 60 backend redis
+dev exec -T backend python -m app.infra_health backend
+dev exec -T backend python -m app.infra_health redis
+dev exec -T backend python - < tests/smoke_demo.py
+dev restart backend
+dev up -d --wait --wait-timeout 60 backend redis
+dev exec -T backend python - < tests/smoke_demo.py
+```
+
+Smoke использует отдельную анонимную сессию и удаляет импортированную demo-карточку через подтверждение. Запускать его следует только в локальном demo-проекте.
+
 ### Остановка
 
 ```bash

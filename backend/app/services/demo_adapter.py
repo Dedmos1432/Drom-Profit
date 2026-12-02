@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from ..domain import DomainError, measurement
 from ..errors import APIError
-from ..formats import validate_timestamp, validate_uri
+from ..formats import validate_image_reference, validate_timestamp, validate_uri
 from ..redis_connection import CacheUnavailable
 from ..wire import ListingSnapshot
 
@@ -65,11 +65,9 @@ def checked_snapshot(target, result):
         if volume is not None:
             measurement(volume, "engine_volume_l", 100, positive=True)
         validate_timestamp(snapshot.fetched_at)
-        datetime.fromisoformat(snapshot.fetched_at)
+        fetched_at = datetime.fromisoformat(snapshot.fetched_at)
         for url in snapshot.image_urls:
-            validate_uri(url)
-            if not urlsplit(url).hostname:
-                raise ValueError("Missing image host")
+            validate_image_reference(url)
         for value in (*listing.values(), *listing["characteristics"].values()):
             if isinstance(value, str) and ("\x00" in value or re.search(r"[\ud800-\udfff]", value)):
                 raise ValueError("Invalid snapshot text")
@@ -85,7 +83,7 @@ def checked_snapshot(target, result):
             or len(set(snapshot.image_urls)) != len(snapshot.image_urls)
             or snapshot.image_url != next(iter(snapshot.image_urls), None)):
         raise invalid_response()
-    return snapshot.model_dump()
+    return snapshot.model_dump() | {"fetched_at": fetched_at.isoformat().replace("+00:00", "Z")}
 
 
 class DemoParser:
@@ -97,7 +95,7 @@ class DemoParser:
         if not url.isascii() or any(ord(c) <= 32 or ord(c) == 127 for c in url) or "\\" in url:
             return failure("invalid_url")
         try:
-            parts = urlsplit(url)
+            parts = urlsplit(validate_uri(url))
             host = parts.hostname
         except ValueError:
             return failure("invalid_url")

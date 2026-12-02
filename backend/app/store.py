@@ -92,11 +92,14 @@ def _read_many(db, sid, car_id=None, *, write=False):
 
 
 def list_cars(db, sid):
-    return _read_many(db, sid)
+    cars = _read_many(db, sid)
+    db.rollback()
+    return cars
 
 
 def get_car(db, sid, car_id):
     rows = _read_many(db, sid, car_id)
+    db.rollback()
     if not rows:
         raise not_found()
     return rows[0]
@@ -275,13 +278,16 @@ def mutate(db, sid, key, method, operation_id, params, body, revision, confirmat
     fingerprint = _hash(_canonical([command, confirmation_token]))
     existing = _historical(db, sid, key, fingerprint)
     if existing:
+        db.rollback()
         return existing
     car_id = params["car_id"]
     rows = _read_many(db, sid, car_id, write=True)
     _gate(db, sid, key)
     replay = _live_replay(db, sid, key)
     if replay:
-        return _replay_result(replay, fingerprint)
+        existing = _replay_result(replay, fingerprint)
+        db.rollback()
+        return existing
     lease = _lease(db, sid, key, fingerprint)
     if lease:
         raise _conflict("operation_in_progress")
@@ -325,6 +331,7 @@ def import_car(db, sid, key, url, canonicalize, fetch_snapshot):
     while True:
         replay = _historical(db, sid, key, fingerprint)
         if replay:
+            db.rollback()
             return replay
         identity = canonicalize(url)
         _gate(db, sid, key)

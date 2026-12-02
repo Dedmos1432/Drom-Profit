@@ -172,11 +172,17 @@ def test_cors_preflight_and_safe_errors(db_url, monkeypatch):
                 assert preflight.headers.get("Access-Control-Allow-Origin") == (origin if allowed else None)
         unauthorized = client.get("/api/cars", headers={"Origin": origin})
         validate_response("listCars", 401, unauthorized.headers, unauthorized.json())
-        auth = {"Authorization": "Bearer " + client.post("/api/session").json()["token"], "Origin": origin}
-        failed = client.post("/api/cars/import", headers=command_headers(auth),
-                             json={"url": "https://auto.drom.ru/demo/990000001.html"})
-        assert failed.status_code == 500 and "synthetic internal details" not in failed.text
-        validate_response("importCar", 500, failed.headers, failed.json())
+        auth = {"Authorization": "Bearer " + client.post("/api/session").json()["token"]}
+        url = {"url": "https://auto.drom.ru/demo/990000001.html"}
+        failed = client.post("/api/cars/import", headers=command_headers(auth | {"Origin": origin}), json=url)
+        forbidden = client.post("/api/cars/import",
+                                headers=command_headers(auth | {"Origin": "http://localhost:5174"}), json=url)
+        for reply in (failed, forbidden):
+            assert reply.status_code == 500 and "synthetic internal details" not in reply.text
+            validate_response("importCar", 500, reply.headers, reply.json())
+            assert "origin" in reply.headers["Vary"].lower()
+        assert "Access-Control-Allow-Origin" not in forbidden.headers
+        assert "Access-Control-Expose-Headers" not in forbidden.headers
         for reply in (unauthorized, failed):
             assert reply.headers["Access-Control-Allow-Origin"] == origin
             assert set(reply.headers["Access-Control-Expose-Headers"].split(", ")) == {
