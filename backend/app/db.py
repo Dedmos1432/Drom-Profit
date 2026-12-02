@@ -60,7 +60,8 @@ def session_for(engine: Engine) -> Iterator[Session]:
 
 
 def get_db(request: Request) -> Iterator[Session]:
-    with session_for(request.app.state.engine) as session:
+    engine = request.app.state.read_engine if request.method == "GET" else request.app.state.engine
+    with session_for(engine) as session:
         yield session
 
 
