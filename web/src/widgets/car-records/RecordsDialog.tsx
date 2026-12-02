@@ -31,6 +31,7 @@ import { saveError } from '@/entities/comparison/useWrite';
 import type { WriteFlow } from '@/entities/comparison/useWrite';
 import { Alert, Button, IconButton, Select } from '@/shared/ui';
 import { BodyDiagram } from './BodyDiagram';
+import diagramStyles from './BodyDiagram.module.css';
 import { deleteRecord, formFor, selectedPart, statusLabels } from './forms';
 import { RecordForm } from './RecordForm';
 import { CarModal, useLeave } from './RecordDialogs';
@@ -259,8 +260,7 @@ function RecordsOverview({
                   <span className={`${styles.overviewTitle} ${styles[name] ?? ''}`}>
                     <Icon size={18} aria-hidden="true" />
                     {sectionNames[name]}
-                  </span>
-                  {' '}
+                  </span>{' '}
                   <span className={styles.overviewSummary}>
                     {caption}
                     {amount !== undefined && (
@@ -629,7 +629,11 @@ export function RecordsDialog({
                         {Object.entries({ ...bodyStatus, repair: 'Требуется ремонт' }).map(
                           ([value, name]) => (
                             <li key={value}>
-                              <span data-state={value} />
+                              <span
+                                className={diagramStyles.swatch}
+                                data-state={value}
+                                aria-hidden="true"
+                              />
                               {name}
                             </li>
                           ),

@@ -7,20 +7,6 @@ import { bodyStatus, formatNumber, partNames } from '@/entities/comparison/prese
 import styles from './BodyDiagram.module.css';
 
 type PartId = Part['part_id'];
-const fills = {
-  unchecked: 'var(--dp-color-palette-soft-gray)',
-  original: 'var(--dp-color-palette-green-soft)',
-  painted: 'var(--dp-color-palette-warning-soft)',
-  replaced: 'var(--dp-color-palette-blue-soft)',
-  repair: 'var(--dp-color-palette-red-soft)',
-};
-const edges = {
-  unchecked: '#617386',
-  original: 'var(--dp-color-palette-green)',
-  painted: 'var(--dp-color-palette-amber)',
-  replaced: 'var(--dp-color-palette-blue-strong)',
-  repair: 'var(--dp-color-palette-red)',
-};
 // Anchors and available label widths in the original 216 × 428 viewBox.
 const paintLabels = {
   'front-bumper': [108, 27, 86],
@@ -132,10 +118,8 @@ function update(
     const color = part.repair_required ? 'repair' : part.status;
     group.setAttribute('data-state', color);
     group.setAttribute('data-selected', String(part.part_id === selected));
-    group.querySelector('use[fill]')?.setAttribute('fill', fills[color]);
-    const outline = group.querySelector('path[stroke]:not([data-part-feedback])');
-    outline?.setAttribute('stroke', edges[color]);
     if (interactive) {
+      const outline = group.querySelector('path[stroke]:not([data-part-feedback])');
       if (outline) addFeedback(group, outline);
       group.setAttribute('tabindex', '0');
       group.setAttribute('role', 'button');
@@ -193,7 +177,8 @@ export function BodyDiagram({
   return (
     <span
       ref={diagram}
-      className={interactive ? styles.interactive : styles.static}
+      className={interactive ? `${styles.diagram} ${styles.interactive}` : styles.diagram}
+      data-compact={compact || undefined}
       onClick={interactive ? select : undefined}
       onKeyDown={interactive ? select : undefined}
       dangerouslySetInnerHTML={content}

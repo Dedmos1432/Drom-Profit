@@ -27,6 +27,17 @@
   --dp-color-palette-blue-soft-pressed: #C4E0F8;
   --dp-color-palette-panel-gray: #F5F5F5;
   --dp-color-palette-warning-soft: #FFF9D6;
+  --dp-color-body-diagram-unchecked-fill: #E2E6EB;
+  --dp-color-body-diagram-unchecked-stroke: #87939F;
+  --dp-color-body-diagram-original-fill: #9CDA82;
+  --dp-color-body-diagram-original-stroke: #36833B;
+  --dp-color-body-diagram-painted-fill: #FFD35C;
+  --dp-color-body-diagram-painted-stroke: #B77B0B;
+  --dp-color-body-diagram-replaced-fill: #83B9F5;
+  --dp-color-body-diagram-replaced-stroke: #2469B5;
+  --dp-color-body-diagram-repair-fill: #F58B91;
+  --dp-color-body-diagram-repair-stroke: #C52D3C;
+  --dp-color-body-diagram-selection: #0754A8;
   --dp-color-semantic-background-page: var(--dp-color-palette-page-gray);
   --dp-color-semantic-background-surface: var(--dp-color-palette-white);
   --dp-color-semantic-background-subtle: var(--dp-color-palette-soft-gray);

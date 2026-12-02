@@ -473,27 +473,6 @@
   align-items: center;
   gap: 8px;
 }
-.legend span {
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--dp-color-semantic-border-divider);
-  border-radius: 3px;
-}
-.legend [data-state='unchecked'] {
-  background: var(--dp-color-palette-soft-gray);
-}
-.legend [data-state='original'] {
-  background: var(--dp-color-palette-green-soft);
-}
-.legend [data-state='painted'] {
-  background: var(--dp-color-palette-warning-soft);
-}
-.legend [data-state='replaced'] {
-  background: var(--dp-color-palette-blue-soft);
-}
-.legend [data-state='repair'] {
-  background: var(--dp-color-palette-red-soft);
-}
 .bodyGrid .choices {
   flex-direction: column;
   gap: 5px;

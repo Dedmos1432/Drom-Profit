@@ -1,8 +1,76 @@
-.static,
-.interactive {
+.diagram {
   display: inline-block;
   flex: none;
   line-height: 0;
+  --body-unchecked-stroke-width: 1.3px;
+  --body-checked-stroke-width: 1.9px;
+  --body-checked-shading: 0.55;
+}
+
+.diagram[data-compact] {
+  --body-unchecked-stroke-width: 0.45px;
+  --body-checked-stroke-width: 0.8px;
+  --body-checked-shading: 0.3;
+}
+
+:is(.diagram [data-part-id], .swatch)[data-state='unchecked'] {
+  --body-part-fill: var(--dp-color-body-diagram-unchecked-fill);
+  --body-part-stroke: var(--dp-color-body-diagram-unchecked-stroke);
+}
+
+:is(.diagram [data-part-id], .swatch)[data-state='original'] {
+  --body-part-fill: var(--dp-color-body-diagram-original-fill);
+  --body-part-stroke: var(--dp-color-body-diagram-original-stroke);
+}
+
+:is(.diagram [data-part-id], .swatch)[data-state='painted'] {
+  --body-part-fill: var(--dp-color-body-diagram-painted-fill);
+  --body-part-stroke: var(--dp-color-body-diagram-painted-stroke);
+}
+
+:is(.diagram [data-part-id], .swatch)[data-state='replaced'] {
+  --body-part-fill: var(--dp-color-body-diagram-replaced-fill);
+  --body-part-stroke: var(--dp-color-body-diagram-replaced-stroke);
+}
+
+:is(.diagram [data-part-id], .swatch)[data-state='repair'] {
+  --body-part-fill: var(--dp-color-body-diagram-repair-fill);
+  --body-part-stroke: var(--dp-color-body-diagram-repair-stroke);
+}
+
+.diagram [data-part-id][data-state] {
+  --body-part-stroke-width: var(--body-checked-stroke-width);
+}
+
+.diagram [data-part-id][data-state='unchecked'] {
+  --body-part-stroke-width: var(--body-unchecked-stroke-width);
+}
+
+/* Both exports paint the solid layer first and overlay the original gradient. */
+.diagram [data-part-id][data-state] > use[fill^='#'] {
+  fill: var(--body-part-fill);
+}
+
+.diagram [data-part-id][data-state]:not([data-state='unchecked']) > use[fill^='url('] {
+  opacity: var(--body-checked-shading);
+}
+
+.diagram [data-part-id][data-state] > path[stroke]:not([data-part-feedback]) {
+  stroke: var(--body-part-stroke);
+  stroke-width: var(--body-part-stroke-width);
+}
+
+/* The exported masks keep only the inner half of some miniature outlines. */
+.diagram[data-compact] [data-part-id][data-state] > path[stroke][mask]:not([data-part-feedback]) {
+  stroke-width: calc(2 * var(--body-part-stroke-width));
+}
+
+.swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--body-part-stroke);
+  border-radius: 3px;
+  background: var(--body-part-fill);
 }
 
 .interactive svg * {
@@ -30,7 +98,7 @@
 }
 
 .interactive [data-part-feedback='selection'] {
-  stroke: var(--dp-color-semantic-action-primary);
+  stroke: var(--dp-color-body-diagram-selection);
   stroke-width: 3.2;
 }
 

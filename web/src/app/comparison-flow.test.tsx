@@ -212,7 +212,19 @@ it('selects the same body part by SVG keyboard controls and by the dropdown', as
   await userEvent.click(editor.getByRole('button', { name: 'Состояние кузова' }));
   const selector = () => editor.getByRole('combobox', { name: 'Деталь кузова' });
   const diagram = editor.getByRole('group', { name: 'Детали кузова' });
-  expect(diagram.querySelectorAll('[data-part-id]')).toHaveLength(13);
+  const mini = document.querySelector('button[aria-label^="Состояние кузова · Toyota Camry"] svg');
+  expect(mini).toBeInTheDocument();
+  const states = (svg: Element) =>
+    Array.from(svg.querySelectorAll('[data-part-id]'), (part) => [
+      part.getAttribute('data-part-id'),
+      part.getAttribute('data-state'),
+    ]);
+  expect(states(diagram)).toHaveLength(13);
+  expect(states(diagram)).toEqual(states(mini!));
+  expect(diagram.querySelector('[data-part-id="rear-bumper"]')).toHaveAttribute(
+    'data-state',
+    'repair',
+  );
   const hood = within(diagram).getByRole('button', { name: /^Капот,/ });
   hood.focus();
   await userEvent.keyboard('{Enter}');
