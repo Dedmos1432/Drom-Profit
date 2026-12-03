@@ -148,3 +148,46 @@ def test_seller_text_with_contact_is_omitted():
 def test_distinguishes_unavailable_blocked_and_unrecognized_pages(html, code):
     module = parser(html)
     assert module.fetch_normalized(module.canonicalize(HYBRID))["code"] == code
+
+
+def rated_hybrid(**changes):
+    constants = {"bullId": 990100001, "currency": 1, "price": 1200000} | changes.pop("constants", {})
+    deal = {"price": 1200000, "hasGoodDeal": True, "dealType": 5, "marketPrice": 1300000} | changes
+    state = {"priceWidgetData": {"constants": constants, "goodDealConfig": deal}}
+    script = f'<script type="application/json" data-drom-module="bull-page">{json.dumps(state)}</script>'
+    badge = '<div data-ga-stats-name="good_deal_mark">отличная цена</div>'
+    return fixture("hybrid").replace("</head>", script + "</head>").replace(
+        '<table data-ftid="bulletin-specifications">', badge + '<table data-ftid="bulletin-specifications">'
+    )
+
+
+@pytest.mark.parametrize(("html", "expected"), [
+    (rated_hybrid(), 1300000),
+    (fixture("hybrid"), None),
+    (rated_hybrid().replace("отличная цена", "без оценки"), None),
+    (rated_hybrid(dealType=9).replace("отличная цена", "без оценки"), None),
+    (rated_hybrid(dealType=3).replace("отличная цена", "нормальная цена"), None),
+    (rated_hybrid(dealType=4).replace("отличная цена", "хорошая цена"), None),
+    (rated_hybrid(dealType=3), None),
+    (rated_hybrid(hasGoodDeal=False), None),
+    (rated_hybrid(marketPrice=None), None),
+    (rated_hybrid(marketPrice="1300000"), None),
+    (rated_hybrid(marketPrice=0), None),
+    (rated_hybrid(marketPrice=1190000), None),
+    (rated_hybrid(marketPrice=1300000.1), None),
+    (rated_hybrid(marketPrice=10**12 + 1), None),
+    (rated_hybrid(constants={"bullId": 990100002}), None),
+    (rated_hybrid(constants={"currency": 2}), None),
+    (rated_hybrid(constants={"price": 1200050}), None),
+    (rated_hybrid(price=1200050), None),
+    (rated_hybrid().replace('data-drom-module="bull-page"', 'data-drom-module="other"'), None),
+    (rated_hybrid().replace('data-ga-stats-name="good_deal_mark"', 'data-ga-stats-name="other"'), None),
+    (rated_hybrid().replace("</head>", '<script type="application/json" data-drom-module="bull-page">{}</script></head>'),
+     None),
+])
+def test_market_valuation_requires_confirmed_widget_and_listing(html, expected):
+    module = parser(html)
+    result = module.fetch_normalized(module.canonicalize(HYBRID))
+    validate("NormalizeResult", result)
+    assert result["listing"]["market_valuation"] == expected
+    assert result["listing"]["price"] == 1200000

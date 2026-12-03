@@ -33,6 +33,7 @@ class DromPageMarkup(HTMLParser):
         self._description_allowed = description_allowed
         self._full_description = 0
         self._seller_blocks: list[str] = []
+        self._deal_badges = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
@@ -71,6 +72,10 @@ class DromPageMarkup(HTMLParser):
                 self._hidden += 1
         elif marker in {"bulletin-price", "prevent_sold_archived-title"}:
             self._capture = (tag, "price" if marker == "bulletin-price" else "archived")
+            self._value_depth = 1
+        elif values.get("data-ga-stats-name") == "good_deal_mark":
+            self._deal_badges += 1
+            self._capture = (tag, "deal_badge")
             self._value_depth = 1
         elif marker == "value":
             if tag == "td" and self._specs == 1 and self._row:
@@ -144,3 +149,8 @@ class DromPageMarkup(HTMLParser):
     @property
     def archived(self) -> bool:
         return bool(self._values.get("archived"))
+
+    @property
+    def deal_badge(self) -> str | None:
+        badges = self._values.get("deal_badge")
+        return next(iter(badges)) if self._deal_badges == 1 and badges else None

@@ -89,7 +89,7 @@ def snapshot_from_html(
             source=target.source, listing_id=target.listing_id, listing_url=target.canonical_url,
             fetched_at=instant.astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
             brand=text_field(raw["brand"], 200), model=text_field(raw["model"], 200), price=price,
-            image_urls=photos, image_url=next(iter(photos), None), market_valuation=None,
+            image_urls=photos, image_url=next(iter(photos), None), market_valuation=raw["market_valuation"],
             description_status=status, description=description,
             characteristics=OriginalCharacteristics(
                 year=integer(raw["year"], 1000, 9999), city=text_field(raw["city"], 200),
