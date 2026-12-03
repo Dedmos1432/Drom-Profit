@@ -19,6 +19,7 @@ from .redis_connection import RedisSettings
 from .routes import router
 from .services.demo_adapter import DemoParser, ImportAdapter
 from .services.listing_cache import ListingCache
+from .services.listings.live_adapter import LiveImportAdapter
 
 
 def create_app(db_url=None, importer=None) -> FastAPI:
@@ -33,7 +34,13 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 cache = ListingCache(client, settings)
         except ValueError:
             logging.getLogger("uvicorn.error.listing_cache").warning("listing_cache outcome=configuration_fault")
-        app.state.parser = ImportAdapter(importer or DemoParser(), environ.get("DROM_LISTINGS_SOURCE", "demo"), cache)
+        mode = environ.get("DROM_LISTINGS_SOURCE", "demo")
+        app.state.parser = ImportAdapter(importer or (DemoParser() if mode == "demo" else None), mode, cache)
+        if mode == "drom" and importer is None:
+            try:
+                app.state.parser = LiveImportAdapter.from_env(cache)
+            except ValueError:
+                logging.getLogger("uvicorn.error.listing_egress").warning("listing_egress outcome=configuration_fault")
         engine = make_engine(db_url)
         app.state.engine = engine
         app.state.read_engine = engine.execution_options(

@@ -43,9 +43,15 @@ class LiveImportAdapter:
         hosts = HostAllowlist(environ.get("DROM_LISTINGS_HOSTS", "").split(","))
         redirects = exact_hosts_from_env("DROM_LISTINGS_REDIRECT_HOSTS")
         photos = exact_hosts_from_env("DROM_LISTINGS_PHOTO_HOSTS")
+        max_redirects = environ.get("DROM_LISTINGS_MAX_REDIRECTS", "3")
+        if max_redirects not in {"0", "1", "2", "3"}:
+            raise ValueError("Invalid live redirect limit")
+        if photos and any(not host.endswith(".drom.ru") for host in photos.entries):
+            raise ValueError("Expected exact Drom photo hosts")
         return cls(
             EgressCoordinator(cache, policy), hosts,
             redirects=redirects.entries if redirects else (),
+            limits=HttpLimits(max_redirects=int(max_redirects)),
             description_allowed=environ.get("DROM_LISTINGS_DESCRIPTION_ALLOWED") == "yes",
             photo_hosts=photos,
         )
