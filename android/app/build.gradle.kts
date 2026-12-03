@@ -9,11 +9,11 @@ plugins {
 
 val dromProfitApiBaseUrl = providers.gradleProperty("dromProfitApiBaseUrl").orElse("").get().trim()
 val demoScenarioProperty = providers.gradleProperty("dromProfitDemoScenario").orNull
-val dromProfitDemoScenario = demoScenarioProperty ?: "empty"
 val dromProfitDemoEmpty = demoScenarioProperty == null &&
     providers.gradleProperty("dromProfitDemoEmpty").orElse("false").get().toBooleanStrict()
-require(dromProfitDemoScenario in setOf("empty", "seeded", "showcase", "list-error")) {
-    "dromProfitDemoScenario должен быть empty, seeded, showcase или list-error."
+val dromProfitDemoScenario = demoScenarioProperty ?: if (dromProfitDemoEmpty) "empty" else "showcase"
+require(dromProfitDemoScenario in setOf("empty", "seeded", "showcase", "negative", "list-error")) {
+    "dromProfitDemoScenario должен быть empty, seeded, showcase, negative или list-error."
 }
 if (dromProfitApiBaseUrl.isNotBlank()) {
     val endpoint = runCatching { URI(dromProfitApiBaseUrl) }.getOrNull()

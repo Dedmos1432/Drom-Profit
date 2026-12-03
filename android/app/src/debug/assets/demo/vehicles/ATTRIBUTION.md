@@ -19,3 +19,4 @@
 | `x-trail-t32-interior.jpg` | TTTNIS | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [Салон X-Trail T32](https://commons.wikimedia.org/wiki/File:Nissan_X-Trail_20X_X-Tremer_X_Emergency_Brake_Package_interior.jpg) |
 | `rav4-xa40-rear.jpg` | MercurySable99 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [RAV4 XLE сзади](https://commons.wikimedia.org/wiki/File:2016_Toyota_RAV4_XLE%2C_rear_left.jpg) |
 | `rav4-xa40-interior.jpg` | Kickaffe (Mario von Berg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Салон RAV4 Hybrid XA40](https://commons.wikimedia.org/wiki/File:2016_Toyota_RAV4_Hybrid_2.5_VVT-i_Innenraum_Cockpit_Interieur.jpg) |
+| `kia-optima-jf-2018.jpg` | Throwawayacc222 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [Kia Optima JF 2018](https://commons.wikimedia.org/wiki/File:2018_Kia_Optima_S_front.jpg) |
