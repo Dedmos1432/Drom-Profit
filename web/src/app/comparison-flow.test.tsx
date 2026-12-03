@@ -28,11 +28,18 @@ async function add(id: number) {
 it('starts empty, imports two cars, preserves independent disclosures and namespaces all SVGs', async () => {
   render(<App config={config} />);
   expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
+  const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
+  const intro = screen.getByText(/^Добавляйте автомобили по ссылке/);
   expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
   await add(990000001);
   expect(await screen.findByRole('link', { name: 'Toyota Camry' })).toBeVisible();
+  expect(intro).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
+  await waitFor(() => expect(field).toHaveFocus());
   await add(990000003);
   expect(await screen.findByRole('link', { name: 'Kia Optima' })).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
+  expect(field).toHaveValue('');
   const notes = screen.getByRole('button', { name: 'Заметки' });
   const economy = screen.getByRole('button', { name: 'Итоговая стоимость' });
   const features = screen.getByRole('button', { name: 'Дополнительные характеристики' });
@@ -300,6 +307,7 @@ it('preserves a dirty note on navigation and a failed save, then restores it aft
 it('requests one confirmation for removing a car and focuses the import after deletion', async () => {
   render(<App config={config} />);
   await screen.findByText('Добавьте первый автомобиль');
+  const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
   await add(990000001);
   const remove = await screen.findByRole('button', { name: 'Удалить Toyota Camry' });
   await userEvent.click(remove);
@@ -313,9 +321,65 @@ it('requests one confirmation for removing a car and focuses the import after de
   const opened = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
   await userEvent.click(within(opened).getByRole('button', { name: 'Удалить' }));
   expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
-  await waitFor(() =>
-    expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toHaveFocus(),
+  expect(screen.getByText(/^Добавляйте автомобили по ссылке/)).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
+  await waitFor(() => expect(field).toHaveFocus());
+});
+
+it('keeps the existing table and link through a failed compact import and retries the same request', async () => {
+  renderDemo();
+  const table = await screen.findByRole('table', { name: 'Сравнение автомобилей' });
+  let releaseFailure!: () => void;
+  const pendingFailure = new Promise<void>((resolve) => {
+    releaseFailure = resolve;
+  });
+  let firstKey: string | null = null;
+  server.use(
+    http.post(
+      config.baseUrl + '/api/cars/import',
+      async ({ request }) => {
+        firstKey = request.headers.get('Idempotency-Key');
+        await pendingFailure;
+        return HttpResponse.json(
+          { code: 'internal_error', message: 'Test failure' },
+          { status: 500 },
+        );
+      },
+      { once: true },
+    ),
   );
+
+  const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
+  const url = 'https://auto.drom.ru/demo/990000006.html';
+  fireEvent.change(field, { target: { value: url } });
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить' }));
+  try {
+    expect(await screen.findByRole('button', { name: 'Добавляем…' })).toBeDisabled();
+    expect(field).toHaveValue(url);
+    expect(table).toBeVisible();
+  } finally {
+    releaseFailure();
+  }
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('Не удалось загрузить объявление');
+  expect(field).toHaveValue(url);
+  expect(table).toBeInTheDocument();
+  let retryKey: string | null = null;
+  server.use(
+    http.post(
+      config.baseUrl + '/api/cars/import',
+      ({ request }) => {
+        retryKey = request.headers.get('Idempotency-Key');
+      },
+      { once: true },
+    ),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить' }));
+  expect(await screen.findByRole('link', { name: 'Nissan X-Trail' })).toBeVisible();
+  expect(firstKey).toBeTruthy();
+  expect(retryKey).toBe(firstKey);
+  expect(field).toHaveValue('');
+  expect(alert).not.toBeInTheDocument();
 });
 
 it('reports a rejected cached session and creates another only after an explicit action', async () => {

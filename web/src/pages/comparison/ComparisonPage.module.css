@@ -7,11 +7,19 @@
   gap: 4px;
 }
 
-.page > h1 {
+.pageHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pageHeader > h1,
+.compact > h1 {
   font-size: 36px;
   line-height: 46px;
 }
-.intro {
+.intro,
+.importStatus {
   color: var(--dp-color-semantic-text-secondary);
 }
 
@@ -35,6 +43,60 @@
 }
 .importFields .addButton:disabled {
   border-color: var(--dp-color-semantic-border-divider);
+}
+
+.compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 540px;
+  align-items: start;
+  column-gap: var(--dp-spacing-roomy);
+  margin-block-end: var(--dp-spacing-panel);
+}
+
+.compact h1 {
+  margin-block-start: 7px;
+}
+
+.compact .import {
+  margin: 0;
+  gap: var(--dp-spacing-tiny);
+}
+
+.compact .importFields label,
+.compact .importStatus,
+.compact .importError {
+  line-height: 16px;
+}
+
+.compact .addButton {
+  inline-size: 124px;
+  padding-inline: var(--dp-spacing-small);
+}
+
+.compact .importError {
+  padding: 0;
+  gap: var(--dp-spacing-tiny);
+  background: transparent;
+}
+
+.compact .importError > svg {
+  inline-size: var(--dp-icon-small);
+  block-size: var(--dp-icon-small);
+}
+
+.compact .importError strong {
+  font-weight: var(--dp-typography-weight-regular);
+}
+
+@media (width < 1100px) {
+  .compact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--dp-spacing-small);
+  }
+
+  .compact h1 {
+    margin-block-start: 0;
+  }
 }
 
 .empty {

@@ -71,89 +71,103 @@ export default function ComparisonPage() {
 
   const invalidLink =
     importer.error?.code === 'invalid_url' || importer.error?.code === 'unsupported_source';
-  const empty = !cars.length && !query.isPending && !query.isError;
+  const hasCars = cars.length > 0;
+  const empty = !hasCars && !query.isPending && !query.isError;
   return (
     <section className={styles.page}>
-      <h1>Сравнение автомобилей</h1>
-      <p className={styles.intro}>
-        Добавляйте автомобили по ссылке и сравнивайте их с учётом состояния и необходимых вложений
-      </p>
-      <form
-        className={styles.import}
-        noValidate
-        onSubmit={(event) => {
-          void handleSubmit(({ url }) => {
-            if (!url.trim()) return;
-            void importer.submit(
-              { route: '/api/cars/import', method: 'post', body: { url: url.trim() } },
-              undefined,
-              (result) => {
-                if (!result) return;
-                reset();
-                setAnnouncement(carName(result) + ' добавлен в сравнение');
-                requestAnimationFrame(() => {
-                  const scroll = scrollRef.current;
-                  const column = Array.from(
-                    scroll?.querySelectorAll<HTMLElement>('[data-car-id]') ?? [],
-                  ).find((header) => header.dataset.carId === result.id);
-                  if (!scroll || !column) return;
-                  const viewport = scroll.getBoundingClientRect();
-                  const bounds = column.getBoundingClientRect();
-                  if (bounds.right > viewport.right)
-                    scroll.scrollLeft += bounds.right - viewport.right;
-                  if (!document.querySelector('dialog[open]'))
-                    inputRef.current?.focus({ preventScroll: true });
-                });
-              },
-            );
-          })(event);
-        }}
-      >
-        <Controller
-          name="url"
-          control={control}
-          render={({ field }) => (
-            <div className={styles.importFields}>
-              <Input
-                name={field.name}
-                value={field.value}
-                onBlur={field.onBlur}
-                ref={(control) => {
-                  field.ref(control);
-                  inputRef.current = control;
-                }}
-                onChange={(event) => {
-                  importer.clear();
-                  field.onChange(event);
-                }}
-                disabled={importer.pending}
-                type="url"
-                maxLength={2048}
-                label="Ссылка на объявление"
-                placeholder="https://auto.drom.ru/..."
-                aria-invalid={invalidLink}
-                aria-describedby={importer.error ? 'import-error' : undefined}
-              />
-              <Button
-                type="submit"
-                className={styles.addButton}
-                loading={importer.pending}
-                disabled={!field.value.trim() || query.isPending || (query.isError && !query.data)}
-              >
-                {importer.pending ? 'Добавляем…' : 'Добавить'}
-              </Button>
-            </div>
-          )}
-        />
-        {importer.error && (
-          <Alert id="import-error" tone="error" role="alert" title={importError(importer.error)} />
-        )}
-        {importer.pending && !empty && (
-          <p className={styles.intro} role="status">
-            Получаем данные объявления
+      <header className={hasCars ? styles.compact : styles.pageHeader}>
+        <h1>Сравнение автомобилей</h1>
+        {!hasCars && (
+          <p className={styles.intro}>
+            Добавляйте автомобили по ссылке и сравнивайте их с учётом состояния и необходимых
+            вложений
           </p>
         )}
-      </form>
+        <form
+          className={styles.import}
+          noValidate
+          onSubmit={(event) => {
+            void handleSubmit(({ url }) => {
+              if (!url.trim()) return;
+              void importer.submit(
+                { route: '/api/cars/import', method: 'post', body: { url: url.trim() } },
+                undefined,
+                (result) => {
+                  if (!result) return;
+                  reset();
+                  setAnnouncement(carName(result) + ' добавлен в сравнение');
+                  requestAnimationFrame(() => {
+                    const scroll = scrollRef.current;
+                    const column = Array.from(
+                      scroll?.querySelectorAll<HTMLElement>('[data-car-id]') ?? [],
+                    ).find((header) => header.dataset.carId === result.id);
+                    if (!scroll || !column) return;
+                    const viewport = scroll.getBoundingClientRect();
+                    const bounds = column.getBoundingClientRect();
+                    if (bounds.right > viewport.right)
+                      scroll.scrollLeft += bounds.right - viewport.right;
+                    if (!document.querySelector('dialog[open]'))
+                      inputRef.current?.focus({ preventScroll: true });
+                  });
+                },
+              );
+            })(event);
+          }}
+        >
+          <Controller
+            name="url"
+            control={control}
+            render={({ field }) => (
+              <div className={styles.importFields}>
+                <Input
+                  name={field.name}
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  ref={(control) => {
+                    field.ref(control);
+                    inputRef.current = control;
+                  }}
+                  onChange={(event) => {
+                    importer.clear();
+                    field.onChange(event);
+                  }}
+                  disabled={importer.pending}
+                  type="url"
+                  maxLength={2048}
+                  label="Ссылка на объявление"
+                  placeholder="https://auto.drom.ru/..."
+                  aria-invalid={invalidLink}
+                  aria-describedby={importer.error ? 'import-error' : undefined}
+                />
+                <Button
+                  type="submit"
+                  className={styles.addButton}
+                  loading={importer.pending}
+                  disabled={
+                    !field.value.trim() || query.isPending || (query.isError && !query.data)
+                  }
+                >
+                  {importer.pending ? 'Добавляем…' : 'Добавить'}
+                </Button>
+              </div>
+            )}
+          />
+          {importer.error && (
+            <Alert
+              className={styles.importError}
+              id="import-error"
+              tone="error"
+              role="alert"
+              title={importError(importer.error)}
+            />
+          )}
+          {importer.pending && !empty && (
+            <p className={styles.importStatus} role="status">
+              Получаем данные объявления
+            </p>
+          )}
+        </form>
+      </header>
 
       <div className={styles.srOnly} role="status">
         {announcement}
@@ -185,7 +199,7 @@ export default function ComparisonPage() {
           )}
         </div>
       )}
-      {cars.length > 0 && <ComparisonTable cars={cars} open={open} scrollRef={scrollRef} />}
+      {hasCars && <ComparisonTable cars={cars} open={open} scrollRef={scrollRef} />}
 
       {car && target === 'description' && <DescriptionDialog car={car} close={close} />}
       {car && target === 'report' && <ReportDialog car={car} flow={writer} close={close} />}
