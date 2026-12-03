@@ -1,191 +1,276 @@
-from pathlib import Path
+"""Runtime conformance to the frozen API 1.0.0 contract."""
+
+import json
+from uuid import uuid4
 
 import pytest
-import yaml
-from fastapi.openapi.utils import get_openapi
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from app.money import MONEY_LIMIT
-from app.schemas import Error, MAX_INT64
-from app.services.listing_import import ListingImportError
+from contract_http_helpers import CONTRACT, OPERATIONS, ROOT, resolve, schema, validate_response
+from core_http_helpers import command, command_headers, import_car
+from test_redis_egress import settings
 
 
-CONTRACT_PATH = Path(__file__).resolve().parents[2] / "shared/openapi.yaml"
+@pytest.fixture(scope="module")
+def runtime():
+    return create_app().openapi()
 
 
-def json_schema(operation, section):
-    schema = operation.get(section, {}).get("content", {}).get("application/json", {}).get("schema")
-    return None if schema is None else field_contract(schema)
-
-
-def field_contract(field, *, money=False):
-    field = dict(field)
-    if "anyOf" in field:
-        value, null = field["anyOf"]
-        assert null == {"type": "null"}
-        field = value | {"nullable": True}
-    if "const" in field:
-        field["enum"] = [field.pop("const")]
-    if field.get("format") == "uri" and field.get("minLength") == 1:
-        del field["minLength"]
-    return {
-        key: value
-        for key, value in field.items()
-        if key in {"$ref", "type", "items", "enum", "nullable", "minimum", "minLength", "maxLength", "minItems", "maxItems",
-                   "uniqueItems", "format"} or (money and key == "maximum")
-    }
-
-
-def test_swagger_serves_shared_contract(client):
-    contract = yaml.safe_load(CONTRACT_PATH.read_text("utf-8"))
+def test_runtime_openapi_is_generated_and_published(client, runtime):
     response = client.get("/openapi.json")
-    assert response.status_code == 200 and response.json() == contract
-    docs = client.get("/docs")
-    assert docs.status_code == 200 and "/openapi.json" in docs.text
+    assert response.status_code == 200 and response.json() == runtime
+    assert runtime["openapi"].startswith("3.1.")
+    assert runtime["info"]["version"] == CONTRACT["info"]["version"]
+    assert client.get("/docs").status_code == 200
+    assert {path: set(methods) for path, methods in runtime["paths"].items()} == {
+        path: set(methods) for path, methods in CONTRACT["paths"].items()
+    }
+    assert runtime["components"]["securitySchemes"] == CONTRACT["components"]["securitySchemes"]
 
 
-
-def test_runtime_routes_match_shared_contract():
-    contract = yaml.safe_load(CONTRACT_PATH.read_text("utf-8"))
-    app = create_app()
-    actual = get_openapi(title=app.title, version=app.version, routes=app.routes)
-    assert actual["paths"].keys() == contract["paths"].keys()
-    assert actual["components"]["securitySchemes"] == contract["components"]["securitySchemes"]
-    for path, methods in contract["paths"].items():
-        assert actual["paths"][path].keys() == methods.keys()
-        for method, spec in methods.items():
-            route = actual["paths"][path][method]
-            assert route.get("security", []) == spec.get("security", contract["security"])
-            assert {param["name"] for param in route.get("parameters", [])} == {
-                param["name"] for param in spec.get("parameters", [])
-            }
-            assert json_schema(route, "requestBody") == json_schema(spec, "requestBody")
-            success = next(status for status in spec["responses"] if status.startswith("2"))
-            assert [status for status in route["responses"] if status.startswith("2")] == [success]
-            assert (
-                json_schema(route["responses"], success) == json_schema(spec["responses"], success)
-            )
-    for name, spec in contract["components"]["schemas"].items():
-        schema = Error.model_json_schema() if name == "Error" else actual["components"]["schemas"][name]
-        assert set(spec.get("required", [])) == set(schema.get("required", [])), name
-        assert spec["additionalProperties"] == schema["additionalProperties"], name
-        assert spec["properties"].keys() == schema["properties"].keys(), name
-        for field, expected in spec["properties"].items():
-            money = expected.get("format") == "int64"
-            assert field_contract(schema["properties"][field], money=money) == field_contract(
-                expected, money=money
-            ), (name, field)
+def content(document, section):
+    return {media: schema(document, body["schema"]) for media, body in section.get("content", {}).items()}
 
 
-@pytest.mark.parametrize("price", [None, 0, -1, 1.5, 2.0, True, "1000", MAX_INT64 + 1])
-def test_rejects_invalid_price(client, headers, price):
-    response = client.post(
-        "/api/cars", headers=headers,
-        json={"source": "manual", "brand": "Toyota", "model": "Camry", "price": price},
-    )
+@pytest.mark.parametrize("operation", OPERATIONS)
+def test_complete_runtime_operation_schema(runtime, operation):
+    path, method, expected = OPERATIONS[operation]
+    actual = runtime["paths"][path][method]
+    assert actual["operationId"] == operation
+    assert actual.get("security", []) == expected.get("security", CONTRACT["security"])
+
+    def parameters(doc, spec):
+        return {(p["in"], p["name"]): (p.get("required", False), schema(doc, p["schema"]))
+                for p in (resolve(doc, item) for item in spec.get("parameters", []))}
+
+    assert parameters(runtime, actual) == parameters(CONTRACT, expected)
+    for part in ("requestBody",):
+        assert (part in actual) == (part in expected)
+        if part in expected:
+            assert actual[part].get("required", False) == expected[part].get("required", False)
+            assert content(runtime, actual[part]) == content(CONTRACT, expected[part])
+    assert actual["responses"].keys() == expected["responses"].keys()
+
+    def headers(doc, spec):
+        return {name.lower(): (h.get("required", False), schema(doc, h["schema"]))
+                for name, h in ((n, resolve(doc, obj)) for n, obj in spec.get("headers", {}).items())}
+
+    for status, response in expected["responses"].items():
+        received = actual["responses"][status]
+        assert headers(runtime, received) == headers(CONTRACT, response)
+        assert content(runtime, received) == content(CONTRACT, response)
+
+
+def test_contract_vectors():
+    vectors = json.loads((ROOT / "shared/fixtures/http-contract-vectors.json").read_text())
+    for case in vectors:
+        args = (case["operation"], case["status"], case["headers"], case["body"])
+        if case["accepted"]:
+            validate_response(*args)
+        else:
+            from jsonschema.exceptions import ValidationError
+
+            with pytest.raises((AssertionError, KeyError, ValidationError)):
+                validate_response(*args)
+
+
+def test_all_protected_operations_require_bearer(client):
+    import re
+
+    for name, (path, method, spec) in OPERATIONS.items():
+        if spec.get("security", CONTRACT["security"]) == []:
+            continue
+        path = re.sub(r"\{[^}]+\}", str(uuid4()), path)
+        options = {"json": {}} if "requestBody" in spec else {}
+        for headers in ({}, {"Authorization": "Bearer synthetic-invalid"}):
+            reply = client.request(method, path, headers=headers, **options)
+            assert reply.status_code == 401, (name, reply.text)
+            validate_response(name, reply.status_code, reply.headers, reply.json())
+
+
+@pytest.mark.parametrize("header,value", [
+    ("Idempotency-Key", None), ("Idempotency-Key", "invalid"),
+    ("X-Car-Revision", None), ("X-Car-Revision", "1.0"),
+    ("X-Car-Revision", "0"), ("X-Car-Revision", str(2**53)),
+    ("X-Car-Revision", "+1"), ("X-Car-Revision", "1e0"),
+])
+def test_bad_command_headers_do_not_write(client, headers, header, value):
+    car = import_car(client, headers)
+    path = "/api/cars/" + car["id"]
+    request_headers = command_headers(headers, car["revision"])
+    if value is None:
+        del request_headers[header]
+    else:
+        request_headers[header] = value
+    response = client.put(path + "/bargain", headers=request_headers, json={"amount": 1})
     assert response.status_code == 422
-    code = "amount_out_of_range" if type(price) is int else "validation_error"
-    assert response.json()["code"] == code
-    assert set(response.json()) == {"code", "message"}
-    assert client.get("/api/cars", headers=headers).json() == []
+    validate_response("putBargain", response.status_code, response.headers, response.json())
+    assert response.json()["field_errors"][0]["field"] == header
+    assert client.get(path, headers=headers).json() == car
 
 
-@pytest.mark.parametrize(
-    "collection,params",
-    [("expenses", {"kind": "repair"}), ("benefits", {})],
-)
-@pytest.mark.parametrize("amount", [-1, 3.1, 4.0, False, "0", MAX_INT64 + 1])
-def test_rejects_invalid_factor_money(client, headers, new_car, collection, params, amount):
-    path = new_car() + "/" + collection
-    for body in [{"title": "Фактор"} | params, {"title": "Фактор", "amount": amount} | params]:
-        assert client.post(path, headers=headers, json=body).status_code == 422
-
-
-def test_patch_rejects_nonnullable_unknown_and_immutable_fields(client, headers, new_car):
-    path = new_car()
-    for patch in [
-        {"price": None}, {"brand": None}, {"expenses_reviewed": None},
-        {"source": "demo"}, {"session_id": "other"}, {"mileage_km": -1},
-        {"benefits_reviewed": "true"}, {"listing_id": "changed"},
-    ]:
-        assert client.patch(path, headers=headers, json=patch).status_code == 422
-    for collection, body, field in [
-        ("expenses", {"title": "Ремонт", "kind": "repair", "amount": 0}, "kind"),
-        ("benefits", {"title": "Резина", "amount": 0}, "title"),
-        ("notes", {"kind": "other", "text": "Заметка"}, "text"),
-    ]:
-        item = client.post(f"{path}/{collection}", headers=headers, json=body).json()
-        response = client.patch(
-            f"{path}/{collection}/{item['id']}", headers=headers, json={field: None}
-        )
-        assert response.status_code == 422
-    malformed = client.patch(path, headers=headers | {"Content-Type": "application/json"}, content="{")
-    assert malformed.status_code == 422
-    assert malformed.json()["code"] == "validation_error"
-
-
-def test_large_money_totals_remain_exact(client, headers, new_car):
-    path = new_car(price=MONEY_LIMIT)
-    expense = client.post(
-        f"{path}/expenses", headers=headers,
-        json={"title": "Ремонт", "kind": "repair", "amount": MONEY_LIMIT},
-    )
-    assert expense.status_code == 201
-    result = client.get(f"{path}/summary", headers=headers).json()
-    assert result["acquisition_cost"] == result["adjusted_cost"] == 2 * MONEY_LIMIT
-
-
-@pytest.mark.parametrize("ids", [[], ["a"], ["a", "a"], [1, "a"]])
-def test_comparison_requires_two_unique_string_ids(client, headers, ids):
-    response = client.post("/api/comparison", headers=headers, json={"car_ids": ids})
-    assert response.status_code == 422
-    assert response.json()["code"] == "validation_error"
-
-
-def test_demo_preview_then_create(client, headers):
-    url = "https://auto.drom.ru/demo/1.html"
-    preview = client.post("/api/cars/import", headers=headers, json={"url": url})
-    assert preview.status_code == 200
-    listing = preview.json()
-    assert listing["source"] == "demo" and listing["listing_url"] == url
-    assert listing["image_url"] == listing["image_urls"][0]
-    assert client.get("/api/cars", headers=headers).json() == []
-    saved = client.post("/api/cars", headers=headers, json=listing)
-    assert saved.status_code == 201
-    assert "image_urls" not in saved.json()
-    car = client.get("/api/cars/" + saved.json()["id"], headers=headers).json()
-    assert all(car[key] == value for key, value in listing.items())
-
-
-@pytest.mark.parametrize(
-    "url,status,code",
-    [
-        ("https://auto.drom.ru/demo/999.html", 404, "listing_unavailable"),
-        ("http://auto.drom.ru/demo/1.html", 400, "invalid_url"),
-        ("https://user@auto.drom.ru/demo/1.html", 400, "invalid_url"),
-        ("https://auto.drom.ru:443/demo/1.html", 400, "invalid_url"),
-        ("https://example.org/demo/1.html", 400, "invalid_url"),
-        ("broken", 400, "invalid_url"),
-    ],
-)
-def test_demo_preview_errors(client, headers, url, status, code):
-    preview = client.post("/api/cars/import", headers=headers, json={"url": url})
-    assert preview.status_code == status
-    assert preview.json()["code"] == code
-
-
-@pytest.mark.parametrize("code,status", [("source_forbidden", 403), ("parse_error", 502), ("source_unavailable", 503)])
-def test_importer_can_be_injected(db_url, code, status):
-    async def import_listing(_url):
-        raise ListingImportError(code)
-
-    with TestClient(create_app(db_url, importer=import_listing)) as client:
-        token = client.post("/api/session").json()["token"]
-        response = client.post(
-            "/api/cars/import",
-            headers={"Authorization": f"Bearer {token}"},
-            json={"url": "https://auto.drom.ru/demo/1.html"},
-        )
+def test_bad_json_unknown_fields_and_obsolete_routes(client, headers):
+    car = import_car(client, headers)
+    path = "/api/cars/" + car["id"]
+    malformed = {"Content-Type": "application/json"}
+    for owner, status in (({}, 401), (headers, 400)):
+        reply = client.post("/api/cars/import", headers=owner | malformed, content="{")
+        assert reply.status_code == status
+        validate_response("importCar", status, reply.headers, reply.json())
+    reply = command(client, headers, car, "PUT", "/bargain", {"amount": 1, "session_id": "unexpected"})
+    assert reply.status_code == 422
+    validate_response("putBargain", reply.status_code, reply.headers, reply.json())
+    for method, url, status in (("POST", "/api/cars", 405), ("PATCH", path, 405),
+                                ("GET", path + "/summary", 404), ("POST", "/api/comparison", 404)):
+        response = client.request(method, url, headers=headers)
         assert response.status_code == status
-        assert response.json()["code"] == code
+        assert response.headers["Cache-Control"] == "no-store"
+        assert response.json()["code"] == ("method_not_allowed" if status == 405 else "not_found")
+        assert (status != 405 or response.headers["Allow"])
+    assert client.get(path, headers=headers).json() == car
+
+
+@pytest.mark.parametrize("failure,status", [
+    ("source_forbidden", 403), ("listing_unavailable", 404), ("missing_price", 422),
+    ("source_identity_mismatch", 502), ("source_invalid_response", 502), ("source_unavailable", 503),
+])
+def test_synthetic_source_failure_wire(db_url, failure, status):
+    from app.services.demo_adapter import DemoParser
+
+    class BrokenSource(DemoParser):
+        def fetch_normalized(self, target):
+            return {"kind": "failure", "code": failure}
+
+    with TestClient(create_app(db_url, importer=BrokenSource())) as client:
+        auth = {"Authorization": "Bearer " + client.post("/api/session").json()["token"]}
+        reply = client.post("/api/cars/import", headers=command_headers(auth),
+                            json={"url": "https://auto.drom.ru/demo/990000001.html"})
+        assert (reply.status_code, reply.json()["code"]) == (status, failure)
+        validate_response("importCar", status, reply.headers, reply.json())
+        assert client.get("/api/cars", headers=auth).json() == []
+
+
+def test_cors_preflight_and_safe_errors(db_url, monkeypatch, caplog):
+    from app.services.demo_adapter import DemoParser
+
+    class CrashingSource(DemoParser):
+        def fetch_normalized(self, target):
+            raise RuntimeError("synthetic internal details")
+
+    origin = "http://localhost:5173"
+    monkeypatch.setenv("DROM_CORS_ORIGINS", origin)
+    with TestClient(create_app(db_url, importer=CrashingSource())) as client:
+        for method in ("PUT", "DELETE"):
+            for allowed in (True, False):
+                preflight = client.options("/api/cars/example", headers={
+                    "Origin": origin if allowed else "http://localhost:5174",
+                    "Access-Control-Request-Method": method,
+                    "Access-Control-Request-Headers": "authorization,idempotency-key,x-car-revision,x-confirmation-token",
+                })
+                assert preflight.status_code == (200 if allowed else 400)
+                assert preflight.headers.get("Access-Control-Allow-Origin") == (origin if allowed else None)
+        unauthorized = client.get("/api/cars", headers={"Origin": origin})
+        validate_response("listCars", 401, unauthorized.headers, unauthorized.json())
+        auth = {"Authorization": "Bearer " + client.post("/api/session").json()["token"]}
+        url = {"url": "https://auto.drom.ru/demo/990000001.html"}
+        failed = client.post("/api/cars/import", headers=command_headers(auth | {"Origin": origin}), json=url)
+        forbidden = client.post("/api/cars/import",
+                                headers=command_headers(auth | {"Origin": "http://localhost:5174"}), json=url)
+        for reply in (failed, forbidden):
+            assert reply.status_code == 500 and "synthetic internal details" not in reply.text
+            validate_response("importCar", 500, reply.headers, reply.json())
+            assert "origin" in reply.headers["Vary"].lower()
+        assert "Access-Control-Allow-Origin" not in forbidden.headers
+        assert "Access-Control-Expose-Headers" not in forbidden.headers
+        for reply in (unauthorized, failed):
+            assert reply.headers["Access-Control-Allow-Origin"] == origin
+            assert set(reply.headers["Access-Control-Expose-Headers"].split(", ")) == {
+                "Cache-Control", "Retry-After", "WWW-Authenticate",
+            }
+    assert "synthetic internal details" not in caplog.text
+    assert sum(record.getMessage() == "request_failed exception_type=RuntimeError"
+               for record in caplog.records) == 2
+
+
+def test_retry_after_is_persisted_and_exposed(db_url, settings, monkeypatch):
+    from app.services.demo_adapter import DemoParser
+    from app.services.egress import EgressCoordinator, Policy
+    from app.services.listing_cache import ListingCache
+    from test_redis_egress import seed
+
+    class RateLimitedSource(DemoParser):
+        def fetch_normalized(self, target):
+            live_target = target | {"provider_mode": "live"}
+
+            def synthetic_send(flight):
+                permit = gate.reserve(flight)
+                gate.start(permit)
+                raise gate.rate_limited(permit, 60)
+
+            return gate.snapshot(live_target, synthetic_send)
+
+    origin = "http://localhost:5173"
+    monkeypatch.setenv("DROM_CORS_ORIGINS", origin)
+    with settings.connect() as redis:
+        gate = EgressCoordinator(ListingCache(redis, settings), Policy(f"test-{uuid4().hex}", uuid4().hex))
+        seed(gate)
+        with TestClient(create_app(db_url, importer=RateLimitedSource())) as client:
+            owner = {"Authorization": "Bearer " + client.post("/api/session").json()["token"], "Origin": origin}
+            for _ in range(2):
+                response = client.post("/api/cars/import", headers=command_headers(owner),
+                                       json={"url": "https://auto.drom.ru/demo/990000001.html"})
+                assert response.status_code == 429
+                validate_response("importCar", 429, response.headers, response.json())
+                assert 1 <= int(response.headers["Retry-After"]) <= 60
+                assert "Retry-After" in response.headers["Access-Control-Expose-Headers"]
+            assert client.get("/api/cars", headers=owner).json() == []
+
+
+def test_hostile_json_literals_keep_safe_validation_errors(client, headers):
+    car = import_car(client, headers)
+    path = "/api/cars/" + car["id"]
+    for suffix, operation, content in (
+        ("/overrides/engine_volume_l", "putOverride", '{"value":1e999999999}'),
+        ("/bargain", "putBargain", r'{"amount":1,"\ud800":"unexpected"}'),
+        ("/bargain", "putBargain", '{"amount":1.0}'),
+        ("/bargain", "putBargain", '{"amount":1e0}'),
+    ):
+        reply = client.put(path + suffix, content=content, headers={
+            **command_headers(headers, car["revision"]), "Content-Type": "application/json",
+        })
+        assert reply.status_code == 422, reply.text
+        validate_response(operation, 422, reply.headers, reply.json())
+    assert client.get(path, headers=headers).json() == car
+
+
+def test_pending_import_has_public_409_without_partial_write(db_url):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    from app.services.demo_adapter import DemoParser
+
+    started, release = Event(), Event()
+
+    class WaitingSource(DemoParser):
+        def fetch_normalized(self, target):
+            started.set()
+            assert release.wait(timeout=5)
+            return super().fetch_normalized(target)
+
+    with TestClient(create_app(db_url, importer=WaitingSource())) as client, ThreadPoolExecutor() as pool:
+        owner = {"Authorization": "Bearer " + client.post("/api/session").json()["token"]}
+        headers = command_headers(owner)
+        body = {"url": "https://auto.drom.ru/demo/990000001.html"}
+        first = pool.submit(client.post, "/api/cars/import", headers=headers, json=body)
+        try:
+            assert started.wait(timeout=3)
+            response = client.post("/api/cars/import", headers=headers, json=body)
+            assert (response.status_code, response.json()["code"]) == (409, "operation_in_progress")
+            validate_response("importCar", 409, response.headers, response.json())
+            assert client.get("/api/cars", headers=owner).json() == []
+        finally:
+            release.set()
+        result = first.result(timeout=5)
+        assert result.status_code == 201
+        validate_response("importCar", 201, result.headers, result.json())
