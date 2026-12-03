@@ -1,6 +1,7 @@
 """Compose the live Parser with the existing Core cache and egress coordinator."""
 
 from os import environ
+from urllib.parse import urlsplit
 
 from .http_worker import guarded_get_html
 from .live_parser import LiveParser, canonicalize_live
@@ -56,6 +57,9 @@ class LiveImportAdapter:
         return result
 
     def snapshot(self, target):
+        if self.canonicalize(target["canonical_url"]) != target:
+            raise_failure({"kind": "failure", "code": "source_identity_mismatch"}, {"source_identity_mismatch"})
+
         def fetch(flight):
             def transport(url):
                 return guarded_get_html(url, self.hosts, self.redirects, self.limits, self.coordinator, flight)
@@ -64,7 +68,18 @@ class LiveImportAdapter:
                                 description_allowed=self.description_allowed, photo_hosts=self.photo_hosts)
             return checked_snapshot(target, parser.fetch_normalized(target))
 
-        return self.coordinator.snapshot(target, fetch)
+        snapshot = self.coordinator.snapshot(target, fetch)
+        photos = []
+        if self.photo_hosts is not None:
+            for image in snapshot["image_urls"]:
+                parts = urlsplit(image)
+                if parts.hostname in self.photo_hosts and not parts.query:
+                    photos.append(image)
+        # Cache entries may outlive a deployment with a broader media policy.
+        result = snapshot | {"image_urls": photos, "image_url": next(iter(photos), None)}
+        if not self.description_allowed:
+            result.update(description_status="unavailable", description=None)
+        return result
 
 
 def exact_hosts_from_env(name):

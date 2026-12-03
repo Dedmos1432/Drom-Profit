@@ -82,6 +82,15 @@ def test_live_route_imports_through_core_then_uses_cache_for_other_owner(monkeyp
     assert another.json()["listing"] == listing
     assert len(starts) == 2
 
+    client.app.state.parser = LiveImportAdapter(live_gate, HOSTS)
+    restricted = post(new_session(), str(uuid4()))
+    assert restricted.status_code == 201
+    restricted_listing = restricted.json()["listing"]
+    assert restricted_listing["description"] is None
+    assert restricted_listing["description_status"] == "unavailable"
+    assert restricted_listing["image_url"] is None and restricted_listing["image_urls"] == []
+    assert len(starts) == 2
+
 
 def test_missing_authority_prevents_http(monkeypatch, live_gate):
     def forbidden(*args, **kwargs):
