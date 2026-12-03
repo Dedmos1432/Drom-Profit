@@ -108,27 +108,24 @@ def parse_market_valuation(value: Any) -> int | None:
     return valuation
 
 
-def parse_mileage(value: Any) -> int | None:
+def parse_mileage(value: Any, *, maximum: int = 5_000_000) -> int | None:
     """``145000``, ``"145 000 км"``, ``"145 тыс. км"`` → 145000.
 
     «Без пробега по РФ» и подобное — ``None``: фактический пробег неизвестен.
     """
     number = _plain_int(value)
     if number is not None:
-        return number if 0 <= number <= 5_000_000 else None
+        return number if 0 <= number <= maximum else None
     text = _compact(value)
     if text is None:
         return None
     match = re.fullmatch(rf"{_NUMBER}(тыс\.?)?(?:км\.?)?", text)
     if not match:
         return None
-    amount = float(match.group(1).replace(",", "."))
+    amount = Decimal(match.group(1).replace(",", "."))
     if match.group(2):
         amount *= 1000
-    elif not amount.is_integer():
-        return None
-    result = round(amount)
-    return result if 0 <= result <= 5_000_000 else None
+    return int(amount) if 0 <= amount <= maximum and amount == amount.to_integral_value() else None
 
 
 def parse_year(value: Any, today: date | None = None) -> int | None:
@@ -163,7 +160,7 @@ def parse_engine_volume(value: Any) -> float | None:
     return round(liters, 1)
 
 
-def parse_power(value: Any) -> int | None:
+def parse_power(value: Any, *, maximum: int = 3000) -> int | None:
     """Лошадиные силы: ``181``, ``"181 л.с."``; ``"133 кВт"`` пересчитывается в л.с."""
     number = _plain_int(value)
     if number is None:
@@ -175,7 +172,7 @@ def parse_power(value: Any) -> int | None:
         if (match.group(2) or "") in ("квт", "kw"):
             amount *= 1.35962
         number = round(amount)
-    return number if 0 < number <= 3000 else None
+    return number if 0 < number <= maximum else None
 
 
 def _vocabulary(value: Any, table: Mapping[str, str]) -> str | None:
