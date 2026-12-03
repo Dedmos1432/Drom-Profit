@@ -1,0 +1,402 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
+import { mvpHandlers } from '@/mocks/mvp-handlers';
+import { App } from './App';
+
+const config = { mode: 'mock', scenario: 'empty', baseUrl: 'https://api.example.test' } as const;
+const server = setupServer(...mvpHandlers(config, localStorage, undefined, 0));
+const root = document.documentElement;
+
+beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeEach(() => {
+  localStorage.clear();
+  history.replaceState(null, '', '/');
+});
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+async function add(id: number) {
+  const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
+  await userEvent.clear(field);
+  fireEvent.change(field, { target: { value: `https://auto.drom.ru/demo/${id}.html` } });
+  await userEvent.click(screen.getByRole('button', { name: 'Добавить' }));
+}
+
+it('starts empty, imports two cars, preserves independent disclosures and namespaces all SVGs', async () => {
+  render(<App config={config} />);
+  expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
+  const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
+  const intro = screen.getByText(/^Добавляйте автомобили по ссылке/);
+  expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
+  await add(990000001);
+  expect(await screen.findByRole('link', { name: 'Toyota Camry' })).toBeVisible();
+  expect(intro).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
+  await waitFor(() => expect(field).toHaveFocus());
+  await add(990000003);
+  expect(await screen.findByRole('link', { name: 'Kia Optima' })).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
+  expect(field).toHaveValue('');
+  const notes = screen.getByRole('button', { name: 'Заметки' });
+  const economy = screen.getByRole('button', { name: 'Итоговая стоимость' });
+  const features = screen.getByRole('button', { name: 'Дополнительные характеристики' });
+  for (const control of [notes, economy, features]) {
+    control.focus();
+    await userEvent.keyboard('[Space]');
+    expect(control).toHaveAttribute('aria-expanded', 'true');
+  }
+  expect(screen.getAllByText('Нет заметок')).toHaveLength(2);
+  await userEvent.click(notes);
+  expect(notes).toHaveAttribute('aria-expanded', 'false');
+  expect(economy).toHaveAttribute('aria-expanded', 'true');
+  expect(features).toHaveAttribute('aria-expanded', 'true');
+
+  const diagrams = Array.from(root.querySelectorAll('svg')).filter((svg) =>
+    svg.querySelector('[data-part-id]'),
+  );
+  expect(diagrams).toHaveLength(2);
+  const ids = diagrams.flatMap((svg) =>
+    Array.from(svg.querySelectorAll('[id]'), (value) => value.id),
+  );
+  expect(new Set(ids).size).toBe(ids.length);
+  for (const svg of diagrams) {
+    expect(svg.querySelectorAll('[data-part-id]')).toHaveLength(13);
+    const localIds = new Set(Array.from(svg.querySelectorAll('[id]'), (value) => value.id));
+    for (const node of svg.querySelectorAll('*')) {
+      for (const attr of Array.from(node.attributes)) {
+        const match = /url\(#([^)]*)\)/.exec(attr.value);
+        if (match) expect(localIds.has(match[1]!)).toBe(true);
+        if (attr.localName === 'href' && attr.value.startsWith('#'))
+          expect(localIds.has(attr.value.slice(1))).toBe(true);
+      }
+    }
+  }
+
+  await add(990000001);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Этот автомобиль уже добавлен');
+  expect(screen.getAllByRole('columnheader')).toHaveLength(3);
+});
+
+function renderDemo() {
+  const demo = { ...config, scenario: 'seeded' } as const;
+  server.use(...mvpHandlers(demo, localStorage, undefined, 0));
+  render(<App config={demo} />);
+}
+
+async function openDemoRecords(name = 'Toyota Camry') {
+  renderDemo();
+  const buttons = await screen.findAllByRole('button', { name: 'Все записи' });
+  fireEvent.click(buttons[name === 'Mazda 6' ? 1 : 0]!);
+  return screen.findByRole('dialog', { name });
+}
+
+it('enables a changed bargain and updates the total after saving through MSW', async () => {
+  const widget = await openDemoRecords();
+  const editor = within(widget);
+  const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
+  await userEvent.click(editor.getByRole('button', { name: 'Преимущества' }));
+  const input = editor.getByRole('textbox', { name: 'Сумма торга, ₽' });
+  const save = editor.getByRole('button', { name: 'Сохранить' });
+  expect(save).toBeDisabled();
+  expect(editor.getByRole('button', { name: 'Отмена' })).toBeDisabled();
+  fireEvent.change(input, { target: { value: '20000' } });
+  expect(editor.getByText(/Цена с учётом торга: 2\s280\s000/)).toBeVisible();
+  expect(save).toBeEnabled();
+  expect(editor.getByRole('button', { name: 'Отмена' })).toBeEnabled();
+  expect(table.getByText(/2\s237\s000/)).toBeVisible();
+  await userEvent.click(save);
+  expect(await table.findByText(/2\s267\s000/)).toBeVisible();
+});
+
+it('keeps the disclosure state and updates the expense summary and comparison total after a save', async () => {
+  const widget = await openDemoRecords();
+  const editor = within(widget);
+  const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
+  fireEvent.click(editor.getByRole('button', { name: 'Уточнения 4 записи' }));
+  const expenseGroup = editor.getByRole('button', { name: /^Расходы 4 записи 37\s000 ₽$/ });
+  const expensePanel = within(
+    document.getElementById(expenseGroup.getAttribute('aria-controls')!)!,
+  );
+  fireEvent.click(expensePanel.getByRole('button', { name: 'Износ сайлентблоков' }));
+  const estimate = editor.getByRole('textbox', { name: /Предполагаемая стоимость/ });
+  expect(estimate).toHaveValue('12000');
+  fireEvent.change(estimate, { target: { value: '15000' } });
+  fireEvent.click(editor.getByRole('button', { name: 'Сохранить расход' }));
+  expect(await table.findByText(/2\s240\s000/)).toBeVisible();
+  expect(editor.getByText(/^40\s000 ₽$/)).toBeVisible();
+  fireEvent.click(editor.getByRole('button', { name: 'Все записи' }));
+  expect(editor.getByRole('button', { name: /^Расходы 4 записи 40\s000 ₽$/ })).toBeVisible();
+  expect(editor.getByRole('button', { name: 'Уточнения 4 записи' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+});
+
+it('keeps sources reachable without adding links to compact expense cards', async () => {
+  const editor = within(await openDemoRecords());
+  fireEvent.click(editor.getByRole('button', { name: 'Расходы' }));
+  expect(editor.queryByRole('button', { name: /^Источник/ })).toBeNull();
+  fireEvent.click(editor.getByRole('button', { name: /Редактировать: Износ сайлентблоков/ }));
+  fireEvent.click(editor.getByRole('button', { name: 'Источник · Техническое состояние' }));
+  expect(editor.getByRole('heading', { name: 'Техническое состояние' })).toBeVisible();
+});
+
+it('opens saved categories in navigation order and operates the disclosures from the keyboard', async () => {
+  const widget = await openDemoRecords();
+  const editor = within(widget);
+  const groups = editor.getAllByRole('button', { expanded: true });
+  expect(groups.map((group) => group.textContent?.replace(/\s+/g, ' '))).toEqual([
+    'Уточнения 4 записи',
+    'Расходы 4 записи 37 000 ₽',
+    'Преимущества 4 преимущества · Торг 50 000 ₽',
+    'Состояние кузова Проверено 6 из 13 деталей',
+    'Тех. состояние 2 недостатка',
+    'ДТП 2 происшествия',
+    'Юридическая информация 2 риска',
+    'История эксплуатации 1 особенность',
+    'Текстовые заметки 3 записи',
+  ]);
+  const [overrides, expenses] = groups;
+  overrides!.focus();
+  await userEvent.keyboard('[Space]');
+  expect(overrides).toHaveAttribute('aria-expanded', 'false');
+  expect(overrides).toHaveFocus();
+  expect(expenses).toHaveAttribute('aria-expanded', 'true');
+  const controlled = document.getElementById(overrides!.getAttribute('aria-controls')!);
+  expect(controlled).not.toBeVisible();
+  const toggle = editor.getByRole('button', { name: 'Свернуть всё' });
+  toggle.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(editor.getAllByRole('button', { expanded: false })).toHaveLength(9);
+  expect(toggle).toHaveAccessibleName('Развернуть всё');
+  await userEvent.keyboard('[Space]');
+  expect(editor.getAllByRole('button', { expanded: true })).toHaveLength(9);
+  expect(controlled).toBeVisible();
+});
+
+it('shows only saved groups and retains explicitly clear checks for other cars', async () => {
+  const mazda = within(await openDemoRecords('Mazda 6'));
+  expect(mazda.getAllByRole('button', { expanded: true })).toHaveLength(8);
+  expect(mazda.queryByRole('button', { name: /^Уточнения .*/ })).not.toBeInTheDocument();
+  expect(mazda.getByRole('button', { name: 'Тех. состояние Без замечаний' })).toBeVisible();
+  expect(
+    mazda.getByRole('button', { name: 'Юридическая информация Риски не обнаружены' }),
+  ).toBeVisible();
+});
+
+it('shows only the empty guidance for a car without saved records', async () => {
+  renderDemo();
+  fireEvent.click(await screen.findByRole('button', { name: 'Добавить информацию' }));
+  const kia = within(await screen.findByRole('dialog', { name: 'Kia Optima' }));
+  expect(kia.getByRole('heading', { name: 'Добавьте информацию об автомобиле' })).toBeVisible();
+  expect(kia.queryByRole('button', { expanded: true })).not.toBeInTheDocument();
+  expect(kia.queryByRole('button', { name: 'Свернуть всё' })).not.toBeInTheDocument();
+});
+
+it('opens the exact body part, editable characteristic and legal category from the overview', async () => {
+  const editor = within(await openDemoRecords());
+  const back = editor.getByRole('button', { name: 'Все записи' });
+  await userEvent.click(editor.getByRole('button', { name: 'Задний бампер' }));
+  const part = editor.getByRole('combobox', { name: 'Деталь кузова' });
+  expect(part).toHaveValue('rear-bumper');
+  expect(part).toHaveFocus();
+  await userEvent.click(back);
+  await userEvent.click(editor.getByRole('button', { name: 'Пробег' }));
+  expect(editor.getByRole('combobox', { name: 'Характеристика' })).toHaveValue('mileage_km');
+  await userEvent.click(back);
+  await userEvent.click(editor.getByRole('button', { name: 'Проблемы с документами' }));
+  const category = editor.getByRole('checkbox', { name: 'Проблемы с документами' });
+  expect(category).toBeChecked();
+  expect(category).toHaveFocus();
+});
+
+it('selects the same body part by SVG keyboard controls and by the dropdown', async () => {
+  const widget = await openDemoRecords();
+  const editor = within(widget);
+  await userEvent.click(editor.getByRole('button', { name: 'Состояние кузова' }));
+  const selector = () => editor.getByRole('combobox', { name: 'Деталь кузова' });
+  const diagram = editor.getByRole('group', { name: 'Детали кузова' });
+  const mini = document.querySelector('button[aria-label^="Состояние кузова · Toyota Camry"] svg');
+  expect(mini).toBeInTheDocument();
+  const states = (svg: Element) =>
+    Array.from(svg.querySelectorAll('[data-part-id]'), (part) => [
+      part.getAttribute('data-part-id'),
+      part.getAttribute('data-state'),
+    ]);
+  expect(states(diagram)).toHaveLength(13);
+  expect(states(diagram)).toEqual(states(mini!));
+  expect(diagram.querySelector('[data-part-id="rear-bumper"]')).toHaveAttribute(
+    'data-state',
+    'repair',
+  );
+  const hood = within(diagram).getByRole('button', { name: /^Капот,/ });
+  hood.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(hood).toHaveAttribute('aria-pressed', 'true');
+  expect(selector()).toHaveValue('hood');
+  expect(hood.querySelector('[data-part-feedback=focus]')).toBeInTheDocument();
+  await userEvent.selectOptions(selector(), 'front-left-door');
+  const door = within(diagram).getByRole('button', { name: /^Передняя левая дверь,/ });
+  expect(door).toHaveAttribute('aria-pressed', 'true');
+  expect(door).toHaveAttribute('data-state', 'painted');
+  expect(hood).toHaveAttribute('aria-pressed', 'false');
+  expect(selector()).toHaveFocus();
+});
+
+it('shows each lost defect once and retains its related expense in the confirmation', async () => {
+  const widget = await openDemoRecords();
+  const editor = within(widget);
+  await userEvent.click(editor.getByRole('button', { name: 'Тех. состояние' }));
+  await userEvent.click(editor.getByRole('radio', { name: 'Без замечаний' }));
+  await userEvent.click(editor.getByRole('button', { name: 'Сохранить' }));
+  const dialog = within(
+    await screen.findByRole('dialog', { name: 'Изменить результат проверки?' }),
+  );
+  expect(dialog.getAllByText('Износ сайлентблоков')).toHaveLength(1);
+  expect(dialog.getByText(/Связанный расход · 12\s000/)).toBeVisible();
+  expect(dialog.getByText(/Связанный расход · Без суммы/)).toBeVisible();
+  expect(dialog.getByText(/2\s237\s000.*2\s225\s000/)).toBeVisible();
+});
+
+it('preserves a dirty note on navigation and a failed save, then restores it after reload', async () => {
+  const app = render(<App config={config} />);
+  await screen.findByText('Добавьте первый автомобиль');
+  await add(990000001);
+  const opener = await screen.findByRole('button', { name: '+ Заметка' });
+  await userEvent.click(opener);
+  const editor = await screen.findByRole('dialog', { name: 'Toyota Camry' });
+  const text = within(editor).getByRole('textbox', { name: 'Текст заметки' });
+  fireEvent.change(text, { target: { value: 'Осмотреть.\n\nПроверить ещё раз.' } });
+  await userEvent.click(within(editor).getByRole('button', { name: 'Расходы' }));
+  const dirtyDialog = screen.getByRole('dialog', { name: 'Есть несохранённые изменения' });
+  await userEvent.click(
+    within(dirtyDialog).getByRole('button', { name: 'Продолжить редактирование' }),
+  );
+  expect(text).toHaveValue('Осмотреть.\n\nПроверить ещё раз.');
+
+  server.use(
+    http.post(
+      config.baseUrl + '/api/cars/:id/notes',
+      () => HttpResponse.json({ code: 'internal_error', message: 'Test failure' }, { status: 500 }),
+      { once: true },
+    ),
+  );
+  const save = within(editor).getByRole('button', { name: 'Сохранить заметку' });
+  await userEvent.click(save);
+  expect(await within(editor).findByRole('alert')).toHaveTextContent(
+    'Не удалось сохранить изменения',
+  );
+  expect(text).toHaveValue('Осмотреть.\n\nПроверить ещё раз.');
+  await userEvent.click(save);
+  await waitFor(() => expect(text).not.toBeInTheDocument());
+  await userEvent.click(within(editor).getByRole('button', { name: 'Закрыть диалог' }));
+  expect(await screen.findByRole('button', { name: 'Текстовые (1)' })).toBeVisible();
+
+  app.unmount();
+  render(<App config={config} />);
+  expect(await screen.findByRole('button', { name: 'Текстовые (1)' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Текстовые (1)' }));
+  expect(
+    await within(screen.getByRole('dialog')).findByText(/Осмотреть.*Проверить/s),
+  ).toBeVisible();
+});
+
+it('requests one confirmation for removing a car and focuses the import after deletion', async () => {
+  render(<App config={config} />);
+  await screen.findByText('Добавьте первый автомобиль');
+  const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
+  await add(990000001);
+  const remove = await screen.findByRole('button', { name: 'Удалить Toyota Camry' });
+  await userEvent.click(remove);
+  const dialog = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  const cancel = within(dialog).getByRole('button', { name: 'Отмена' });
+  expect(cancel).toHaveFocus();
+  await userEvent.click(cancel);
+  expect(remove).toHaveFocus();
+  await userEvent.click(remove);
+  const opened = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
+  await userEvent.click(within(opened).getByRole('button', { name: 'Удалить' }));
+  expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
+  expect(screen.getByText(/^Добавляйте автомобили по ссылке/)).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
+  await waitFor(() => expect(field).toHaveFocus());
+});
+
+it('keeps the existing table and link through a failed compact import and retries the same request', async () => {
+  renderDemo();
+  const table = await screen.findByRole('table', { name: 'Сравнение автомобилей' });
+  let releaseFailure!: () => void;
+  const pendingFailure = new Promise<void>((resolve) => {
+    releaseFailure = resolve;
+  });
+  let firstKey: string | null = null;
+  server.use(
+    http.post(
+      config.baseUrl + '/api/cars/import',
+      async ({ request }) => {
+        firstKey = request.headers.get('Idempotency-Key');
+        await pendingFailure;
+        return HttpResponse.json(
+          { code: 'internal_error', message: 'Test failure' },
+          { status: 500 },
+        );
+      },
+      { once: true },
+    ),
+  );
+
+  const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
+  const url = 'https://auto.drom.ru/demo/990000006.html';
+  fireEvent.change(field, { target: { value: url } });
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить' }));
+  try {
+    expect(await screen.findByRole('button', { name: 'Добавляем…' })).toBeDisabled();
+    expect(field).toHaveValue(url);
+    expect(table).toBeVisible();
+  } finally {
+    releaseFailure();
+  }
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('Не удалось загрузить объявление');
+  expect(field).toHaveValue(url);
+  expect(table).toBeInTheDocument();
+  let retryKey: string | null = null;
+  server.use(
+    http.post(
+      config.baseUrl + '/api/cars/import',
+      ({ request }) => {
+        retryKey = request.headers.get('Idempotency-Key');
+      },
+      { once: true },
+    ),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Добавить' }));
+  expect(await screen.findByRole('link', { name: 'Nissan X-Trail' })).toBeVisible();
+  expect(firstKey).toBeTruthy();
+  expect(retryKey).toBe(firstKey);
+  expect(field).toHaveValue('');
+  expect(alert).not.toBeInTheDocument();
+});
+
+it('reports a rejected cached session and creates another only after an explicit action', async () => {
+  let count = 0;
+  server.use(
+    http.post(
+      config.baseUrl + '/api/session',
+      () => {
+        count++;
+        return HttpResponse.json({ token: 'mock-invalid', token_type: 'bearer' }, { status: 201 });
+      },
+      { once: true },
+    ),
+  );
+  render(<App config={config} />);
+  expect(await screen.findByText('Сессия больше не доступна')).toBeVisible();
+  expect(count).toBe(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Начать новую сессию' }));
+  expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
+});

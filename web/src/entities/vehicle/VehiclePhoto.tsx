@@ -1,6 +1,6 @@
+import { CarFront } from 'lucide-react';
 import { useState } from 'react';
 import { classes } from '@/shared/lib/classes';
-import { ImagePlaceholder } from '@/shared/ui';
 import { imageSrc } from './photos';
 import styles from './VehiclePhoto.module.css';
 
@@ -24,12 +24,25 @@ export function VehiclePhoto({
       alt={alt}
       src={url}
       loading="lazy"
+      referrerPolicy="no-referrer"
+      title={
+        url.startsWith(import.meta.env.BASE_URL + 'demo/')
+          ? 'Демонстрационное фото модели'
+          : undefined
+      }
       onError={() => {
         setFailed(url);
         onUnavailable?.(value ?? url);
       }}
     />
   ) : (
-    <ImagePlaceholder data-photo-placeholder="" className={classes(styles.photo, className)} />
+    <span
+      role="img"
+      aria-label="Нет фотографии"
+      data-photo-placeholder=""
+      className={classes(styles.photo, styles.placeholder, className)}
+    >
+      <CarFront aria-hidden="true" size={28} />
+    </span>
   );
 }

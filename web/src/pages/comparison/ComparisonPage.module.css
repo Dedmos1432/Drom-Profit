@@ -1,0 +1,138 @@
+.page {
+  --dp-comparison-detail: #f0f6fc;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  block-size: calc(100dvh - 112px);
+  gap: 4px;
+}
+
+.pageHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pageHeader > h1,
+.compact > h1 {
+  font-size: 36px;
+  line-height: 46px;
+}
+.intro,
+.importStatus {
+  color: var(--dp-color-semantic-text-secondary);
+}
+
+.import {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+  margin-block: 7px 20px;
+}
+
+.importFields {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.importFields .addButton {
+  min-width: 105px;
+  border-radius: 8px;
+}
+.importFields .addButton:disabled {
+  border-color: var(--dp-color-semantic-border-divider);
+}
+
+.compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 540px;
+  align-items: start;
+  column-gap: var(--dp-spacing-roomy);
+  margin-block-end: var(--dp-spacing-panel);
+}
+
+.compact h1 {
+  margin-block-start: 7px;
+}
+
+.compact .import {
+  margin: 0;
+  gap: var(--dp-spacing-tiny);
+}
+
+.compact .importFields label,
+.compact .importStatus,
+.compact .importError {
+  line-height: 16px;
+}
+
+.compact .addButton {
+  inline-size: 124px;
+  padding-inline: var(--dp-spacing-small);
+}
+
+.compact .importError {
+  padding: 0;
+  gap: var(--dp-spacing-tiny);
+  background: transparent;
+}
+
+.compact .importError > svg {
+  inline-size: var(--dp-icon-small);
+  block-size: var(--dp-icon-small);
+}
+
+.compact .importError strong {
+  font-weight: var(--dp-typography-weight-regular);
+}
+
+@media (width < 1100px) {
+  .compact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--dp-spacing-small);
+  }
+
+  .compact h1 {
+    margin-block-start: 0;
+  }
+}
+
+.empty {
+  display: flex;
+  min-height: 220px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--dp-color-semantic-background-panel);
+  border: 1px solid var(--dp-color-semantic-border-divider);
+  border-radius: var(--dp-radius-panel);
+  color: var(--dp-color-semantic-text-secondary);
+  padding: 20px;
+  text-align: center;
+}
+.empty > svg {
+  margin-bottom: 4px;
+}
+.empty h2 {
+  color: var(--dp-color-semantic-text-primary);
+}
+
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.removeError {
+  width: min(464px, calc(100vw - 48px));
+}
+.retryActions {
+  display: flex;
+  justify-content: end;
+  gap: 10px;
+}
