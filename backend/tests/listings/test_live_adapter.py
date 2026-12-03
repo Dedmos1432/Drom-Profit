@@ -5,15 +5,17 @@ from time import monotonic, sleep
 from uuid import uuid4
 
 import pytest
+from fastapi.testclient import TestClient
 
 from app.errors import APIError
+from app.main import create_app
 from app.redis_connection import RedisSettings
 from app.services.egress import EgressCoordinator, Policy
 from app.services.listing_cache import ListingCache
 from app.services.listings.live_adapter import LiveImportAdapter
 
 from test_listings_http_worker import worker
-from test_live_parser_v1 import HOSTS, HYBRID, PHOTOS, fixture
+from test_live_parser_v1 import HOSTS, HYBRID, fixture, rated_hybrid
 
 
 @pytest.fixture
@@ -42,54 +44,139 @@ def state(gate):
     return json.loads(gate.client.get(gate.keys[0]))
 
 
-def test_live_route_imports_through_core_then_uses_cache_for_other_owner(monkeypatch, client, new_session, live_gate):
-    seed(live_gate)
+@pytest.fixture
+def live_env(monkeypatch, live_gate):
+    monkeypatch.setenv("DROM_LISTINGS_SOURCE", "drom")
+    monkeypatch.setenv("DROM_LISTINGS_ACCESS_APPROVED", "yes")
+    monkeypatch.setenv("DROM_LISTINGS_HOSTS", "auto.drom.ru")
+    monkeypatch.setenv("DROM_LISTING_EGRESS_SCOPE", live_gate.policy.scope)
+    monkeypatch.setenv("DROM_LISTING_EGRESS_GENERATION", live_gate.policy.generation)
+    monkeypatch.setenv("DROM_LISTINGS_DESCRIPTION_ALLOWED", "yes")
+    monkeypatch.setenv("DROM_LISTINGS_PHOTO_HOSTS", "s12.auto.drom.ru")
+    monkeypatch.setenv("DROM_LISTINGS_MAX_REDIRECTS", "1")
+    return live_gate
+
+
+def post_import(client, owner=None, key=None, url=HYBRID):
+    if owner is None:
+        session = client.post("/api/session")
+        assert session.status_code == 201
+        owner = "Bearer " + session.json()["token"]
+    return client.post("/api/cars/import", json={"url": url},
+                       headers={"Authorization": owner, "Idempotency-Key": key or str(uuid4())})
+
+
+def test_live_route_imports_through_core_then_uses_cache_for_other_owner(monkeypatch, db_url, live_env):
+    seed(live_env)
     redirect = HYBRID.replace("/example-city/", "/")
-    body = fixture("hybrid").replace(HYBRID, redirect).encode()
+    body = rated_hybrid().replace(HYBRID, redirect).replace("photo.example.org", "s12.auto.drom.ru").encode()
     worker(monkeypatch, [(302, {"location": redirect}), (200, {"content-type": "text/html"})], body)
-    starts = []
-    actual_start = live_gate.start
 
-    def observe(permit):
-        actual_start(permit)
-        starts.append(monotonic())
+    with TestClient(create_app(db_url)) as client:
+        adapter = client.app.state.parser
+        assert isinstance(adapter, LiveImportAdapter) and adapter.limits.max_redirects == 1
+        starts = []
+        actual_start = adapter.coordinator.start
 
-    monkeypatch.setattr(live_gate, "start", observe)
-    adapter = LiveImportAdapter(live_gate, HOSTS, description_allowed=True, photo_hosts=PHOTOS)
-    client.app.state.parser = adapter
+        def observe(permit):
+            actual_start(permit)
+            starts.append(monotonic())
 
-    def post(owner, key):
-        return client.post("/api/cars/import", json={"url": HYBRID},
-                           headers=owner | {"Idempotency-Key": key})
+        monkeypatch.setattr(adapter.coordinator, "start", observe)
+        session = client.post("/api/session")
+        assert session.status_code == 201
+        owner = "Bearer " + session.json()["token"]
+        key = str(uuid4())
+        created = post_import(client, owner, key)
+        assert created.status_code == 201, created.json()
+        listing = created.json()["listing"]
+        assert listing["listing_url"] == HYBRID
+        assert listing["image_url"] == "https://s12.auto.drom.ru/first.jpg"
+        assert listing["image_urls"][0] == listing["image_url"]
+        assert listing["characteristics"]["engine_volume_l"] == 1.835
+        assert listing["market_valuation"] == 1300000
+        assert listing["description_status"] == "available"
+        assert listing["description"] == "Первый абзац с выделением.\n\nВторой абзац."
+        assert len(starts) == 2 and starts[1] - starts[0] >= 3
+        assert state(live_env)["status"] == "ready"
+        assert post_import(client, owner, key).json() == created.json()
+        duplicate = post_import(client, owner)
+        assert duplicate.status_code == 409 and duplicate.json()["code"] == "duplicate_listing"
 
-    owner = new_session()
-    key = str(uuid4())
-    created = post(owner, key)
-    assert created.status_code == 201, created.json()
-    listing = created.json()["listing"]
-    assert listing["listing_url"] == HYBRID
-    assert listing["image_url"] == "https://photo.example.org/first.jpg"
-    assert listing["characteristics"]["engine_volume_l"] == 1.835
-    assert len(starts) == 2 and starts[1] - starts[0] >= 3
-    assert state(live_gate)["status"] == "ready"
-    assert post(owner, key).json() == created.json()
-    duplicate = post(owner, str(uuid4()))
-    assert duplicate.status_code == 409 and duplicate.json()["code"] == "duplicate_listing"
+        worker(monkeypatch, [(-1, {})])
+        another = post_import(client)
+        assert another.status_code == 201
+        assert another.json()["listing"] == listing
+        assert len(starts) == 2
 
-    worker(monkeypatch, [(-1, {})])
-    another = post(new_session(), str(uuid4()))
-    assert another.status_code == 201
-    assert another.json()["listing"] == listing
-    assert len(starts) == 2
+    monkeypatch.delenv("DROM_LISTINGS_DESCRIPTION_ALLOWED")
+    monkeypatch.delenv("DROM_LISTINGS_PHOTO_HOSTS")
+    with TestClient(create_app(db_url)) as client:
+        restricted = post_import(client)
+        assert restricted.status_code == 201
+        restricted_listing = restricted.json()["listing"]
+        assert restricted_listing["description"] is None
+        assert restricted_listing["description_status"] == "unavailable"
+        assert restricted_listing["image_url"] is None and restricted_listing["image_urls"] == []
 
-    client.app.state.parser = LiveImportAdapter(live_gate, HOSTS)
-    restricted = post(new_session(), str(uuid4()))
-    assert restricted.status_code == 201
-    restricted_listing = restricted.json()["listing"]
-    assert restricted_listing["description"] is None
-    assert restricted_listing["description_status"] == "unavailable"
-    assert restricted_listing["image_url"] is None and restricted_listing["image_urls"] == []
-    assert len(starts) == 2
+
+@pytest.mark.parametrize(("setting", "value"), [
+    ("DROM_LISTINGS_ACCESS_APPROVED", "no"),
+    ("DROM_LISTINGS_HOSTS", "*.drom.ru"),
+    ("DROM_LISTING_EGRESS_GENERATION", ""),
+    ("DROM_LISTINGS_MAX_REDIRECTS", "4"),
+    ("DROM_LISTINGS_PHOTO_HOSTS", "unknown.example"),
+])
+def test_invalid_live_config_preserves_api_without_transport(monkeypatch, db_url, live_env, setting, value):
+    monkeypatch.setenv(setting, value)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Broken live configuration reached the transport")
+
+    monkeypatch.setattr("app.services.listings.live_adapter.guarded_get_html", forbidden)
+    with TestClient(create_app(db_url)) as client:
+        assert client.get("/openapi.json").status_code == 200
+        assert not isinstance(client.app.state.parser, LiveImportAdapter)
+        rejected = post_import(client)
+        assert rejected.status_code == 503 and rejected.json()["code"] == "source_unavailable"
+
+
+def test_live_startup_without_ready_authority_blocks_transport(monkeypatch, db_url, live_env):
+    def forbidden(*args, **kwargs):
+        pytest.fail("Unready Redis authority reached the transport")
+
+    monkeypatch.setattr("app.services.listings.live_adapter.guarded_get_html", forbidden)
+    with TestClient(create_app(db_url)) as client:
+        assert isinstance(client.app.state.parser, LiveImportAdapter)
+        assert post_import(client).status_code == 503
+        assert post_import(client, url="https://auto.drom.ru/demo/990000001.html").status_code == 400
+        assert post_import(client, url=HYBRID.replace("auto.", "other.")).json()["code"] == "unsupported_source"
+
+
+def test_rate_limit_is_persisted_before_public_response(monkeypatch, db_url, live_env):
+    seed(live_env)
+    monkeypatch.setenv("DROM_LISTINGS_MAX_REDIRECTS", "0")
+    worker(monkeypatch, [(429, {"retry-after": "120"})])
+    with TestClient(create_app(db_url)) as client:
+        response = post_import(client)
+        assert response.status_code == 429
+        assert response.headers["Retry-After"] == "120"
+        assert response.json()["code"] == "source_rate_limited"
+        assert state(live_env)["cooldown_until"] > 0
+        assert state(live_env)["status"] == "ready"
+
+
+def test_demo_is_default_and_never_uses_live_transport(monkeypatch, db_url):
+    monkeypatch.delenv("DROM_LISTINGS_SOURCE", raising=False)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("A demo import reached the live transport")
+
+    monkeypatch.setattr("app.services.listings.live_adapter.guarded_get_html", forbidden)
+    with TestClient(create_app(db_url)) as client:
+        response = post_import(client, url="https://auto.drom.ru/demo/990000001.html")
+        assert response.status_code == 201
+        assert response.json()["listing"]["model"] == "Camry"
 
 
 def test_missing_authority_prevents_http(monkeypatch, live_gate):

@@ -6,7 +6,7 @@
 
 `LiveParser.canonicalize(url)` возвращает `source`, `provider_mode`, строковый `listing_id` и `canonical_url` или типизированную ошибку. Live URL требует HTTPS, точного хоста и числового ASCII ID длиной 4–12 знаков без ведущего нуля. Credentials, порты и demo-пути отклоняются. Query и fragment исключаются.
 
-`LiveParser.fetch_normalized(target)` возвращает валидированный envelope со снимком либо `kind=failure` и кодом. Снимок сохраняет исходную каноническую ссылку, UTC-время, строковые поля и целую рублёвую цену. Исходный люк и неподтверждённая оценка имеют значение `null`. Объём сериализуется JSON-числом, пропуски остаются `null`, явные нули сохраняются.
+`LiveParser.fetch_normalized(target)` возвращает валидированный envelope со снимком либо `kind=failure` и кодом. Снимок сохраняет исходную каноническую ссылку, UTC-время, строковые поля и целую рублёвую цену. Исходный люк и неподтверждённая оценка имеют значение `null`. Для подтверждённой пары «отличная цена» и `dealType=5` сумма берётся из привязанного к объявлению состояния виджета. Объём сериализуется JSON-числом, пропуски остаются `null`, явные нули сохраняются.
 
 `LiveImportAdapter` вызывает валидатор Core и его `EgressCoordinator.snapshot`. Cache hit обслуживается без worker. Адаптер применяет текущую политику текста и фото также к ранее сохранённому снимку. При изменении политики переключите cache namespace и согласуйте обработку прежних ключей и AOF с владельцем Redis. На cache miss для каждого запроса, включая redirect, worker после проверки DNS/IP и TLS ждёт разрешения от родителя. Родитель резервирует slot и фиксирует старт в Redis. Worker проверяет дедлайн разрешения перед записью GET в сокет. После закрытия ответа родитель подтверждает исход. Если дочерний процесс потерян после возможной отправки, pending остаётся в Redis. Worker ограничен 15 с и 2 000 000 байтами, максимум тремя redirect того же объявления.
 
@@ -38,7 +38,7 @@ python -B backend/tests/listings/replay_v1.py 'C:/DromProfit/ParserSamples' --ho
 
 ## Подключение live после G3
 
-Перед подключением согласуйте выбор адаптера в FastAPI и отдельную Compose-конфигурацию с владельцем Core. Проверьте согласованные входные и redirect-хосты, политику каждого сохраняемого поля, отдельный Redis с AOF `appendfsync always` и `noeviction`, generation и policy, разрешение на каждый hop и список URL smoke. Существующий demo-проект и его Redis authority к smoke не относятся.
+FastAPI штатно выбирает live-адаптер при явном режиме и корректных параметрах. До smoke проверьте согласованные хосты, политику хранения, отдельный Redis с AOF `appendfsync always` и `noeviction`, generation и policy, разрешение на каждый hop и список URL. [Инструкция для Windows PowerShell](LIVE-STAND.md). Существующий demo-проект и его Redis authority к smoke не относятся.
 
 | Переменная | Назначение |
 | --- | --- |
@@ -46,6 +46,7 @@ python -B backend/tests/listings/replay_v1.py 'C:/DromProfit/ParserSamples' --ho
 | `DROM_LISTINGS_ACCESS_APPROVED=yes` | Согласованный допуск программного импорта |
 | `DROM_LISTINGS_HOSTS`, `DROM_LISTINGS_REDIRECT_HOSTS` | Точные списки хостов через запятую |
 | `DROM_LISTINGS_DESCRIPTION_ALLOWED=yes` | Включить хранение исходного текста только при согласованной политике |
+| `DROM_LISTINGS_MAX_REDIRECTS` | От 0 до 3, по умолчанию 3. Для первого smoke используется 0 |
 | `DROM_LISTINGS_PHOTO_HOSTS` | Точные согласованные хосты фото, пустое значение выключает передачу URL |
 | `DROM_LISTING_EGRESS_SCOPE`, `DROM_LISTING_EGRESS_GENERATION` | Общая Redis authority и ожидаемая generation |
 | `DROM_REDIS_NAMESPACE` | Изолированное пространство cache и flight |
