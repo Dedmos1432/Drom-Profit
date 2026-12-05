@@ -1,9 +1,8 @@
 openapi: 3.0.3
 info:
   title: Drom Profit — целевой API обновлённого MVP
-  version: 1.0.0
-  description: Кандидат на фиксацию, заменяет API 0.3.0. Межполевые правила в docs/technical-specification.md
-    и машиночитаемых схемах shared/.
+  version: 2.0.0
+  description: Контракт экономики API 2.0.0. Правила перехода описаны в docs/technical-specification.md, § 9.
 servers:
 - url: /
 security:
@@ -694,15 +693,19 @@ paths:
       - $ref: '#/components/parameters/CarId'
       - $ref: '#/components/parameters/OperationKey'
       - $ref: '#/components/parameters/Revision'
-  /api/cars/{car_id}/bargain:
+  /api/cars/{car_id}/negotiation:
     put:
-      operationId: putBargain
-      summary: Сохранить или сбросить торг
+      operationId: putNegotiation
+      summary: Сохранить цену после переговоров
+      description: >-
+        Требуется целый JSON-токен 1..L, не выше listing.price.
+        Равенство listing.price допустимо и сохраняет результат с нулевой скидкой.
+        Сохранение той же цены не меняет revision.
       tags:
       - Records
       responses:
         '200':
-          description: Успех
+          description: Полный CarDetail с сохранённой ценой и пересчитанной экономикой
           content:
             application/json:
               schema:
@@ -753,7 +756,10 @@ paths:
                 - $ref: '#/components/schemas/ErrorReplayInvalidated'
                 - $ref: '#/components/schemas/ErrorRevisionConflict'
         '422':
-          description: validation_error | amount_out_of_range
+          description: >-
+            validation_error или amount_out_of_range. Для negotiated_price
+            причины required, invalid_integer, invalid_negative, out_of_range либо
+            invalid_value (цена выше listing.price в пределах L).
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -781,7 +787,88 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BargainInput'
+              $ref: '#/components/schemas/NegotiationInput'
+            examples:
+              negotiated:
+                value:
+                  negotiated_price: 850000
+              withoutDiscount:
+                summary: Для объявления стоимостью 900000 ₽
+                value:
+                  negotiated_price: 900000
+    delete:
+      operationId: deleteNegotiation
+      summary: Удалить результат переговоров
+      description: >-
+        Запрос без тела и серверного подтверждения. Повторное удаление
+        при отсутствии сохранённой цены не меняет revision.
+      tags:
+      - Records
+      responses:
+        '200':
+          description: Полный CarDetail с negotiated_price=null, seller_discount=null и purchase_price=listing.price
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarDetail'
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '401':
+          description: unauthorized
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            WWW-Authenticate:
+              $ref: '#/components/headers/BearerChallenge'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '404':
+          description: not_found
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorNotFound'
+        '409':
+          description: idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ErrorIdempotencyConflict'
+                - $ref: '#/components/schemas/ErrorOperationInProgress'
+                - $ref: '#/components/schemas/ErrorReplayInvalidated'
+                - $ref: '#/components/schemas/ErrorRevisionConflict'
+        '422':
+          description: validation_error (включая недопустимое тело запроса)
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorValidationError'
+        '500':
+          description: internal_error
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalError'
+      parameters:
+      - $ref: '#/components/parameters/CarId'
+      - $ref: '#/components/parameters/OperationKey'
+      - $ref: '#/components/parameters/Revision'
   /api/cars/{car_id}/legal:
     put:
       operationId: putLegal
@@ -3922,18 +4009,42 @@ components:
       - source_key
       description: 'manual: included=true/source_key=null. automatic: source_key обязателен, title фиксирован
         по источнику.'
-    BargainInput:
+    NegotiationInput:
+      type: object
+      additionalProperties: false
+      description: Одна положительная целая цена в рублях. Дополнительно сервер проверяет negotiated_price <= listing.price.
+      properties:
+        negotiated_price:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000000
+      required:
+      - negotiated_price
+    Negotiation:
       type: object
       additionalProperties: false
       properties:
-        amount:
+        negotiated_price:
+          description: Сохранённая цена либо null при отсутствии результата.
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000000
+          nullable: true
+        seller_discount:
+          description: listing.price минус negotiated_price либо null при отсутствии результата.
           type: integer
           format: int64
           minimum: 0
-          maximum: 1000000000000
+          maximum: 999999999999
+          nullable: true
       required:
-      - amount
-      description: UI пустое поле преобразует в 0; сервер 0<=amount<price.
+      - negotiated_price
+      - seller_discount
+      example:
+        negotiated_price: 850000
+        seller_discount: 50000
     ReportInput:
       type: object
       additionalProperties: false
@@ -3992,12 +4103,8 @@ components:
           format: int64
           minimum: 1
           maximum: 1000000000000
-        bargain:
-          type: integer
-          format: int64
-          minimum: 0
-          maximum: 1000000000000
-        price_after_bargain:
+        purchase_price:
+          description: Сохранённая цена после переговоров, иначе исходная цена объявления.
           type: integer
           format: int64
           minimum: 1
@@ -4022,6 +4129,21 @@ components:
           format: int64
           minimum: -999999999999
           maximum: 2000000000000
+        target_purchase_price:
+          description: Персональная цель от исходной цены. Передаётся и при неположительном значении.
+          type: integer
+          format: int64
+          minimum: -999999999999
+          maximum: 2000000000000
+        target_price_gap:
+          description: Текущая цена покупки минус целевая цена. Положительное значение означает цену выше цели.
+          type: integer
+          format: int64
+          minimum: -1999999999999
+          maximum: 1000000000000
+        is_provisional:
+          type: boolean
+          description: Равно unpriced_expense_count > 0. Цель и оценка предложения предварительные.
         unpriced_expense_count:
           type: integer
           format: int32
@@ -4048,10 +4170,11 @@ components:
           minimum: 0
           maximum: 2147483647
         green_tag_amount:
+          description: Величина учитываемых преимуществ в рублях, равна benefits_total.
           type: integer
           format: int64
           minimum: 0
-          maximum: 2000000000000
+          maximum: 1000000000000
         red_tag_amount:
           type: integer
           format: int64
@@ -4059,12 +4182,14 @@ components:
           maximum: 1000000000000
       required:
       - listing_price
-      - bargain
-      - price_after_bargain
+      - purchase_price
       - expenses_total
       - acquisition_cost
       - benefits_total
       - comparison_total
+      - target_purchase_price
+      - target_price_gap
+      - is_provisional
       - unpriced_expense_count
       - included_expense_count
       - included_benefit_count
@@ -4150,6 +4275,9 @@ components:
             $ref: '#/components/schemas/Note'
         has_user_records:
           type: boolean
+          description: Учитывает сохранённый результат переговоров, включая цену с нулевой скидкой.
+        negotiation:
+          $ref: '#/components/schemas/Negotiation'
         economy:
           $ref: '#/components/schemas/Economy'
       required:
@@ -4172,6 +4300,7 @@ components:
       - benefits
       - notes
       - has_user_records
+      - negotiation
       - economy
       description: Полный согласованный агрегат одной машины; все коллекции сортированы стабильно. Все записи,
         теги и счетчик заметок — проекции, не отдельные таблицы.

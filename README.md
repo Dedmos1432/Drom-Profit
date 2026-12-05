@@ -1,6 +1,10 @@
 # Дром Профит
 
-## Обновлённый MVP · старт разработки Web и Core Backend
+## Обновлённый MVP
+
+Для переговоров утверждён и реализован серверный [OpenAPI 2.0.0](shared/openapi.yaml). Web пока использует [контракт 1.0.0](shared/contracts/1.0.0/openapi.yaml). Развёртывание Backend и Web согласовывается совместно после адаптации Web.
+
+### Основа разработки и G1
 
 Team Lead подтвердил согласование OpenAPI 1.0.0. G1 закрыт для параллельного старта Web и Core Backend от `integration/mvp-next`. Web начинает с MSW и общих fixtures, Core Backend — с согласованным демонстрационным provider. Android и обновление Listing Import отложены. Kotlin DTO 1.0.0 пока не проверены. Проверка перенесена на возобновление Android. Текущий код обслуживает API 0.3.0. Для развёртывания обновлённого MVP нужны реализация и приёмка.
 
@@ -25,7 +29,7 @@ Team Lead подтвердил согласование OpenAPI 1.0.0. G1 зак
 }
 ```
 
-До согласования доступа используйте `access_approved: false`. Указывайте только точные согласованные имена хостов. Для штатного Compose сопоставьте `listing_hosts` с `DROM_LISTINGS_HOSTS`, а `photo_hosts` — с `DROM_LISTINGS_PHOTO_HOSTS`. Для локального Web-превью добавьте только соответствующие точные HTTPS origins в `img-src`.
+До согласования доступа используйте `access_approved: false`. Указывайте только точные согласованные имена хостов. Для штатного Compose сопоставьте `listing_hosts` с `DROM_LISTINGS_HOSTS`, а `photo_hosts` — с `DROM_LISTINGS_PHOTO_HOSTS`. В опубликованном примере указан `s31.auto.drom.ru`, ранее использовавшийся `s12.auto.drom.ru` также поддерживается. Если для конкретного стенда согласованы оба хоста, укажите `DROM_LISTINGS_PHOTO_HOSTS=s12.auto.drom.ru,s31.auto.drom.ru` и добавьте в существующий `img-src` точные origins `https://s12.auto.drom.ru https://s31.auto.drom.ru`. CSP действующего развёртывания задаётся при хостинге, в этой ветке нет общего правила `img-src` для Web.
 
 ## Первоначальный MVP · историческая справка
 

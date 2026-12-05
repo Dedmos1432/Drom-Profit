@@ -1,4 +1,4 @@
-"""Verify the negotiation API draft and synthetic contract examples offline."""
+"""Verify the approved negotiation API and synthetic contract examples offline."""
 
 import argparse
 import json
@@ -18,6 +18,7 @@ with warnings.catch_warnings():
 PROPOSAL = Path(__file__).resolve().parent
 ROOT = PROPOSAL.parents[2]
 SPEC = Path('shared/openapi.yaml')
+BASE = Path('shared/contracts/1.0.0/openapi.yaml')
 OLD = '/api/cars/{car_id}/bargain'
 NEW = '/api/cars/{car_id}/negotiation'
 LIMIT = 10**12
@@ -40,7 +41,8 @@ def candidate(base_text):
         work = Path(name)
         (work / SPEC).parent.mkdir()
         (work / SPEC).write_text(base_text, encoding='utf-8', newline='\n')
-        subprocess.run(['git', 'apply', str(PROPOSAL / 'openapi.patch')], cwd=work, check=True)
+        patch = (PROPOSAL / 'openapi.patch').read_text(encoding='utf-8')
+        subprocess.run(['git', 'apply', '-'], input=patch.encode('utf-8'), cwd=work, check=True)
         return (work / SPEC).read_text(encoding='utf-8')
 
 
@@ -222,23 +224,26 @@ def verify_examples(vectors, exchanges, root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, help='Write a copy of the validated candidate YAML')
+    parser.add_argument('--output', type=Path, help='Write a copy of the validated 2.0 YAML')
     options = parser.parse_args()
-    base_text = (ROOT / SPEC).read_text(encoding='utf-8')
+    base_text = (ROOT / BASE).read_text(encoding='utf-8')
     base = read_yaml(base_text)
     draft_text = candidate(base_text)
     draft = read_yaml(draft_text)
+    active_text = (ROOT / SPEC).read_text(encoding='utf-8')
+    active = read_yaml(active_text)
+    assert active == draft | {'info': draft['info'] | {'description': active['info']['description']}}
     specification = read_yaml((ROOT / 'tools/openapi-3.0-schema.yaml').read_text(encoding='utf-8'))
-    Draft4Validator(specification, format_checker=FormatChecker()).validate(draft)
-    refs(draft, draft)
-    verify_scope(base, draft)
+    Draft4Validator(specification, format_checker=FormatChecker()).validate(active)
+    refs(active, active)
+    verify_scope(base, active)
     vectors = json.loads((PROPOSAL / 'vectors.json').read_text(encoding='utf-8'))
     exchanges = json.loads((PROPOSAL / 'http-examples.json').read_text(encoding='utf-8'))
-    verify_examples(vectors, exchanges, nullable_schema(draft))
+    verify_examples(vectors, exchanges, nullable_schema(active))
     if options.output:
         # Do not replace a tracked or existing YAML by accident.
         with options.output.open('x', encoding='utf-8', newline='\n') as out:
-            out.write(draft_text)
+            out.write(active_text)
     print(f"OpenAPI {draft['info']['version']}: structure, references and change scope OK")
     for group, cases in vectors.items():
         print(f'{group}: {len(cases)} OK')

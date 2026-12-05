@@ -42,7 +42,7 @@ def load_fixture(name):
 def load_yaml(path):
     return yaml.load(path.read_text(encoding='utf-8'), Loader=UniqueLoader)
 
-api = load_yaml(SHARED / 'openapi.yaml')
+api = load_yaml(SHARED / 'contracts/1.0.0/openapi.yaml')
 official = load_yaml(ROOT / 'tools' / 'openapi-3.0-schema.yaml')
 rules = load_json(SHARED / 'override-fields.json')
 parser = load_json(SHARED / 'parser-core.schema.json')

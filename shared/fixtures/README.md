@@ -21,4 +21,4 @@
 - [calculation-tests.json](calculation-tests.json) и [money-contract-tests.json](money-contract-tests.json) — векторы прежнего калькулятора и денежных границ.
 - [demo-showcase.json](demo-showcase.json) и [demo-showcase-assessments.json](demo-showcase-assessments.json) — демонстрационная выборка и оценки для неё.
 
-Для обновлённого MVP используются векторы 1.0.0 из начала этого документа. [Требования и переход](../../docs/contract-workflow.md)
+Векторы 1.0.0 остаются доступными для Web и архивных проверок. Экономика, HTTP и миграция Core 2.0 проверяются [утверждённым набором 2.0.0](../proposals/negotiation-2.0.0/README.md). [Требования и переход](../../docs/contract-workflow.md)
