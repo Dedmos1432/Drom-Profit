@@ -9,7 +9,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { Car, Field, Schema } from '@/entities/comparison/contract';
 import {
@@ -192,6 +192,116 @@ function Unpriced({ count }: { count: number }) {
   );
 }
 
+function ComparisonViewport({
+  cars,
+  scrollRef,
+  children,
+}: {
+  cars: Car[];
+  scrollRef: RefObject<HTMLDivElement | null>;
+  children: ReactNode;
+}) {
+  const [compact, setCompact] = useState(false);
+  const photoEndRef = useRef<HTMLDivElement>(null);
+  const compactScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const marker = photoEndRef.current;
+    if (!marker || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) setCompact(entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const viewport = scrollRef.current;
+    const frame = viewport?.parentElement;
+    const header = compactScrollRef.current;
+    if (!viewport || !frame || !header) return;
+
+    const scrollBothAxes = (event: WheelEvent) => {
+      // Browsers can consume both deltas on the inner horizontal scroller.
+      if (
+        event.ctrlKey ||
+        !event.cancelable ||
+        !event.deltaX ||
+        (!event.deltaY && !event.composedPath().includes(header)) ||
+        viewport.scrollWidth <= viewport.clientWidth
+      )
+        return;
+
+      event.preventDefault();
+      const page = event.deltaMode === WheelEvent.DOM_DELTA_PAGE;
+      const unit =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? Number.parseFloat(getComputedStyle(viewport).lineHeight)
+          : 1;
+      viewport.scrollBy(event.deltaX * (page ? viewport.clientWidth : unit), 0);
+      window.scrollBy(0, event.deltaY * (page ? window.innerHeight : unit));
+    };
+
+    frame.addEventListener('wheel', scrollBothAxes, { passive: false });
+    return () => frame.removeEventListener('wheel', scrollBothAxes);
+  }, [scrollRef]);
+
+  return (
+    <div
+      className={styles.comparison}
+      data-compact={compact}
+      style={
+        {
+          '--car-count': cars.length,
+          '--car-fill': cars.length === 1 ? 0.5 : cars.length <= 5 ? 1 : 0,
+        } as CSSProperties
+      }
+    >
+      <div ref={photoEndRef} className={styles.photoEnd} aria-hidden="true" />
+      <div className={styles.compact} aria-hidden="true">
+        <div ref={compactScrollRef} className={styles.compactScroll}>
+          <div className={styles.compactGrid}>
+            <div className={styles.corner} />
+            {cars.map((car) => (
+              <div key={car.id} className={styles.compactCar}>
+                <span>{carName(car)}</span>
+                <span>{rubles(car.economy.listing_price)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div
+        ref={scrollRef}
+        className={styles.scroll}
+        tabIndex={0}
+        role="region"
+        aria-label="Таблица сравнения"
+        onFocus={(event) => {
+          const { target, currentTarget } = event;
+          if (!compact || target === currentTarget || !target.matches(':focus-visible')) return;
+          const head = target.closest('thead');
+          if (head) {
+            window.scrollBy(0, head.getBoundingClientRect().top);
+            return;
+          }
+
+          const headerBottom = compactScrollRef.current?.getBoundingClientRect().bottom ?? 0;
+          const controlTop = target.getBoundingClientRect().top;
+          if (controlTop < headerBottom) window.scrollBy(0, controlTop - headerBottom - 4);
+        }}
+        onScroll={(event) => {
+          if (compactScrollRef.current)
+            compactScrollRef.current.scrollLeft = event.currentTarget.scrollLeft;
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function ComparisonTable({
   cars,
   open,
@@ -250,19 +360,7 @@ export function ComparisonTable({
   }
 
   return (
-    <div
-      ref={scrollRef}
-      className={styles.scroll}
-      style={
-        {
-          '--car-count': cars.length,
-          '--car-fill': cars.length === 1 ? 0.5 : cars.length <= 5 ? 1 : 0,
-        } as CSSProperties
-      }
-      tabIndex={0}
-      role="region"
-      aria-label="Таблица сравнения"
-    >
+    <ComparisonViewport cars={cars} scrollRef={scrollRef}>
       <table className={styles.table} aria-label="Сравнение автомобилей">
         <colgroup>
           <col className={styles.labels} />
@@ -312,6 +410,15 @@ export function ComparisonTable({
                     ) : (
                       <span className={styles.caption}>Год и город не указаны</span>
                     )}
+                  </div>
+                  <div className={styles.headerPrices}>
+                    <strong>{rubles(car.economy.listing_price)}</strong>
+                    <span className={styles.caption}>
+                      Рыночная оценка:{' '}
+                      {car.listing.market_valuation === null
+                        ? 'нет данных'
+                        : rubles(car.listing.market_valuation)}
+                    </span>
                   </div>
                 </div>
               </th>
@@ -427,7 +534,9 @@ export function ComparisonTable({
           )}
           {expanded.economy && (
             <>
-              {row('Цена объявления', (car) => rubles(car.economy.listing_price), { detail: true })}
+              {row('Цена объявления', (car) => rubles(car.economy.listing_price), {
+                detail: true,
+              })}
               {row(
                 'Торг',
                 (car) => (
@@ -567,6 +676,6 @@ export function ComparisonTable({
             ))}
         </tbody>
       </table>
-    </div>
+    </ComparisonViewport>
   );
 }

@@ -1,4 +1,9 @@
-.scroll {
+.comparison {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  --photo-height: 96px;
+  --header-padding: 12px;
   --parameter-width: 219px;
   --car-min-width: 230px;
   --table-frame-width: calc(var(--parameter-width) + 2px);
@@ -6,11 +11,74 @@
     calc(var(--table-frame-width) + var(--car-min-width) * var(--car-count)),
     calc(var(--table-frame-width) + (100% - var(--table-frame-width)) * var(--car-fill))
   );
-  overflow: auto;
+}
+
+.scroll {
+  grid-area: 1 / 1;
+  overflow-x: auto;
   scrollbar-width: thin;
-  overscroll-behavior: contain;
-  flex: 1 1 auto;
-  min-block-size: 200px;
+  overscroll-behavior-inline: contain;
+}
+
+.photoEnd {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: calc(var(--header-padding) + var(--photo-height));
+  inline-size: 1px;
+  block-size: 1px;
+  pointer-events: none;
+}
+
+/* Place the sticky header over the table without changing its layout or scroll height. */
+.compact {
+  grid-area: 1 / 1;
+  align-self: start;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  visibility: hidden;
+}
+
+.comparison[data-compact='true'] .compact {
+  visibility: visible;
+}
+
+.comparison[data-compact='true'] .vehicleHead {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.compactScroll {
+  overflow: hidden;
+}
+
+.compactGrid {
+  display: grid;
+  grid-template-columns: var(--parameter-width) repeat(var(--car-count), minmax(0, 1fr));
+  inline-size: var(--table-width);
+  min-block-size: 48px;
+  border: 1px solid var(--dp-color-semantic-border-divider);
+  background: var(--dp-color-semantic-background-surface);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.compactGrid > :not(:last-child) {
+  border-inline-end: 1px solid var(--dp-color-semantic-border-divider);
+}
+
+.corner {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--dp-color-semantic-background-page);
+}
+
+.compactCar {
+  display: grid;
+  align-content: center;
+  padding: 6px 12px;
+  overflow-wrap: anywhere;
 }
 
 .table {
@@ -70,16 +138,12 @@
   vertical-align: top;
 }
 .table thead th {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
   vertical-align: top;
   background: var(--dp-color-semantic-background-surface);
-  padding-block: 12px;
+  padding-block: var(--header-padding);
 }
 
 .table thead th:first-child {
-  z-index: 3;
   background: var(--dp-color-semantic-background-page);
 }
 
@@ -92,7 +156,7 @@
 
 .vehicleHead .photo {
   width: 168px;
-  height: 96px;
+  height: var(--photo-height);
   border-radius: var(--dp-radius-image);
 }
 .name {
@@ -109,6 +173,12 @@
 .place {
   grid-column: 1 / -1;
   font-weight: 400;
+}
+
+.headerPrices {
+  grid-column: 1 / -1;
+  display: grid;
+  margin-block-start: 4px;
 }
 
 .tool {
