@@ -118,13 +118,13 @@ class DemoParser:
 
 
 class ImportAdapter:
-    def __init__(self, parser: Parser, mode: str, cache=None):
+    def __init__(self, parser: Parser | None, mode: str, cache=None):
         self.parser = parser
         self.mode = mode
         self.cache = cache
 
     def canonicalize(self, url):
-        if self.mode != "demo":
+        if self.mode != "demo" or self.parser is None:
             raise APIError(503, "source_unavailable", "Внешний импорт временно недоступен")
         result = self.parser.canonicalize(url)
         if not isinstance(result, dict):
@@ -147,8 +147,8 @@ class ImportAdapter:
         return result
 
     def snapshot(self, target):
-        # Until the live gate is integrated only the offline demo can fetch.
-        if self.mode != "demo" or target["provider_mode"] != "demo":
+        # The live adapter coordinates its own fetches with the shared egress gate.
+        if self.mode != "demo" or self.parser is None or target["provider_mode"] != "demo":
             raise APIError(503, "source_unavailable", "Внешний импорт временно недоступен")
         cache = self.cache
         if cache is not None:

@@ -88,7 +88,7 @@ function renderDemo() {
 
 async function openDemoRecords(name = 'Toyota Camry') {
   renderDemo();
-  const buttons = await screen.findAllByRole('button', { name: 'Все записи' });
+  const buttons = await screen.findAllByText('Все записи', { selector: 'button' });
   fireEvent.click(buttons[name === 'Mazda 6' ? 1 : 0]!);
   return screen.findByRole('dialog', { name });
 }
@@ -115,24 +115,24 @@ it('keeps the disclosure state and updates the expense summary and comparison to
   const widget = await openDemoRecords();
   const editor = within(widget);
   const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
-  fireEvent.click(editor.getByRole('button', { name: 'Уточнения 4 записи' }));
-  const expenseGroup = editor.getByRole('button', { name: /^Расходы 4 записи 37\s000 ₽$/ });
+  const groupButton = (name: string | RegExp) =>
+    within(editor.getByRole('heading', { level: 3, name })).getByRole('button');
+  fireEvent.click(groupButton('Уточнения 4 записи'));
+  const expenseGroup = groupButton(/^Расходы 4 записи 37\s000 ₽$/);
   const expensePanel = within(
     document.getElementById(expenseGroup.getAttribute('aria-controls')!)!,
   );
   fireEvent.click(expensePanel.getByRole('button', { name: 'Износ сайлентблоков' }));
-  const estimate = editor.getByRole('textbox', { name: /Предполагаемая стоимость/ });
+  const estimate = editor.getByLabelText(/Предполагаемая стоимость/);
   expect(estimate).toHaveValue('12000');
   fireEvent.change(estimate, { target: { value: '15000' } });
-  fireEvent.click(editor.getByRole('button', { name: 'Сохранить расход' }));
+  fireEvent.click(editor.getByText('Сохранить расход', { selector: 'button' }));
   expect(await table.findByText(/2\s240\s000/)).toBeVisible();
   expect(editor.getByText(/^40\s000 ₽$/)).toBeVisible();
-  fireEvent.click(editor.getByRole('button', { name: 'Все записи' }));
-  expect(editor.getByRole('button', { name: /^Расходы 4 записи 40\s000 ₽$/ })).toBeVisible();
-  expect(editor.getByRole('button', { name: 'Уточнения 4 записи' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
+  const navigation = within(editor.getByRole('navigation', { name: 'Разделы записей' }));
+  fireEvent.click(navigation.getByRole('button', { name: 'Все записи' }));
+  expect(groupButton(/^Расходы 4 записи 40\s000 ₽$/)).toBeVisible();
+  expect(groupButton('Уточнения 4 записи')).toHaveAttribute('aria-expanded', 'false');
 });
 
 it('keeps sources reachable without adding links to compact expense cards', async () => {

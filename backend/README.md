@@ -34,7 +34,7 @@ test_stack() { docker compose --env-file .local/core-test/compose.env -p drom-co
 
 | Переменная | Назначение |
 |---|---|
-| `DROM_LISTINGS_SOURCE` | `demo`. Импорт читает [шесть локальных снимков](../shared/fixtures/import-snapshots.json). |
+| `DROM_LISTINGS_SOURCE` | По умолчанию `demo` с [шестью синтетическими снимками](../shared/fixtures/import-snapshots.json). Явный режим `drom` использует [параметры live-стенда](app/services/listings/LIVE-STAND.md). |
 | `DROM_CORS_ORIGINS` | Точные origins Web через запятую, например `http://localhost:5173`. По умолчанию список пуст. |
 | `DROM_DB_POOL_SIZE`, `DROM_DB_MAX_OVERFLOW` | 10 постоянных и 5 дополнительных соединений на процесс по умолчанию. |
 | `DROM_DATABASE_URL`, `DROM_TEST_DATABASE_URL` | Compose задаёт отдельные DSN для API и pytest. При запуске Python вне Compose используются `postgresql+psycopg` и отдельная локальная тестовая БД `drom_profit_test`. |
@@ -92,7 +92,7 @@ dev logs migrate backend
 
 `ListingCache` хранит проверенные снимки, время получения и время кэширования. `EgressCoordinator` управляет flight и slot, разрешением на старт и сохранением cooldown до ответа `429`. Проверка `python -m app.infra_health egress` требует заданных scope и generation и записи Redis с совпадающей политикой. Откат AOF с прежней generation автоматически не определяется.
 
-Live-импорт отключён. Для его подключения нужны разрешение координатора на каждый HTTP hop, включая redirect, нормализация `Retry-After` и процедура восстановления состояния Redis. Compose предназначен для локального demo. Публичный стенд требует HTTPS и отдельного ограничения размера HTTP-тела.
+Штатный запуск FastAPI выбирает `LiveImportAdapter` в режиме `drom` с явным допуском и валидной конфигурацией. Cache miss требует готовой Redis authority и отдельного разрешения на каждый HTTP hop. При ошибке конфигурации или недоступном gate импорт возвращает 503, сохранённые данные доступны через PostgreSQL. [Отдельный Compose-проект, запуск Web и условия G3](app/services/listings/LIVE-STAND.md).
 
 <a name="тесты"></a>
 
