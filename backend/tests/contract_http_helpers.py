@@ -10,13 +10,19 @@ from jsonschema import Draft202012Validator, FormatChecker
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACT = yaml.safe_load((ROOT / "shared/openapi.yaml").read_text())
-OPERATIONS = {
-    op["operationId"]: (path, method, op)
-    for path, methods in CONTRACT["paths"].items() for method, op in methods.items()
-}
+CONTRACT_V1 = yaml.safe_load((ROOT / "shared/contracts/1.0.0/openapi.yaml").read_text())
+
+
+def operations(contract):
+    return {op["operationId"]: (path, method, op)
+            for path, methods in contract["paths"].items() for method, op in methods.items()}
+
+
+OPERATIONS = operations(CONTRACT)
 
 
 def resolve(document, node):
+
     if "$ref" not in node:
         return node
     _, section, group, name = node["$ref"].split("/")
@@ -27,7 +33,7 @@ def schema(document, node):
     """Expand component refs and normalize differences in dialect and presentation."""
     node = resolve(document, node)
     result = {k: v for k, v in node.items() if k not in {
-        "title", "description", "discriminator", "nullable",
+        "title", "description", "discriminator", "nullable", "example", "examples",
     }}
     if result.get("default") is None:
         result.pop("default", None)
@@ -58,24 +64,24 @@ def schema(document, node):
     return result
 
 
-def validate_schema(spec, value):
-    Draft202012Validator(schema(CONTRACT, spec), format_checker=FormatChecker()).validate(value)
+def validate_schema(spec, value, contract=CONTRACT):
+    Draft202012Validator(schema(contract, spec), format_checker=FormatChecker()).validate(value)
 
 
-def validate_response(operation, status, headers, body):
-    spec = OPERATIONS[operation][2]["responses"][str(status)]
+def validate_response(operation, status, headers, body, *, contract=CONTRACT):
+    spec = operations(contract)[operation][2]["responses"][str(status)]
     headers = {key.lower(): value for key, value in headers.items()}
     for name, definition in spec.get("headers", {}).items():
-        definition = resolve(CONTRACT, definition)
+        definition = resolve(contract, definition)
         value = headers[name.lower()] if definition.get("required") else headers.get(name.lower())
         if definition["schema"]["type"] == "integer":
             assert re.fullmatch(r"[0-9]+", value)
             value = int(value)
-        validate_schema(definition["schema"], value)
+        validate_schema(definition["schema"], value, contract)
     if "content" not in spec:
         assert body is None
     else:
-        validate_schema(spec["content"]["application/json"]["schema"], body)
+        validate_schema(spec["content"]["application/json"]["schema"], body, contract)
 
 
 class ContractHTTP:

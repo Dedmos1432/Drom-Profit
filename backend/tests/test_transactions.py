@@ -27,12 +27,12 @@ def test_locked_car_rolls_back_and_same_key_can_retry(client, sql_engine, header
     try:
         with sql_engine.begin() as blocker:
             lock_car(blocker, car)
-            rejected = command(client, headers, car, "PUT", "/bargain", {"amount": 10}, key)
+            rejected = command(client, headers, car, "PUT", "/negotiation", {"negotiated_price": 10}, key)
             assert rejected.status_code == 500 and rejected.json()["code"] == "internal_error"
     finally:
         event.remove(engine, "before_cursor_execute", bound_lock)
     assert client.get(f"/api/cars/{car['id']}", headers=headers).json() == car
-    retry = command(client, headers, car, "PUT", "/bargain", {"amount": 10}, key)
+    retry = command(client, headers, car, "PUT", "/negotiation", {"negotiated_price": 10}, key)
     assert retry.status_code == 200 and retry.json()["revision"] == car["revision"] + 1
 
 
@@ -53,12 +53,12 @@ def test_independent_writes(client, sql_engine, headers, new_session, different_
         with ThreadPoolExecutor(max_workers=2) as pool:
             with sql_engine.begin() as blocker:
                 lock_car(blocker, first)
-                pending = pool.submit(command, client, headers, first, "PUT", "/bargain", {"amount": 1})
+                pending = pool.submit(command, client, headers, first, "PUT", "/negotiation", {"negotiated_price": 1})
                 assert waiting.wait(5)
-                independent = pool.submit(command, client, owner, second, "PUT", "/bargain", {"amount": 2})
+                independent = pool.submit(command, client, owner, second, "PUT", "/negotiation", {"negotiated_price": 2})
                 assert independent.result(timeout=3).status_code == 200
                 assert not pending.done()
-            assert pending.result(timeout=5).json()["economy"]["bargain"] == 1
+            assert pending.result(timeout=5).json()["negotiation"]["negotiated_price"] == 1
     finally:
         event.remove(engine, "before_cursor_execute", observe_lock)
 

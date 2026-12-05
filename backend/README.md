@@ -1,6 +1,6 @@
 # Backend
 
-Core Backend Drom Profit обслуживает анонимные выборки автомобилей, пользовательские записи и расчёт стоимости через REST API 1.0.0.
+Core Backend Drom Profit обслуживает анонимные выборки автомобилей, пользовательские записи и расчёт стоимости через REST API 2.0.0.
 
 ## Стек
 
@@ -11,7 +11,7 @@ Python 3.14.10, FastAPI, Pydantic 2, SQLAlchemy 2, Psycopg 3, PostgreSQL 17.6, A
 | Путь | Назначение |
 |---|---|
 | `app/main.py`, `app/routes.py`, `app/wire.py` | FastAPI, маршруты и HTTP DTO |
-| `app/domain.py`, `app/store.py`, `app/schema_v1.py` | Пользовательские записи, экономика, PostgreSQL и replay |
+| `app/domain.py`, `app/store.py`, `app/schema_v2.py` | Пользовательские записи, экономика, PostgreSQL и replay |
 | `app/services/` | `demo_adapter.py` — граница Parser–Core, `listing_cache.py` — кэш снимков, `egress.py` — координация запросов |
 | `migrations/`, `tests/` | Alembic и серверные проверки |
 
@@ -69,20 +69,26 @@ test_stack stop
 
 ## Миграции
 
-При запуске Compose сервис `migrate` выполняет `alembic upgrade head` и завершается с кодом 0. Текущая ревизия — `0004_core_v1`.
+При запуске Compose сервис `migrate` выполняет `alembic upgrade head` и завершается с кодом 0. Текущая ревизия — `0005_negotiation_v2`.
+
+Ветка находится между обновлением Backend и Web. Для проверки используйте отдельный проект. Переход существующих demo/live баз требует согласованного окна, остановки Core 1.0 и проверенной копии PostgreSQL. [Порядок переключения](../docs/technical-specification.md#93-план-переноса-postgresql-и-переключения)
 
 ```bash
 dev exec -T backend python -m alembic current
 dev logs migrate backend
 ```
 
-Миграции 0001–0004 применяются последовательно на чистой БД. Переход с 0003 сохраняет сессии и останавливается при наличии legacy-карточек. Перенос действующей базы выполняется отдельно по согласованной схеме G2b. [Модель данных и миграционный план](../docs/data-model.md#миграционный-план)
+Миграции 0001–0005 применяются последовательно на чистой БД. Переход с 0003 сохраняет сессии и останавливается при наличии legacy-карточек. Перенос действующей базы выполняется отдельно по согласованной схеме G2b. [Модель данных и миграционный план](../docs/data-model.md#миграционный-план)
+
+### Репетиция восстановления 0004 → 0005
+
+В отдельном тестовом проекте подготовьте исходную БД на 0004_core_v1 с синтетическими записями. Для наполнения можно использовать seed_v1 из tests/test_negotiation_migration.py. Снимите pg_dump в custom-формате, восстановите pg_restore --exit-on-error в другую пустую БД и сравните таблицы исходника и восстановленной БД. Примените 0005 только к восстановленной копии. Проверьте сессию, карточки и связанные записи и сравните acquisition_cost и comparison_total через API. Downgrade Alembic для 0005 запрещён. Новое сохранённое состояние S = P потребует переноса данных при откате после запуска записей 2.0. [Тест миграции](tests/test_negotiation_migration.py)
 
 ## API
 
 Базовый адрес — `http://127.0.0.1:8000/api`. Создайте сессию через `POST /api/session` и передавайте `Authorization: Bearer <token>` в остальных операциях. Для `POST /api/cars/import` используйте URL из `import-snapshots.json`.
 
-Для команд изменения выборки передавайте UUID в `Idempotency-Key`. Для изменений существующей машины укажите `X-Car-Revision`. Если сервер вернул план подтверждения, отправьте `X-Confirmation-Token` с новым ключом. [OpenAPI 1.0.0](../shared/openapi.yaml)
+Для команд изменения выборки передавайте UUID в `Idempotency-Key`. Для изменений существующей машины укажите `X-Car-Revision`. Если сервер вернул план подтверждения, отправьте `X-Confirmation-Token` с новым ключом. [OpenAPI 2.0.0](../shared/openapi.yaml) · [Архив 1.0.0](../shared/contracts/1.0.0/openapi.yaml)
 
 [Swagger UI](http://127.0.0.1:8000/docs) и [сгенерированный OpenAPI JSON](http://127.0.0.1:8000/openapi.json) доступны без токена. Swagger UI загружает ресурсы с CDN.
 
@@ -114,7 +120,7 @@ test_stack run --rm --no-deps \
 ```bash
 test_stack run --rm --no-deps tests python -m pytest -q -p no:cacheprovider \
   tests/test_migrations.py tests/test_money_migration.py tests/test_core_schema.py \
-  tests/test_core_http.py
+  tests/test_core_http.py tests/test_negotiation_migration.py tests/test_negotiation_v2.py
 ```
 
 ### Redis на синтетическом транспорте

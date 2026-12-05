@@ -11,16 +11,16 @@ from sqlalchemy import text
 
 from app.main import create_app
 from app.services.demo_adapter import DemoParser
-from core_http_helpers import SNAPSHOTS, command, command_headers, import_car
+from core_http_helpers import SNAPSHOTS, command, command_headers, economic_fixture_v2, import_car
 
 
 def fixture(name):
     return json.loads((Path(__file__).resolve().parents[2] / "shared/fixtures" / f"{name}.json").read_text())
 
 
-CLEAN = fixture("import-clean-partial")
-EXAMPLES = fixture("comparison-six")
-NEGATIVE = fixture("negative-total")
+CLEAN = economic_fixture_v2(fixture("import-clean-partial"))
+EXAMPLES = [economic_fixture_v2(detail) for detail in fixture("comparison-six")]
+NEGATIVE = economic_fixture_v2(fixture("negative-total"))
 
 
 class Car:
@@ -56,7 +56,7 @@ def test_six_demo_snapshots_and_canonical_duplicate(client, headers, sql_engine)
             "id": car["id"], "created_at": car["created_at"], "listing": snapshot,
             "effective_characteristics": snapshot["characteristics"],
             "economy": CLEAN["economy"] | {
-                name: price for name in ("listing_price", "price_after_bargain", "acquisition_cost", "comparison_total")
+                name: price for name in ("listing_price", "purchase_price", "acquisition_cost", "comparison_total", "target_purchase_price")
             },
         }
         assert car == expected
@@ -175,7 +175,10 @@ def populate_economy(car, expected):
                 car.change("PUT", f"/{group}/{match['id']}/amount", {"amount": row["amount"]})
             if not row["included"]:
                 car.change("PUT", f"/{group}/{match['id']}/inclusion", {"included": False})
-    car.change("PUT", "/bargain", {"amount": expected["economy"]["bargain"]})
+    price = expected["negotiation"]["negotiated_price"]
+    if price is not None:
+        car.change("PUT", "/negotiation", {"negotiated_price": price})
+    assert car.detail["negotiation"] == expected["negotiation"]
     assert car.detail["economy"] == expected["economy"]
 
 
@@ -203,11 +206,11 @@ def test_negative_economic_example_through_http(db_url):
 
 def test_wire_validation_vectors(client, headers):
     car = Car(client, headers, import_car(client, headers))
-    paths = {"BargainInput": "/bargain", "ReportInput": "/report", "BodyPartInput": "/body/hood",
+    paths = {"ReportInput": "/report", "BodyPartInput": "/body/hood",
              "LegalCheckInput": "/legal"}
     for case in fixture("validation-vectors"):
         name = case["schema"]
-        if name == "LinkedAmountInput":
+        if name in ("LinkedAmountInput", "BargainInput"):
             continue
         reason = case["expected_reason"]
         if reason is None:

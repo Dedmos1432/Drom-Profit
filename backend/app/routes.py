@@ -4,7 +4,7 @@ from . import store, wire
 from .http_support import (Owner, Database, CarId, ItemId, PartId, OverrideField, Key, Revision, Confirm, ExactJSONRoute, responses)
 
 router = APIRouter(route_class=ExactJSONRoute)
-PUTBARGAIN_ERRORS = {
+PUTNEGOTIATION_ERRORS = {
     400: wire.ErrorInvalidRequest,
     401: wire.ErrorUnauthorized,
     404: wire.ErrorNotFound,
@@ -18,6 +18,14 @@ PUTREPORT_ERRORS = {
     401: wire.ErrorUnauthorized,
     404: wire.ErrorNotFound,
     409: wire.ErrorIdempotencyConflict | wire.ErrorOperationInProgress | wire.ErrorReplayInvalidated | wire.ErrorRevisionConflict,
+    422: wire.ErrorValidationError,
+    500: wire.ErrorInternalError,
+}
+
+DELETENEGOTIATION_ERRORS = {
+    401: wire.ErrorUnauthorized,
+    404: wire.ErrorNotFound,
+    409: PUTNEGOTIATION_ERRORS[409],
     422: wire.ErrorValidationError,
     500: wire.ErrorInternalError,
 }
@@ -116,11 +124,18 @@ def deleteReport(car_id: CarId, key: Key, revision: Revision, db: Database, owne
     return store.mutate(db, owner, key, "DELETE", "deleteReport", {'car_id': car_id},
                         {}, revision, None)[1]
 
-@router.put("/api/cars/{car_id}/bargain", operation_id="putBargain", status_code=200, response_model=wire.CarDetail,
-            responses=responses(PUTBARGAIN_ERRORS, 200))
-def putBargain(car_id: CarId, key: Key, revision: Revision, body: wire.BargainInput, db: Database, owner: Owner):
-    return store.mutate(db, owner, key, "PUT", "putBargain", {'car_id': car_id},
-                        body.model_dump(), revision, None)[1]
+@router.put("/api/cars/{car_id}/negotiation", operation_id="putNegotiation", status_code=200,
+            response_model=wire.CarDetail, responses=responses(PUTNEGOTIATION_ERRORS, 200))
+def putNegotiation(car_id: CarId, key: Key, revision: Revision, body: wire.NegotiationInput, db: Database, owner: Owner):
+    return store.mutate(db, owner, key, "PUT", "putNegotiation", {'car_id': car_id},
+                        body.model_dump(), revision)[1]
+
+
+@router.delete("/api/cars/{car_id}/negotiation", operation_id="deleteNegotiation", status_code=200,
+               response_model=wire.CarDetail, responses=responses(DELETENEGOTIATION_ERRORS, 200))
+def deleteNegotiation(car_id: CarId, key: Key, revision: Revision, db: Database, owner: Owner):
+    return store.mutate(db, owner, key, "DELETE", "deleteNegotiation", {'car_id': car_id},
+                        {}, revision)[1]
 
 @router.put("/api/cars/{car_id}/legal", operation_id="putLegal", status_code=200, response_model=wire.CarDetail,
             responses=responses(DELETECAR_ERRORS, 200))
@@ -207,13 +222,13 @@ def putBodyPart(car_id: CarId, part_id: PartId, key: Key, revision: Revision, bo
                         body.model_dump(), revision, confirmation)[1]
 
 @router.post("/api/cars/{car_id}/expenses", operation_id="createExpense", status_code=201, response_model=wire.CarDetail,
-            responses=responses(PUTBARGAIN_ERRORS, 201))
+            responses=responses(PUTNEGOTIATION_ERRORS, 201))
 def createExpense(car_id: CarId, key: Key, revision: Revision, body: wire.ManualExpenseInput, db: Database, owner: Owner):
     return store.mutate(db, owner, key, "POST", "createExpense", {'car_id': car_id},
                         body.model_dump(), revision, None)[1]
 
 @router.put("/api/cars/{car_id}/expenses/{item_id}", operation_id="updateExpense", status_code=200, response_model=wire.CarDetail,
-            responses=responses(PUTBARGAIN_ERRORS, 200))
+            responses=responses(PUTNEGOTIATION_ERRORS, 200))
 def updateExpense(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, body: wire.ManualExpenseInput, db: Database, owner: Owner):
     return store.mutate(db, owner, key, "PUT", "updateExpense", {'car_id': car_id, 'item_id': item_id},
                         body.model_dump(), revision, None)[1]
@@ -225,25 +240,25 @@ def deleteExpense(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, 
                         {}, revision, None)[1]
 
 @router.put("/api/cars/{car_id}/expenses/{item_id}/amount", operation_id="setExpenseAmount", status_code=200, response_model=wire.CarDetail,
-            responses=responses(PUTBARGAIN_ERRORS, 200))
+            responses=responses(PUTNEGOTIATION_ERRORS, 200))
 def setExpenseAmount(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, body: wire.LinkedAmountInput, db: Database, owner: Owner):
     return store.mutate(db, owner, key, "PUT", "setExpenseAmount", {'car_id': car_id, 'item_id': item_id},
                         body.model_dump(), revision, None)[1]
 
 @router.put("/api/cars/{car_id}/expenses/{item_id}/inclusion", operation_id="setExpenseInclusion", status_code=200, response_model=wire.CarDetail,
-            responses=responses(PUTBARGAIN_ERRORS, 200))
+            responses=responses(PUTNEGOTIATION_ERRORS, 200))
 def setExpenseInclusion(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, body: wire.InclusionInput, db: Database, owner: Owner):
     return store.mutate(db, owner, key, "PUT", "setExpenseInclusion", {'car_id': car_id, 'item_id': item_id},
                         body.model_dump(), revision, None)[1]
 
 @router.post("/api/cars/{car_id}/benefits", operation_id="createBenefit", status_code=201, response_model=wire.CarDetail,
-            responses=responses(PUTBARGAIN_ERRORS, 201))
+            responses=responses(PUTNEGOTIATION_ERRORS, 201))
 def createBenefit(car_id: CarId, key: Key, revision: Revision, body: wire.ManualBenefitInput, db: Database, owner: Owner):
     return store.mutate(db, owner, key, "POST", "createBenefit", {'car_id': car_id},
                         body.model_dump(), revision, None)[1]
 
 @router.put("/api/cars/{car_id}/benefits/{item_id}", operation_id="updateBenefit", status_code=200, response_model=wire.CarDetail,
-            responses=responses(PUTBARGAIN_ERRORS, 200))
+            responses=responses(PUTNEGOTIATION_ERRORS, 200))
 def updateBenefit(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, body: wire.ManualBenefitInput, db: Database, owner: Owner):
     return store.mutate(db, owner, key, "PUT", "updateBenefit", {'car_id': car_id, 'item_id': item_id},
                         body.model_dump(), revision, None)[1]
@@ -255,13 +270,13 @@ def deleteBenefit(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, 
                         {}, revision, None)[1]
 
 @router.put("/api/cars/{car_id}/benefits/{item_id}/amount", operation_id="setBenefitAmount", status_code=200, response_model=wire.CarDetail,
-            responses=responses(PUTBARGAIN_ERRORS, 200))
+            responses=responses(PUTNEGOTIATION_ERRORS, 200))
 def setBenefitAmount(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, body: wire.LinkedAmountInput, db: Database, owner: Owner):
     return store.mutate(db, owner, key, "PUT", "setBenefitAmount", {'car_id': car_id, 'item_id': item_id},
                         body.model_dump(), revision, None)[1]
 
 @router.put("/api/cars/{car_id}/benefits/{item_id}/inclusion", operation_id="setBenefitInclusion", status_code=200, response_model=wire.CarDetail,
-            responses=responses(PUTBARGAIN_ERRORS, 200))
+            responses=responses(PUTNEGOTIATION_ERRORS, 200))
 def setBenefitInclusion(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, body: wire.InclusionInput, db: Database, owner: Owner):
     return store.mutate(db, owner, key, "PUT", "setBenefitInclusion", {'car_id': car_id, 'item_id': item_id},
                         body.model_dump(), revision, None)[1]

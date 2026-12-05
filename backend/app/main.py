@@ -49,7 +49,7 @@ def create_app(db_url=None, importer=None) -> FastAPI:
 
         def check_schema():
             with engine.connect() as conn:
-                conn.execute(text("SELECT revision FROM cars LIMIT 0"))
+                conn.execute(text("SELECT revision, negotiated_price FROM cars LIMIT 0"))
             with session_for(engine) as db:
                 store.prune_expired(db)
 
@@ -61,7 +61,7 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 await run_in_threadpool(client.close)
             await run_in_threadpool(engine.dispose)
 
-    app = FastAPI(title="Drom Profit", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="Drom Profit", version="2.0.0", lifespan=lifespan)
     origins = [v.strip() for v in environ.get("DROM_CORS_ORIGINS", "").split(",") if v.strip()]
     if "*" in origins:
         raise ValueError("DROM_CORS_ORIGINS требует список точных origins")
@@ -90,10 +90,7 @@ def create_app(db_url=None, importer=None) -> FastAPI:
 
     @app.exception_handler(DomainError)
     async def domain_error(_request, exc):
-        code = exc.code
-        if _request.url.path.endswith("/bargain"):
-            code = "validation_error"
-        body = {"code": code, "message": exc.message}
+        body = {"code": exc.code, "message": exc.message}
         if exc.field_errors:
             body["field_errors"] = exc.field_errors
         return JSONResponse(body, exc.status)
@@ -110,6 +107,7 @@ def create_app(db_url=None, importer=None) -> FastAPI:
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request, exc):
         errors = []
+        negotiation = getattr(_request.scope.get("route"), "operation_id", None) == "putNegotiation"
         code = "validation_error"
         for error in exc.errors():
             loc = error["loc"]
@@ -119,9 +117,16 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                       "greater_than_equal": "out_of_range", "less_than_equal": "out_of_range",
                       "string_too_long": "out_of_range", "string_too_short": "invalid_value"}.get(error["type"], "invalid_type")
             if field == "amount" and reason == "out_of_range":
-                code = "validation_error" if _request.url.path.endswith("/bargain") else "amount_out_of_range"
+                code = "amount_out_of_range"
                 if error["type"] == "greater_than_equal":
                     reason = "invalid_negative"
+            if negotiation:
+                if field == "negotiated_price" and error["type"] == "greater_than_equal" and error["input"] < 0:
+                    reason = "invalid_negative"
+                if field == "negotiated_price" and error["type"] == "less_than_equal":
+                    code = "amount_out_of_range"
+                if error["type"] == "extra_forbidden":
+                    reason = "invalid_value"
             errors.append({"field": safe_field(field), "reason": reason, "message": "Проверьте поле"})
         return JSONResponse({"code": code, "message": "Проверьте поля запроса", "field_errors": errors}, 422)
 

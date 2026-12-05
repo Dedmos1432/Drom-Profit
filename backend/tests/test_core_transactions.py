@@ -86,7 +86,7 @@ def test_canonical_fingerprint_noop_and_expiration(client, headers, sql_engine):
         assert (conflict.status_code, conflict.json()["code"]) == (409, "idempotency_conflict")
 
     noop_key = str(uuid4())
-    noop = command(client, headers, latest, "PUT", "/bargain", {"amount": 0}, noop_key)
+    noop = command(client, headers, latest, "DELETE", "/negotiation", None, noop_key)
     assert noop.status_code == 200 and noop.json() == latest
     with sql_engine.begin() as conn:
         assert conn.scalar(text("SELECT response_payload FROM operation_replays WHERE operation_key=:key"),
@@ -97,7 +97,7 @@ def test_canonical_fingerprint_noop_and_expiration(client, headers, sql_engine):
     assert (stale.status_code, stale.json()["code"]) == (409, "revision_conflict")
     assert stale.json()["current_revision"] == latest["revision"]
     assert details(client, headers, car) == latest
-    reused = command(client, headers, latest, "PUT", "/bargain", {"amount": 100}, key)
+    reused = command(client, headers, latest, "PUT", "/negotiation", {"negotiated_price": 100}, key)
     assert reused.status_code == 200 and reused.json()["revision"] == latest["revision"] + 1
 
 
@@ -158,7 +158,7 @@ def test_confirm_plan_expired_token_stale_revision_and_replay(client, headers, s
     assert details(client, headers, car) == car
     assert row_count(sql_engine, "operation_replays") == 4
 
-    latest = command(client, headers, car, "PUT", "/bargain", {"amount": 1}).json()
+    latest = command(client, headers, car, "PUT", "/negotiation", {"negotiated_price": 1}).json()
     stale = command(client, headers, car, "DELETE", suffix, token=original)
     assert stale.status_code == 409 and stale.json()["code"] == "revision_conflict"
     monkeypatch.setenv("DROM_CONFIRMATION_SECONDS", "2")
@@ -343,7 +343,7 @@ def test_waiting_mutation_does_not_hold_import_key_gate(client, headers, sql_eng
         with ThreadPoolExecutor(max_workers=2) as pool:
             with sql_engine.begin() as blocker:
                 blocker.execute(text("SELECT id FROM cars WHERE id=:id FOR UPDATE"), {"id": car["id"]})
-                pending = pool.submit(command, client, headers, car, "PUT", "/bargain", {"amount": 1}, key)
+                pending = pool.submit(command, client, headers, car, "PUT", "/negotiation", {"negotiated_price": 1}, key)
                 assert waiting.wait(timeout=5)
                 imported = pool.submit(import_car, client, headers, index=1, key=key)
                 assert imported.result(timeout=3)["id"] != car["id"]
@@ -358,11 +358,11 @@ def test_waiting_mutation_does_not_hold_import_key_gate(client, headers, sql_eng
 def test_domain_validation_does_not_record_replay(client, headers, sql_engine):
     car = import_car(client, headers)
     key = str(uuid4())
-    rejected = command(client, headers, car, "PUT", "/bargain", {"amount": car["listing"]["price"]}, key)
+    rejected = command(client, headers, car, "PUT", "/negotiation", {"negotiated_price": car["listing"]["price"] + 1}, key)
     assert rejected.status_code == 422
     assert details(client, headers, car) == car
     assert row_count(sql_engine, "operation_replays") == 1
-    fixed = command(client, headers, car, "PUT", "/bargain", {"amount": 1}, key)
+    fixed = command(client, headers, car, "PUT", "/negotiation", {"negotiated_price": 1}, key)
     assert fixed.status_code == 200 and fixed.json()["revision"] == car["revision"] + 1
 
 

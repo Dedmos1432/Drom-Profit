@@ -183,7 +183,7 @@ def test_import_and_mutation_share_operation_keys(importer, sql_engine):
             with Session(sql_engine) as db:
                 sid = db.scalar(text("SELECT session_id FROM cars WHERE id=:id"), {"id": car["id"]})
                 with pytest.raises(APIError) as error:
-                    store.mutate(db, sid, key, "PUT", "putBargain", {"car_id": car["id"]}, {"amount": 1}, 1)
+                    store.mutate(db, sid, key, "PUT", "putNegotiation", {"car_id": car["id"]}, {"negotiated_price": 1}, 1)
                 assert error.value.code == "idempotency_conflict"
         finally:
             proceed.set()

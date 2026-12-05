@@ -267,8 +267,13 @@ class Benefit(WireModel):
     source_key: Literal['sunroof', 'accidents_clear', 'legal_clear', 'usage_clear', 'body_clear', 'technical_clear'] | None
 
 
-class BargainInput(WireModel):
-    amount: Annotated[int, Field(ge=0, le=1000000000000, json_schema_extra={'format': 'int64'})]
+class NegotiationInput(WireModel):
+    negotiated_price: Annotated[int, Field(ge=1, le=1000000000000, json_schema_extra={'format': 'int64'})]
+
+
+class Negotiation(WireModel):
+    negotiated_price: Annotated[int, Field(ge=1, le=1000000000000, json_schema_extra={'format': 'int64'})] | None
+    seller_discount: Annotated[int, Field(ge=0, le=999999999999, json_schema_extra={'format': 'int64'})] | None
 
 
 class ReportInput(WireModel):
@@ -288,18 +293,20 @@ class Note(WireModel):
 
 class Economy(WireModel):
     listing_price: Annotated[int, Field(ge=1, le=1000000000000, json_schema_extra={'format': 'int64'})]
-    bargain: Annotated[int, Field(ge=0, le=1000000000000, json_schema_extra={'format': 'int64'})]
-    price_after_bargain: Annotated[int, Field(ge=1, le=1000000000000, json_schema_extra={'format': 'int64'})]
+    purchase_price: Annotated[int, Field(ge=1, le=1000000000000, json_schema_extra={'format': 'int64'})]
     expenses_total: Annotated[int, Field(ge=0, le=1000000000000, json_schema_extra={'format': 'int64'})]
     acquisition_cost: Annotated[int, Field(ge=1, le=2000000000000, json_schema_extra={'format': 'int64'})]
     benefits_total: Annotated[int, Field(ge=0, le=1000000000000, json_schema_extra={'format': 'int64'})]
     comparison_total: Annotated[int, Field(ge=-999999999999, le=2000000000000, json_schema_extra={'format': 'int64'})]
+    target_purchase_price: Annotated[int, Field(ge=-999999999999, le=2000000000000, json_schema_extra={'format': 'int64'})]
+    target_price_gap: Annotated[int, Field(ge=-1999999999999, le=1000000000000, json_schema_extra={'format': 'int64'})]
+    is_provisional: bool
     unpriced_expense_count: Annotated[int, Field(ge=0, le=2147483647, json_schema_extra={'format': 'int32'})]
     included_expense_count: Annotated[int, Field(ge=0, le=2147483647, json_schema_extra={'format': 'int32'})]
     included_benefit_count: Annotated[int, Field(ge=0, le=2147483647, json_schema_extra={'format': 'int32'})]
     expense_count: Annotated[int, Field(ge=0, le=2147483647, json_schema_extra={'format': 'int32'})]
     benefit_count: Annotated[int, Field(ge=0, le=2147483647, json_schema_extra={'format': 'int32'})]
-    green_tag_amount: Annotated[int, Field(ge=0, le=2000000000000, json_schema_extra={'format': 'int64'})]
+    green_tag_amount: Annotated[int, Field(ge=0, le=1000000000000, json_schema_extra={'format': 'int64'})]
     red_tag_amount: Annotated[int, Field(ge=0, le=1000000000000, json_schema_extra={'format': 'int64'})]
 
 
@@ -323,6 +330,7 @@ class CarDetail(WireModel):
     benefits: list[Benefit]
     notes: list[Note]
     has_user_records: bool
+    negotiation: Negotiation
     economy: Economy
 
 

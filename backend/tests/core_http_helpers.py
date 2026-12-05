@@ -25,3 +25,16 @@ def import_car(client, owner, index=0, key=None):
 def command(client, owner, detail, method, suffix="", body=None, key=None, token=None):
     return client.request(method, "/api/cars/" + detail["id"] + suffix,
                           headers=command_headers(owner, detail["revision"], key, token), json=body)
+
+
+def economic_fixture_v2(detail):
+    """Reuse the frozen 1.0 demo data and its known purchase and comparative totals."""
+    old = detail["economy"]
+    purchase = old["price_after_bargain"]
+    target = old["listing_price"] - old["expenses_total"] + old["benefits_total"]
+    negotiation = {"negotiated_price": purchase if old["bargain"] else None,
+                   "seller_discount": old["bargain"] or None}
+    economy = {name: value for name, value in old.items() if name not in ("bargain", "price_after_bargain")}
+    economy.update(purchase_price=purchase, target_purchase_price=target, target_price_gap=purchase - target,
+                   is_provisional=old["unpriced_expense_count"] > 0, green_tag_amount=old["benefits_total"])
+    return detail | {"negotiation": negotiation, "economy": economy}

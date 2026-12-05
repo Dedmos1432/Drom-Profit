@@ -153,11 +153,11 @@ def initial_detail(car_id, snapshot, created_at=None):
         legal=dict(status="unchecked", categories=[], comment=None),
         usage=dict(status="unchecked", categories=[], comment=None),
     )
-    refresh(detail, 0)
+    refresh(detail, None)
     return detail
 
 
-def economy(price, bargain, expenses, benefits):
+def economy(price, negotiated_price, expenses, benefits):
     for group in (expenses, benefits):
         if sum(row["amount"] or 0 for row in group) > LIMIT:
             invalid("amount", "out_of_range", "amount_out_of_range")
@@ -165,13 +165,17 @@ def economy(price, bargain, expenses, benefits):
     included_benefits = [row for row in benefits if row["included"]]
     costs = sum(row["amount"] or 0 for row in included_expenses)
     value = sum(row["amount"] or 0 for row in included_benefits)
-    after = price - bargain
+    purchase = price if negotiated_price is None else negotiated_price
+    acquisition = purchase + costs
+    target = price - costs + value
+    unpriced = sum(row["amount"] is None for row in included_expenses)
     return dict(
-        listing_price=price, bargain=bargain, price_after_bargain=after, expenses_total=costs,
-        acquisition_cost=after + costs, benefits_total=value, comparison_total=after + costs - value,
-        unpriced_expense_count=sum(row["amount"] is None for row in included_expenses),
+        listing_price=price, purchase_price=purchase, expenses_total=costs,
+        acquisition_cost=acquisition, benefits_total=value, comparison_total=acquisition - value,
+        target_purchase_price=target, target_price_gap=purchase - target,
+        is_provisional=unpriced > 0, unpriced_expense_count=unpriced,
         included_expense_count=len(included_expenses), included_benefit_count=len(included_benefits),
-        expense_count=len(expenses), benefit_count=len(benefits), green_tag_amount=bargain + value,
+        expense_count=len(expenses), benefit_count=len(benefits), green_tag_amount=value,
         red_tag_amount=costs,
     )
 
@@ -191,7 +195,7 @@ def sync_linked(rows, wanted, identity):
     rows[:] = kept
 
 
-def refresh(detail, bargain):
+def refresh(detail, negotiated_price):
     effective = dict(detail["listing"]["characteristics"])
     effective.update({entry["field"]: entry["value"] for entry in detail["overrides"]})
     detail["effective_characteristics"] = effective
@@ -221,9 +225,12 @@ def refresh(detail, bargain):
     benefits = {key: dict(origin="automatic", source_key=key, title=BENEFIT_TITLES[key])
                 for key, active in conditions.items() if active}
     sync_linked(detail["benefits"], benefits, lambda row: row["source_key"])
-    detail["economy"] = economy(detail["listing"]["price"], bargain, detail["expenses"], detail["benefits"])
+    price = detail["listing"]["price"]
+    detail["negotiation"] = dict(negotiated_price=negotiated_price,
+                                 seller_discount=None if negotiated_price is None else price - negotiated_price)
+    detail["economy"] = economy(price, negotiated_price, detail["expenses"], detail["benefits"])
     detail["has_user_records"] = any((
-        detail["overrides"], detail["notes"], detail["expenses"], detail["benefits"], bargain,
+        detail["overrides"], detail["notes"], detail["expenses"], detail["benefits"], negotiated_price is not None,
         detail["body_summary"]["checked_count"], detail["accident_status"] != "unchecked",
         detail["technical_status"] != "unchecked", detail["legal"]["status"] != "unchecked",
         detail["usage"]["status"] != "unchecked",
@@ -361,15 +368,17 @@ def mutate(detail, operation, params, body):
             invalid(key)
     if "amount" in body:
         money(body["amount"])
-    bargain = detail["economy"]["bargain"]
+    negotiated_price = detail["negotiation"]["negotiated_price"]
     if operation == "deleteCar":
         return after, confirmation_items(detail, after, operation)
     if operation in ("putOverride", "deleteOverride"):
         set_override(after, operation, params["field"], body)
-    elif operation == "putBargain":
-        bargain = body["amount"]
-        if bargain >= detail["listing"]["price"]:
-            invalid("amount", "must_be_less_than_price", "amount_out_of_range")
+    elif operation == "putNegotiation":
+        negotiated_price = body["negotiated_price"]
+        if negotiated_price > detail["listing"]["price"]:
+            invalid("negotiated_price")
+    elif operation == "deleteNegotiation":
+        negotiated_price = None
     elif operation in ("putReport", "deleteReport"):
         after["report_url"] = report_url(body["url"]) if operation == "putReport" else None
     elif operation in ("putLegal", "putUsage"):
@@ -385,7 +394,7 @@ def mutate(detail, operation, params, body):
         set_part(after, params["part_id"], body)
     else:
         edit_record(after, operation, params, body)
-    refresh(after, bargain)
+    refresh(after, negotiated_price)
     if after != detail:
         after["revision"] += 1
     return after, confirmation_items(detail, after, operation)

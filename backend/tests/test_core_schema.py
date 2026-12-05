@@ -10,7 +10,8 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
-from app import schema_v1 as schema, store
+from app import schema_v2 as schema, store
+from app.schema_v1 import L
 from app.services.demo_adapter import DemoParser, ImportAdapter
 
 
@@ -50,9 +51,9 @@ def test_types_and_owner_identity(cars):
 
     inspector = inspect(db.connection())
     car_types = {c["name"]: c for c in inspector.get_columns("cars")}
-    for name in ("price", "revision", "bargain", "market_valuation"):
+    for name in ("price", "revision", "negotiated_price", "market_valuation"):
         assert str(car_types[name]["type"]) == "BIGINT"
-        assert car_types[name]["nullable"] == (name == "market_valuation")
+        assert car_types[name]["nullable"] == (name in {"market_valuation", "negotiated_price"})
     assert str(car_types["year"]["type"]) == "INTEGER"
     assert str(car_types["engine_volume_l"]["type"]) == "NUMERIC(6, 3)"
     assert car_types["fetched_at"]["type"].timezone
@@ -66,7 +67,8 @@ def test_car_state_constraints(cars):
     car = update(schema.cars).where(schema.cars.c.id == detail["id"])
     checks = [
         ({"price": 0}, "ck_cars_price_money"),
-        ({"bargain": detail["listing"]["price"]}, "ck_cars_price_money"),
+        ({"negotiated_price": detail["listing"]["price"] + 1}, "ck_cars_negotiated_price"),
+        ({"negotiated_price": 0}, "ck_cars_negotiated_price"),
         ({"revision": 0}, "ck_cars_revision"),
         ({"market_valuation": 0}, "ck_cars_market_valuation_money"),
         ({"description_status": "available"}, "ck_cars_description"),
@@ -118,7 +120,7 @@ def test_child_constraints_and_cascades(cars):
     rejects(db, expense(origin=None), "23502")
     rejects(db, benefit(included=None), "23502")
     rejects(db, benefit(origin="automatic"), "23514", "ck_benefits_source")
-    rejects(db, benefit(amount=schema.L + 1), "23514", "ck_benefits_amount_money")
+    rejects(db, benefit(amount=L + 1), "23514", "ck_benefits_amount_money")
     rejects(db, expense(amount=-1), "23514", "ck_expenses_amount_money")
     for record, table in ((expense, schema.expenses), (benefit, schema.benefits)):
         amount = next(c for c in inspect(db.connection()).get_columns(table.name) if c["name"] == "amount")

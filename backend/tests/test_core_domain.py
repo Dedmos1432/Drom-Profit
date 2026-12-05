@@ -9,6 +9,7 @@ from uuid import uuid4
 import pytest
 
 from app.domain import DomainError, PARTS, initial_detail, mutate, refresh
+from core_http_helpers import economic_fixture_v2
 
 
 FIXTURES = Path(__file__).resolve().parents[2] / "shared/fixtures"
@@ -28,7 +29,7 @@ def apply(car, operation, body=None, **params):
 
 
 def test_partial_import():
-    expected = fixture("import-clean-partial")
+    expected = economic_fixture_v2(fixture("import-clean-partial"))
     actual = initial_detail(expected["id"], expected["listing"], expected["created_at"])
     assert actual == expected
 
@@ -37,8 +38,9 @@ def test_partial_import():
 def test_economic_examples(detail):
     actual = deepcopy(detail)
     del actual["body_summary"], actual["effective_characteristics"], actual["has_user_records"], actual["economy"]
-    refresh(actual, detail["economy"]["bargain"])
-    assert actual == detail
+    expected = economic_fixture_v2(detail)
+    refresh(actual, expected["negotiation"]["negotiated_price"])
+    assert actual == expected
 
 
 @pytest.mark.parametrize("case", fixture("override-vectors"), ids=lambda v: v["case"])
@@ -62,9 +64,9 @@ def test_override_dictionary(car, case, monkeypatch):
             apply(car, "putOverride", case["body"], field=field)
 
 
-@pytest.mark.parametrize("case", [case for case in fixture("validation-vectors") if case["schema"] != "LinkedAmountInput"])
+@pytest.mark.parametrize("case", [case for case in fixture("validation-vectors") if case["schema"] not in ("LinkedAmountInput", "BargainInput")])
 def test_validation_vectors(car, case):
-    operation = {"BargainInput": "putBargain", "ReportInput": "putReport", "BodyPartInput": "putBodyPart",
+    operation = {"ReportInput": "putReport", "BodyPartInput": "putBodyPart",
                  "LegalCheckInput": "putLegal"}[case["schema"]]
     if case["expected_reason"] is None:
         apply(car, operation, case["body"], part_id="roof")

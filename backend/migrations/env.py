@@ -2,7 +2,7 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from app.db import database_url
-from app.schema_v1 import metadata
+from app.schema_v2 import metadata
 
 
 def migrate(connection):
