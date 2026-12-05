@@ -53,7 +53,7 @@ dev build backend
 dev up -d --wait --wait-timeout 60 backend redis api-loopback
 dev exec -T backend python -m app.infra_health backend
 dev exec -T backend python -m app.infra_health redis
-curl -fsS http://127.0.0.1:8000/openapi.json >/dev/null
+curl -fsS --retry 5 --retry-all-errors --max-time 10 http://127.0.0.1:8000/openapi.json >/dev/null
 ```
 
 PostgreSQL и Redis доступны внутри сети Compose. На хост публикуется только API через `api-loopback`. Backend readiness проверяет HTTP и Alembic head. Redis readiness проверяет аутентифицированный `PING` и доступ к пространству кэша. При отказе Redis demo-импорт читает fixture, сохранённые данные и PostgreSQL replay доступны.
@@ -71,7 +71,7 @@ test_stack stop
 
 При запуске Compose сервис `migrate` выполняет `alembic upgrade head` и завершается с кодом 0. Текущая ревизия — `0005_negotiation_v2`.
 
-Ветка находится между обновлением Backend и Web. Для проверки используйте отдельный проект. Переход существующих demo/live баз требует согласованного окна, остановки Core 1.0 и проверенной копии PostgreSQL. [Порядок переключения](../docs/technical-specification.md#93-план-переноса-postgresql-и-переключения)
+Backend и Web используют API 2.0.0. Для проверки миграций используйте отдельный проект и синтетический снимок базы. Переход существующих demo/live баз требует согласованного окна, остановки Core 1.0 и проверенной копии PostgreSQL. [Порядок переключения](../docs/technical-specification.md#93-план-переноса-postgresql-и-переключения)
 
 ```bash
 dev exec -T backend python -m alembic current

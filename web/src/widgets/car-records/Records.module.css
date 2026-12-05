@@ -605,10 +605,25 @@
 @media (max-width: 650px) {
   .split {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
+
+  .negotiationSplit {
+    min-block-size: 0;
+  }
+
   .navigation {
-    max-height: 145px;
+    max-height: min(145px, 30dvh);
+    overscroll-behavior: contain;
     border-inline-end: 0;
     border-bottom: 1px solid var(--dp-color-semantic-border-divider);
+  }
+
+  .surface {
+    min-height: 0;
+  }
+
+  .overviewSurface {
+    block-size: auto;
   }
 }
