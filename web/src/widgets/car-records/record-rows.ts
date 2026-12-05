@@ -160,20 +160,22 @@ export function overviewRows(car: Car, section: Section): RecordRow[] {
       detail: comment ?? undefined,
     }));
   }
-  const list = rows(car, section);
-  if (section === 'benefits') {
-    const ordered = [...list.filter((row) => row.source), ...list.filter((row) => !row.source)];
-    const { bargain, price_after_bargain } = car.economy;
-    if (bargain > 0) {
-      ordered.unshift({
-        entry: { section, item: 'bargain' },
-        title: 'Торг с продавцом',
-        detail: 'Цена с учётом торга: ' + rubles(price_after_bargain),
-        amount: -bargain,
-      });
-    }
-    return ordered;
+  if (section === 'negotiation') {
+    const { negotiated_price: price, seller_discount: discount } = car.negotiation;
+    return price === null
+      ? []
+      : [
+          {
+            entry: { section, item: 'price' },
+            title: 'Цена после переговоров',
+            detail: discount === null ? undefined : 'Скидка продавца ' + rubles(discount),
+            amount: price,
+          },
+        ];
   }
+  const list = rows(car, section);
+  if (section === 'benefits')
+    return [...list.filter((row) => row.source), ...list.filter((row) => !row.source)];
   if ((section === 'legal' || section === 'usage') && car[section].status === 'found') {
     const check = car[section];
     const labels = { ...legalLabels, ...usageLabels };
@@ -202,6 +204,8 @@ export function overviewSummary(
 ): { caption: string; amount?: number } {
   const { economy } = car;
   switch (section) {
+    case 'negotiation':
+      return { caption: '', amount: car.negotiation.negotiated_price ?? undefined };
     case 'overrides':
       return { caption: count(car.overrides.length, 'запись', 'записи', 'записей') };
     case 'expenses':
@@ -212,9 +216,6 @@ export function overviewSummary(
     case 'benefits': {
       const positions = car.benefits.length;
       const caption = count(positions, 'преимущество', 'преимущества', 'преимуществ');
-      if (economy.bargain > 0) {
-        return { caption: positions ? caption + ' · Торг' : 'Торг', amount: economy.bargain };
-      }
       const priced = car.benefits.some((benefit) => benefit.included && benefit.amount !== null);
       return { caption, amount: priced ? economy.benefits_total : undefined };
     }

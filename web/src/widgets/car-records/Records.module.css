@@ -51,6 +51,10 @@
   min-height: 0;
 }
 
+.negotiationSplit {
+  min-block-size: min(608px, calc(100dvh - 160px));
+}
+
 .navigation {
   border-inline-end: 1px solid var(--dp-color-semantic-border-divider);
   padding: 20px 12px;
@@ -426,11 +430,6 @@
   line-height: 39px;
 }
 
-.bargain {
-  border: 1px solid var(--dp-color-semantic-action-primary);
-  border-radius: var(--dp-radius-control);
-  overflow: hidden;
-}
 .bargain > h3 {
   background: var(--dp-color-semantic-action-selected-surface);
   padding: 8px 15px;
@@ -576,4 +575,40 @@
 .primaryLink:hover {
   color: var(--dp-color-semantic-text-inverse);
   background: var(--dp-color-semantic-action-primary-hover);
+}
+
+.negotiation {
+  color: var(--dp-color-semantic-text-link);
+}
+.negotiationRecord {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 12px 16px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.negotiationRecord strong {
+  color: var(--dp-color-semantic-text-link);
+  overflow-wrap: anywhere;
+}
+.negotiationRecord small {
+  display: block;
+  color: var(--dp-color-semantic-text-secondary);
+}
+@media (max-width: 650px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .navigation {
+    max-height: 145px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--dp-color-semantic-border-divider);
+  }
 }
