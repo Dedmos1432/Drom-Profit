@@ -4,7 +4,7 @@ export const sessionDataKey = ['session-data'] as const;
 
 export function sessionStorageKey({ mode, baseUrl, scenario }: AppConfig) {
   return [
-    mode === 'mock' ? 'drom-profit.session.mock.1.0' : 'drom-profit.session.v1',
+    mode === 'mock' ? 'drom-profit.session.mock.2.0' : 'drom-profit.session.v1',
     mode,
     scenario,
     encodeURIComponent(baseUrl.replace(/\/+$/, '')),

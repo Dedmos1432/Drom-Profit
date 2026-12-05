@@ -112,7 +112,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cars/{car_id}/bargain": {
+    "/api/cars/{car_id}/negotiation": {
         parameters: {
             query?: never;
             header?: never;
@@ -120,10 +120,17 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Сохранить или сбросить торг */
-        put: operations["putBargain"];
+        /**
+         * Сохранить цену после переговоров
+         * @description Требуется целый JSON-токен 1..L, не выше listing.price. Равенство listing.price допустимо и сохраняет результат с нулевой скидкой. Сохранение той же цены не меняет revision.
+         */
+        put: operations["putNegotiation"];
         post?: never;
-        delete?: never;
+        /**
+         * Удалить результат переговоров
+         * @description Запрос без тела и серверного подтверждения. Повторное удаление при отсутствии сохранённой цены не меняет revision.
+         */
+        delete: operations["deleteNegotiation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -716,10 +723,28 @@ export interface components {
             /** @enum {string|null} */
             source_key: "sunroof" | "accidents_clear" | "legal_clear" | "usage_clear" | "body_clear" | "technical_clear" | null;
         };
-        /** @description UI пустое поле преобразует в 0; сервер 0<=amount<price. */
-        BargainInput: {
+        /** @description Одна положительная целая цена в рублях. Дополнительно сервер проверяет negotiated_price <= listing.price. */
+        NegotiationInput: {
             /** Format: int64 */
-            amount: number;
+            negotiated_price: number;
+        };
+        /**
+         * @example {
+         *       "negotiated_price": 850000,
+         *       "seller_discount": 50000
+         *     }
+         */
+        Negotiation: {
+            /**
+             * Format: int64
+             * @description Сохранённая цена либо null при отсутствии результата.
+             */
+            negotiated_price: number | null;
+            /**
+             * Format: int64
+             * @description listing.price минус negotiated_price либо null при отсутствии результата.
+             */
+            seller_discount: number | null;
         };
         ReportInput: {
             /** Format: uri */
@@ -738,10 +763,11 @@ export interface components {
         Economy: {
             /** Format: int64 */
             listing_price: number;
-            /** Format: int64 */
-            bargain: number;
-            /** Format: int64 */
-            price_after_bargain: number;
+            /**
+             * Format: int64
+             * @description Сохранённая цена после переговоров, иначе исходная цена объявления.
+             */
+            purchase_price: number;
             /** Format: int64 */
             expenses_total: number;
             /** Format: int64 */
@@ -750,6 +776,18 @@ export interface components {
             benefits_total: number;
             /** Format: int64 */
             comparison_total: number;
+            /**
+             * Format: int64
+             * @description Персональная цель от исходной цены. Передаётся и при неположительном значении.
+             */
+            target_purchase_price: number;
+            /**
+             * Format: int64
+             * @description Текущая цена покупки минус целевая цена. Положительное значение означает цену выше цели.
+             */
+            target_price_gap: number;
+            /** @description Равно unpriced_expense_count > 0. Цель и оценка предложения предварительные. */
+            is_provisional: boolean;
             /** Format: int32 */
             unpriced_expense_count: number;
             /** Format: int32 */
@@ -760,7 +798,10 @@ export interface components {
             expense_count: number;
             /** Format: int32 */
             benefit_count: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Величина учитываемых преимуществ в рублях, равна benefits_total.
+             */
             green_tag_amount: number;
             /** Format: int64 */
             red_tag_amount: number;
@@ -791,7 +832,9 @@ export interface components {
             expenses: components["schemas"]["Expense"][];
             benefits: components["schemas"]["Benefit"][];
             notes: components["schemas"]["Note"][];
+            /** @description Учитывает сохранённый результат переговоров, включая цену с нулевой скидкой. */
             has_user_records: boolean;
+            negotiation: components["schemas"]["Negotiation"];
             economy: components["schemas"]["Economy"];
         };
         LossItem: {
@@ -1742,7 +1785,7 @@ export interface operations {
             };
         };
     };
-    putBargain: {
+    putNegotiation: {
         parameters: {
             query?: never;
             header: {
@@ -1757,11 +1800,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BargainInput"];
+                "application/json": components["schemas"]["NegotiationInput"];
             };
         };
         responses: {
-            /** @description Успех */
+            /** @description Полный CarDetail с сохранённой ценой и пересчитанной экономикой */
             200: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
@@ -1812,7 +1855,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
                 };
             };
-            /** @description validation_error | amount_out_of_range */
+            /** @description validation_error или amount_out_of_range. Для negotiated_price причины required, invalid_integer, invalid_negative, out_of_range либо invalid_value (цена выше listing.price в пределах L). */
             422: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
@@ -1820,6 +1863,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    deleteNegotiation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Полный CarDetail с negotiated_price=null, seller_discount=null и purchase_price=listing.price */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error (включая недопустимое тело запроса) */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
                 };
             };
             /** @description internal_error */

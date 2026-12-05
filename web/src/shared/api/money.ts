@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const MONEY_LIMIT = 1_000_000_000_000;
 export const MONEY_LIMIT_LABEL = new Intl.NumberFormat('ru-RU').format(MONEY_LIMIT) + ' ₽';
-export const MONEY_INPUT_FIELDS = new Set(['price', 'market_valuation', 'amount']);
+export const MONEY_INPUT_FIELDS = new Set(['price', 'market_valuation', 'amount', 'negotiated_price']);
 
 const integerLiteral = /^-?(?:0|[1-9][0-9]*)$/;
 const integer = z.int({ error: 'Укажите целое число рублей.' });

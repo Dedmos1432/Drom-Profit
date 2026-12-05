@@ -60,4 +60,4 @@ export function send(api: ReturnType<typeof createApiClient>, request: Attempt) 
   });
 }
 
-export const comparisonKey = ['session-data', 'comparison', '1.0.0'] as const;
+export const comparisonKey = ['session-data', 'comparison', '2.0.0'] as const;

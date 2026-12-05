@@ -71,7 +71,7 @@ function inspection<const T extends readonly [string, ...string[]]>(categories: 
 export const inputs = {
   import: z.strictObject({ url: textField(2048) }),
   report: z.strictObject({ url: reportUrl }),
-  bargain: z.strictObject({ amount: moneyAmount }),
+  negotiation: z.strictObject({ negotiated_price: moneyAmount.min(1) }),
   legal: inspection(legalCategories),
   usage: inspection(usageCategories),
   status: z.strictObject({ status: z.enum(checks) }),

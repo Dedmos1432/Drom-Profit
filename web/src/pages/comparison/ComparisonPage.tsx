@@ -5,7 +5,7 @@ import type { Car } from '@/entities/comparison/contract';
 import { carName, carPlace } from '@/entities/comparison/presentation';
 import type { Entry } from '@/entities/comparison/presentation';
 import { useCars } from '@/entities/comparison/useCars';
-import { importError, useWrite } from '@/entities/comparison/useWrite';
+import { importError, saveError, useWrite } from '@/entities/comparison/useWrite';
 import { Alert, Button, ErrorState, Input, Modal, Spinner } from '@/shared/ui';
 import { ComparisonTable } from '@/widgets/comparison-table/ComparisonTable';
 import {
@@ -201,6 +201,9 @@ export default function ComparisonPage() {
       )}
       {hasCars && <ComparisonTable cars={cars} open={open} scrollRef={scrollRef} />}
 
+      {!car && target && writer.error?.code === 'replay_invalidated' && (
+        <Alert role="alert" tone="error" title={saveError(writer.error)} />
+      )}
       {car && target === 'description' && <DescriptionDialog car={car} close={close} />}
       {car && target === 'report' && <ReportDialog car={car} flow={writer} close={close} />}
       {car && target && typeof target !== 'string' && (

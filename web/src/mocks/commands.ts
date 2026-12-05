@@ -61,9 +61,10 @@ export function change(car: Car, cmd: Command): string | undefined {
     case '/api/cars/{car_id}/report':
       car.report_url = cmd.method === 'delete' ? null : cmd.body.url;
       break;
-    case '/api/cars/{car_id}/bargain':
-      if (cmd.body.amount >= car.listing.price) return 'amount_out_of_range';
-      car.economy.bargain = cmd.body.amount;
+    case '/api/cars/{car_id}/negotiation':
+      if (cmd.method === 'put' && cmd.body.negotiated_price > car.listing.price)
+        return 'validation_error';
+      car.negotiation.negotiated_price = cmd.method === 'put' ? cmd.body.negotiated_price : null;
       break;
     case '/api/cars/{car_id}/legal':
       car.legal = { ...cmd.body, comment: cmd.body.comment ?? null };

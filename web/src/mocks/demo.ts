@@ -1,8 +1,10 @@
+import partial from '../../../shared/fixtures/import-clean-partial.json';
 import comparison from '../../../shared/fixtures/comparison-six.json';
 import negative from '../../../shared/fixtures/negative-total.json';
+import vectors from '../../../shared/proposals/negotiation-2.0.0/vectors.json';
 import type { Car, Schema } from '@/entities/comparison/contract';
 import type { AppConfig } from '@/shared/config/env';
-import { project } from './aggregate';
+import { mockEconomy, project } from './aggregate';
 
 type DemoProfile = {
   photo: string;
@@ -128,11 +130,88 @@ const profiles: Record<string, DemoProfile> = {
   },
 };
 
+// Shared 1.0 examples still supply the non-economic records for the demo.
+type CarRecords = Omit<Car, 'negotiation' | 'economy'>;
+
+function createDemoCar(records: CarRecords, price: number | null = null): Car {
+  const data = {
+    ...structuredClone(records),
+    negotiation: { negotiated_price: price, seller_discount: null },
+  };
+  return { ...data, economy: mockEconomy(data) };
+}
+
+export const cleanDemoCar = createDemoCar(partial as CarRecords);
+
+const economicExamples = [
+  'A',
+  'B',
+  'no_negotiation_above',
+  'negotiated_without_discount',
+  'one_unpriced_expense_and_valid_negotiation',
+  'negative_comparison',
+  'negative_target',
+  'negotiated_equal_to_target',
+];
+
+function economicDemoCars(): Car[] {
+  return economicExamples.map((name, index) => {
+    const example = vectors.economy.find((vector) => vector.name === name)!;
+    const input = example.input;
+    const base = (comparison as CarRecords[])[index % comparison.length]!;
+    const listingId = String(990000101 + index);
+    const photo =
+      'https://assets.example.test/demo/vehicles/' + profiles[base.listing.listing_id]!.photo;
+    const car = createDemoCar(
+      {
+        ...cleanDemoCar,
+        id: `da1c3738-4907-5e53-b41f-dcdac9ebd${listingId.slice(-3)}`,
+        listing: {
+          ...base.listing,
+          model:
+            index === 5
+              ? base.listing.model + ' Комплектация с расширенным пакетом'
+              : base.listing.model,
+          listing_id: listingId,
+          listing_url: 'https://auto.drom.ru/demo/' + listingId + '.html',
+          price: input.listing_price,
+          market_valuation: input.market_valuation,
+          image_url: photo,
+          image_urls: [photo],
+        },
+        expenses: input.expenses.map((item, position) => ({
+          ...item,
+          id: `d0000000-0000-4000-8000-00000000${index}1${position}0`,
+          title: 'Необходимые вложения',
+          origin: 'manual',
+          body_part_id: null,
+          technical_defect_id: null,
+          source_comment: null,
+        })),
+        benefits: input.benefits.map((item, position) => ({
+          ...item,
+          id: `d0000000-0000-4000-8000-00000000${index}2${position}0`,
+          title: 'Дополнительная комплектация',
+          origin: 'manual',
+          source_key: null,
+        })),
+      },
+      input.negotiated_price,
+    );
+    if (!project(car)) throw new Error('Invalid economic seed for ' + name);
+    return car;
+  });
+}
+
 export function demoCars(scenario: AppConfig['scenario']): Car[] {
-  if (scenario === 'negative') return [structuredClone(negative as Car)];
+  if (scenario === 'economy') return economicDemoCars();
+  if (scenario === 'negative') return [createDemoCar(negative as CarRecords)];
   if (scenario !== 'seeded' && scenario !== 'showcase') return [];
-  return (comparison as Car[]).slice(0, scenario === 'seeded' ? 5 : 6).map((fixture) => {
-    const car = structuredClone(fixture);
+  return (comparison as CarRecords[]).slice(0, scenario === 'seeded' ? 5 : 6).map((fixture) => {
+    const car = createDemoCar(
+      fixture,
+      fixture.listing.listing_id === '990000001' ? 2_250_000 : null,
+    );
     const { listing } = car;
     const profile = profiles[listing.listing_id];
     if (!profile) throw new Error('Missing demo profile for ' + listing.listing_id);
