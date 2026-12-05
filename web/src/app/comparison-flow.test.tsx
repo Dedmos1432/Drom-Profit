@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { mvpHandlers } from '@/mocks/mvp-handlers';
 import { App } from './App';
 
@@ -30,14 +30,21 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
   expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
   const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
   const intro = screen.getByText(/^Добавляйте автомобили по ссылке/);
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
   await add(990000001);
   expect(await screen.findByRole('link', { name: 'Toyota Camry' })).toBeVisible();
+  const viewport = screen.getByRole('region', { name: 'Таблица сравнения' }).parentElement!;
+  const fill = () => viewport.style.getPropertyValue('--car-fill');
+  expect(fill()).toBe('0.5');
+  expect(screen.getAllByRole('columnheader')).toHaveLength(2);
   expect(intro).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
   await waitFor(() => expect(field).toHaveFocus());
   await add(990000003);
   expect(await screen.findByRole('link', { name: 'Kia Optima' })).toBeVisible();
+  expect(fill()).toBe('1');
+  expect(viewport.style.getPropertyValue('--car-count')).toBe('2');
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
   expect(field).toHaveValue('');
   const notes = screen.getByRole('button', { name: 'Заметки' });
@@ -78,6 +85,57 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
   await add(990000001);
   expect(await screen.findByRole('alert')).toHaveTextContent('Этот автомобиль уже добавлен');
   expect(screen.getAllByRole('columnheader')).toHaveLength(3);
+});
+
+it('switches the visual header when the photo boundary crosses the viewport', async () => {
+  let notify!: IntersectionObserverCallback;
+  const observe = vi.fn();
+  const disconnect = vi.fn();
+  const observer = { observe, disconnect } as unknown as IntersectionObserver;
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        notify = callback;
+        return observer;
+      }
+    },
+  );
+
+  try {
+    const app = render(<App config={config} />);
+    await screen.findByText('Добавьте первый автомобиль');
+    await add(990000001);
+
+    const region = await screen.findByRole('region', { name: 'Таблица сравнения' });
+    const viewport = region.parentElement!;
+    const compactHeader = region.previousElementSibling!;
+    const fullHeader = screen.getByRole('link', { name: 'Toyota Camry' }).closest('th')!;
+    const changePhotoPosition = (bottom: number) =>
+      act(() =>
+        notify([{ boundingClientRect: { bottom } } as IntersectionObserverEntry], observer),
+      );
+
+    expect(observe).toHaveBeenCalledWith(compactHeader.previousElementSibling);
+    expect(viewport).toHaveAttribute('data-compact', 'false');
+    expect(fullHeader).toHaveTextContent(/Рыночная оценка/);
+    expect(within(fullHeader).getByRole('button', { name: 'Удалить Toyota Camry' })).toBeVisible();
+    expect(within(fullHeader).getByRole('button', { name: /^20\d{2}$/ })).toBeVisible();
+
+    changePhotoPosition(-1);
+    expect(viewport).toHaveAttribute('data-compact', 'true');
+    expect(compactHeader).toHaveAttribute('aria-hidden', 'true');
+    expect(compactHeader).toHaveTextContent(/Toyota Camry.*2\s300\s000 ₽/);
+    expect(compactHeader.querySelector('img, [data-photo-placeholder], button, a')).toBeNull();
+
+    changePhotoPosition(1);
+    expect(viewport).toHaveAttribute('data-compact', 'false');
+    expect(screen.getByRole('link', { name: 'Toyota Camry' }).closest('th')).toBe(fullHeader);
+    app.unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 function renderDemo() {
@@ -309,6 +367,9 @@ it('requests one confirmation for removing a car and focuses the import after de
   await screen.findByText('Добавьте первый автомобиль');
   const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
   await add(990000001);
+  await screen.findByRole('link', { name: 'Toyota Camry' });
+  await add(990000002);
+  await screen.findByRole('link', { name: 'Mazda 6' });
   const remove = await screen.findByRole('button', { name: 'Удалить Toyota Camry' });
   await userEvent.click(remove);
   const dialog = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
@@ -320,6 +381,15 @@ it('requests one confirmation for removing a car and focuses the import after de
   await userEvent.click(remove);
   const opened = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
   await userEvent.click(within(opened).getByRole('button', { name: 'Удалить' }));
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Toyota Camry' })).toBeNull());
+  const viewport = screen.getByRole('region', { name: 'Таблица сравнения' }).parentElement!;
+  expect(viewport.style.getPropertyValue('--car-fill')).toBe('0.5');
+  expect(viewport.style.getPropertyValue('--car-count')).toBe('1');
+  expect(screen.getByRole('link', { name: 'Mazda 6' })).toBeVisible();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить Mazda 6' }));
+  const last = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
+  await userEvent.click(within(last).getByRole('button', { name: 'Удалить' }));
   expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
   expect(screen.getByText(/^Добавляйте автомобили по ссылке/)).toBeVisible();
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
