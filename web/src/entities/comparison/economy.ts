@@ -1,0 +1,28 @@
+import type { Car } from './contract';
+import { plural, rubles } from './presentation';
+
+export function unpricedExpenses(count: number) {
+  return `${count} ${plural(count, 'расход', 'расхода', 'расходов')} без суммы`;
+}
+
+export function targetLabel(provisional: boolean) {
+  return provisional ? 'Предварительная целевая цена' : 'Целевая цена покупки';
+}
+
+export function offerAssessment(car: Car) {
+  const { target_purchase_price: target, target_price_gap: gap } = car.economy;
+  if (target <= 0) return { gap: null, direction: 'Нет положительной целевой цены' };
+  const direction =
+    gap > 0 ? 'выше целевой цены' : gap < 0 ? 'ниже целевой цены' : 'совпадает с целевой ценой';
+  return {
+    gap,
+    direction:
+      car.negotiation.negotiated_price === null
+        ? `Цена объявления ${direction}`
+        : direction[0]!.toUpperCase() + direction.slice(1),
+  };
+}
+
+export function signedRubles(value: number) {
+  return (value > 0 ? '+' : value < 0 ? '−' : '') + rubles(Math.abs(value));
+}

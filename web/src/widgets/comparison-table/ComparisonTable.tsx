@@ -23,6 +23,12 @@ import {
   usageLabels,
 } from '@/entities/comparison/presentation';
 import type { Entry } from '@/entities/comparison/presentation';
+import {
+  offerAssessment,
+  signedRubles,
+  targetLabel,
+  unpricedExpenses,
+} from '@/entities/comparison/economy';
 import { severities } from '@/entities/comparison/validation';
 import { VehiclePhoto } from '@/entities/vehicle/VehiclePhoto';
 import { Button, IconButton } from '@/shared/ui';
@@ -37,6 +43,16 @@ type Column = (car: Car) => ReactNode;
 
 export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
   return <span className={`${styles.badge} ${styles[tone]}`}>{children}</span>;
+}
+
+function WrapMoney({ text }: { text: string }) {
+  // Break at the digit-group boundaries when a very large amount reaches 230 px.
+  return text.split(/(?<=[\u00a0\u202f])/u).map((part, index) => (
+    <Fragment key={index}>
+      {index !== 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
 }
 
 function Action({
@@ -186,7 +202,7 @@ function Unpriced({ count }: { count: number }) {
   if (!count) return null;
   return (
     <span className={styles.caption} title="Расходы без суммы не входят в числовой итог">
-      {count} {plural(count, 'расход', 'расхода', 'расходов')} без суммы{' '}
+      {unpricedExpenses(count)}{' '}
       <Info size={12} aria-label="Расходы без суммы не входят в числовой итог" />
     </span>
   );
@@ -334,16 +350,25 @@ export function ComparisonTable({
   function row(
     label: string,
     render: Column,
-    options: { block?: Block; detail?: boolean; bold?: boolean } = {},
+    options: {
+      block?: Block;
+      detail?: boolean;
+      bold?: boolean;
+      emphasis?: boolean;
+      priceDetail?: boolean;
+    } = {},
   ) {
-    const { block, detail, bold } = options;
+    const { block, detail, bold, emphasis, priceDetail } = options;
     return (
       <tr
         key={label}
         data-comparison-block={block}
+        data-price-detail={priceDetail || undefined}
         className={
           detail
-            ? styles.detail
+            ? emphasis
+              ? styles.targetRow
+              : styles.detail
             : block
               ? expanded[block]
                 ? styles.expanded
@@ -522,18 +547,28 @@ export function ComparisonTable({
               <>
                 <div className={styles.total}>
                   <div>
-                    <strong>{rubles(economy.comparison_total).replace('-', '−')}</strong>
+                    <strong>
+                      <WrapMoney
+                        text={
+                          economy.comparison_total < 0
+                            ? signedRubles(economy.comparison_total)
+                            : rubles(economy.comparison_total)
+                        }
+                      />
+                    </strong>
                     <Unpriced count={economy.unpriced_expense_count} />
                   </div>
                   <div className={styles.tagStack}>
                     {economy.red_tag_amount > 0 && (
-                      <Badge tone="danger">+{rubles(economy.red_tag_amount)}</Badge>
+                      <Badge tone="danger">
+                        <WrapMoney text={'+' + rubles(economy.red_tag_amount)} />
+                      </Badge>
                     )}
                     {economy.green_tag_amount > 0 && (
-                      <span
-                        title={`Торг ${rubles(economy.bargain)}, ценность преимуществ ${rubles(economy.benefits_total)}`}
-                      >
-                        <Badge tone="positive">−{rubles(economy.green_tag_amount)}</Badge>
+                      <span className={styles.greenAmount} title="Ценность преимуществ">
+                        <Badge tone="positive">
+                          <WrapMoney text={'−' + rubles(economy.green_tag_amount)} />
+                        </Badge>
                       </span>
                     )}
                   </div>
@@ -551,47 +586,47 @@ export function ComparisonTable({
             <>
               {row('Цена объявления', (car) => rubles(car.economy.listing_price), {
                 detail: true,
+                priceDetail: true,
               })}
               {row(
-                'Торг',
+                'Рыночная оценка Дрома',
+                ({ listing }) => (
+                  <span className={styles.secondary}>
+                    {listing.market_valuation === null
+                      ? 'Нет данных'
+                      : rubles(listing.market_valuation)}
+                  </span>
+                ),
+                { detail: true, priceDetail: true },
+              )}
+              {row(
+                'Цена после переговоров',
                 (car) => (
-                  <Action onClick={() => open(car, { section: 'benefits', item: 'bargain' })}>
-                    {car.economy.bargain ? (
-                      <span className={styles.positiveText}>−{rubles(car.economy.bargain)}</span>
+                  <Action onClick={() => open(car, { section: 'negotiation', item: 'price' })}>
+                    {car.negotiation.negotiated_price === null
+                      ? '+ Указать цену'
+                      : rubles(car.negotiation.negotiated_price)}
+                  </Action>
+                ),
+                { detail: true, priceDetail: true },
+              )}
+              {row(
+                'Необходимые вложения',
+                (car) => (
+                  <Action onClick={() => open(car, { section: 'expenses' })}>
+                    {car.economy.expenses_total ? (
+                      <span className={styles.dangerText}>
+                        +{rubles(car.economy.expenses_total)}
+                      </span>
+                    ) : car.economy.expense_count ? (
+                      <span className={styles.original}>{rubles(0)}</span>
                     ) : (
-                      '+ Указать'
+                      '+ Добавить'
                     )}
                   </Action>
                 ),
-                { detail: true },
+                { detail: true, priceDetail: true },
               )}
-              {row('Цена с учётом торга', (car) => rubles(car.economy.price_after_bargain), {
-                detail: true,
-              })}
-              {row(
-                'Необходимые расходы',
-                (car) => (
-                  <div>
-                    <Action onClick={() => open(car, { section: 'expenses' })}>
-                      {car.economy.expenses_total ? (
-                        <span className={styles.dangerText}>
-                          +{rubles(car.economy.expenses_total)}
-                        </span>
-                      ) : car.economy.expense_count ? (
-                        <span className={styles.original}>{rubles(0)}</span>
-                      ) : (
-                        '+ Добавить'
-                      )}
-                    </Action>
-                    <Unpriced count={car.economy.unpriced_expense_count} />
-                  </div>
-                ),
-                { detail: true },
-              )}
-              {row('Затраты на приобретение', (car) => rubles(car.economy.acquisition_cost), {
-                detail: true,
-                bold: true,
-              })}
               {row(
                 'Ценность преимуществ',
                 (car) => (
@@ -604,22 +639,67 @@ export function ComparisonTable({
                         −{rubles(car.economy.benefits_total)}
                       </span>
                     )}
-                    <span>
-                      {car.economy.included_benefit_count
-                        ? `${car.economy.included_benefit_count} ${plural(car.economy.included_benefit_count, 'преимущество', 'преимущества', 'преимуществ')}`
-                        : '+ Добавить'}
-                    </span>
+                    {car.economy.included_benefit_count ? (
+                      <span>
+                        {car.economy.included_benefit_count}{' '}
+                        {plural(
+                          car.economy.included_benefit_count,
+                          'преимущество',
+                          'преимущества',
+                          'преимуществ',
+                        )}
+                      </span>
+                    ) : car.economy.benefit_count ? (
+                      <span className={styles.original}>{rubles(0)}</span>
+                    ) : (
+                      '+ Добавить'
+                    )}
                   </Action>
                 ),
-                { detail: true },
+                { detail: true, priceDetail: true },
+              )}
+              {row('Затраты на приобретение', (car) => rubles(car.economy.acquisition_cost), {
+                detail: true,
+                priceDetail: true,
+                bold: true,
+              })}
+              {row(
+                'Целевая цена покупки',
+                (car) => (
+                  <Action
+                    className={styles.economicValue}
+                    onClick={() => open(car, { section: 'negotiation', item: 'target' })}
+                  >
+                    {car.economy.is_provisional && (
+                      <span className={styles.secondary}>{targetLabel(true)}</span>
+                    )}
+                    <strong>
+                      {car.economy.target_purchase_price > 0
+                        ? rubles(car.economy.target_purchase_price)
+                        : '—'}
+                    </strong>
+                  </Action>
+                ),
+                { detail: true, priceDetail: true, emphasis: true },
               )}
               {row(
-                'Рыночная оценка Дрома',
-                (car) =>
-                  car.listing.market_valuation === null
-                    ? 'Нет данных'
-                    : rubles(car.listing.market_valuation),
-                { detail: true },
+                'Разница с целевой ценой',
+                (car) => {
+                  const { gap, direction } = offerAssessment(car);
+                  return (
+                    <Action
+                      className={styles.economicValue}
+                      onClick={() => open(car, { section: 'negotiation', item: 'assessment' })}
+                    >
+                      {gap !== null && <strong>{signedRubles(gap)}</strong>}
+                      <span className={styles.secondary}>{direction}</span>
+                      {car.economy.is_provisional && (
+                        <span className={styles.secondary}>Предварительная оценка</span>
+                      )}
+                    </Action>
+                  );
+                },
+                { detail: true, priceDetail: true },
               )}
             </>
           )}

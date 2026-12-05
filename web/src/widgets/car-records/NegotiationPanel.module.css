@@ -1,0 +1,139 @@
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.column {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.column h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.amount,
+.factors strong {
+  display: block;
+  font-size: 24px;
+  line-height: 30px;
+}
+
+.market,
+.description,
+.result,
+.target > span,
+.factors span,
+.warning p {
+  margin: 3px 0 0;
+  color: var(--dp-color-semantic-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.market span {
+  margin-inline-start: 5px;
+}
+
+.description {
+  margin-bottom: 4px;
+}
+
+.actions,
+.result {
+  display: flex;
+  gap: 8px 16px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.result {
+  margin-top: 4px;
+}
+
+.calculation,
+.assessment {
+  background: var(--dp-color-semantic-background-panel);
+  border-radius: var(--dp-radius-panel);
+  padding: 12px;
+}
+
+.factors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.factors strong {
+  margin-block: 4px 2px;
+}
+
+.expense,
+.remove {
+  color: var(--dp-color-semantic-status-error-text);
+}
+.benefit {
+  color: var(--dp-color-semantic-status-success-text);
+}
+
+.factors button,
+.warning button,
+.remove {
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+}
+
+.factors button {
+  color: var(--dp-color-semantic-text-link);
+}
+
+.factors button:disabled,
+.warning button:disabled,
+.remove:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.warning {
+  background: var(--dp-color-semantic-status-warning-surface);
+  color: var(--dp-color-semantic-status-warning-text);
+  border-radius: var(--dp-radius-panel);
+  padding: 12px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+.warning button {
+  color: inherit;
+}
+.target {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--dp-color-semantic-border-divider);
+}
+.assessment {
+  margin: 0;
+  font-weight: 700;
+}
+.assessment[data-direction='above'] {
+  background: var(--dp-color-semantic-status-error-surface);
+}
+.assessment[data-direction='below'] {
+  background: var(--dp-color-semantic-status-info-surface);
+}
+
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

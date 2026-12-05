@@ -83,6 +83,7 @@ export const usageLabels = {
 export type Section =
   | 'all'
   | 'overrides'
+  | 'negotiation'
   | 'expenses'
   | 'benefits'
   | 'body'
@@ -95,6 +96,7 @@ export type Entry = { section: Section; item?: string };
 export const sectionNames: Record<Section, string> = {
   all: 'Все записи',
   overrides: 'Уточнения',
+  negotiation: 'Цена и торг',
   expenses: 'Расходы',
   benefits: 'Преимущества',
   body: 'Состояние кузова',
