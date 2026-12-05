@@ -188,12 +188,58 @@ it('saves the negotiated purchase price and updates the total through MSW', asyn
   expect(save).toBeDisabled();
   expect(editor.getByRole('button', { name: 'Отмена' })).toBeDisabled();
   fireEvent.change(input, { target: { value: '2280000' } });
-  expect(editor.getByText(/Скидка продавца 20\s000/)).toBeVisible();
+  expect(editor.getByText(/Скидка продавца 20\s000 ₽ \(по черновику\)/)).toBeVisible();
+  expect(editor.getByText('По сохранённой цене')).toBeVisible();
   expect(save).toBeEnabled();
   expect(editor.getByRole('button', { name: 'Отмена' })).toBeEnabled();
   expect(table.getByText(/2\s237\s000/)).toBeVisible();
   await userEvent.click(save);
   expect(await table.findByText(/2\s267\s000/)).toBeVisible();
+});
+
+it.each([
+  { expanded: false, key: '{Enter}' },
+  { expanded: true, key: '[Space]' },
+])(
+  'opens the selected car from its total without changing disclosure ($key)',
+  async ({ expanded, key }) => {
+    renderDemo();
+    const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
+    const disclosure = table.getByRole('button', { name: 'Итоговая стоимость' });
+    if (expanded) fireEvent.click(disclosure);
+    const total = table.getByRole('button', { name: /^Итоговая стоимость · Mazda 6 ·/ });
+    total.focus();
+    await userEvent.keyboard(key);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Mazda 6' }));
+    expect(dialog.getByRole('heading', { name: 'Цена и торг' })).toBeVisible();
+    expect(dialog.getByRole('textbox', { name: 'Цена после переговоров, ₽' })).toHaveFocus();
+    await userEvent.click(dialog.getByRole('button', { name: 'Закрыть диалог' }));
+    expect(disclosure).toHaveAttribute('aria-expanded', String(expanded));
+    expect(!!table.queryByRole('row', { name: /^Целевая стоимость/ })).toBe(expanded);
+  },
+);
+
+it.each([
+  [/Mazda 6 · 890\s000/, '10 000 ₽ ниже целевой стоимости', 'below', false],
+  [/Toyota Camry · 1\s000\s000/, '100 000 ₽ выше целевой стоимости', 'above', false],
+  [/Toyota RAV4 · 1\s000\s000/, '100 000 ₽ выше целевой стоимости', 'above', true],
+  [/Mazda 6 · 900\s000/, 'Совпадает с целевой стоимостью', 'neutral', false],
+  [/Toyota Camry · 220\s000/, 'Нет положительной целевой стоимости', 'neutral', false],
+] as const)('shows the offer status for %s', async (name, message, direction, provisional) => {
+  const demo = { ...config, scenario: 'economy' } as const;
+  server.use(...mvpHandlers(demo, localStorage, undefined, 0));
+  render(<App config={demo} />);
+  const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
+  fireEvent.click(table.getByRole('button', { name }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(
+    dialog.getByRole('heading', {
+      name: provisional ? 'Предварительная оценка предложения' : 'Оценка предложения',
+    }),
+  ).toBeVisible();
+  expect(dialog.getByText(message)).toHaveAttribute('data-direction', direction);
+  if (message === 'Нет положительной целевой стоимости')
+    expect(dialog.getByText('Целевая стоимость').parentElement).toHaveTextContent('—');
 });
 
 it('keeps the disclosure state and updates the expense summary and comparison total after a save', async () => {
@@ -508,7 +554,7 @@ it('opens provisional negotiation from the table, saves zero discount and remove
   const modal = within(await screen.findByRole('dialog', { name: 'Toyota Camry' }));
   const input = modal.getByLabelText('Цена после переговоров, ₽');
   await waitFor(() => expect(input).toHaveFocus());
-  expect(modal.getByText('Предварительная целевая цена')).toBeVisible();
+  expect(modal.getByText('Предварительная целевая стоимость')).toBeVisible();
   expect(modal.getByRole('heading', { name: 'Предварительная оценка предложения' })).toBeVisible();
   expect(modal.getByRole('button', { name: '1 расход без суммы' })).toBeVisible();
   fireEvent.change(input, { target: { value: '2300001' } });
@@ -552,7 +598,13 @@ it.each(['revision_conflict', 'replay_invalidated'])(
     );
     const input = modal.getByLabelText('Цена после переговоров, ₽');
     const current = demoCars('seeded');
-    const newest = { ...current[0]!, revision: current[0]!.revision + 1 };
+    const original = current[0]!;
+    const newest = {
+      ...original,
+      revision: original.revision + 1,
+      negotiation: { negotiated_price: 2260000, seller_discount: 40000 },
+      economy: { ...original.economy, purchase_price: 2260000, target_price_gap: -53000 },
+    };
     let refreshes = 0;
     const attempts: Array<[string | null, string | null, unknown]> = [];
     server.use(
@@ -588,6 +640,10 @@ it.each(['revision_conflict', 'replay_invalidated'])(
       ),
     ).toBeVisible();
     expect(input).toHaveValue('2280000');
+    expect(modal.getByText(/Скидка продавца 20\s000 ₽ \(по черновику\)/)).toBeVisible();
+    expect(modal.getByText('По сохранённой цене').parentElement).toHaveTextContent(
+      /53\s000 ₽ ниже целевой стоимости/,
+    );
     expect(attempts).toHaveLength(1);
     expect(refreshes).toBeGreaterThan(0);
     fireEvent.click(modal.getByRole('button', { name: 'Сохранить' }));

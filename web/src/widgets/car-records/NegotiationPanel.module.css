@@ -125,11 +125,19 @@
   margin: 0;
   font-weight: 700;
 }
+.assessmentBasis {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--dp-color-semantic-text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
 .assessment[data-direction='above'] {
   background: var(--dp-color-semantic-status-error-surface);
 }
 .assessment[data-direction='below'] {
-  background: var(--dp-color-semantic-status-info-surface);
+  background: var(--dp-color-semantic-status-success-surface);
 }
 
 @media (max-width: 900px) {

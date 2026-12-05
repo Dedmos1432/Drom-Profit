@@ -543,43 +543,48 @@ export function ComparisonTable({
             )}
           {row(
             'Итоговая стоимость',
-            ({ economy }) => (
-              <>
-                <div className={styles.total}>
-                  <div>
-                    <strong>
-                      <WrapMoney
-                        text={
-                          economy.comparison_total < 0
-                            ? signedRubles(economy.comparison_total)
-                            : rubles(economy.comparison_total)
-                        }
-                      />
-                    </strong>
-                    <Unpriced count={economy.unpriced_expense_count} />
-                  </div>
-                  <div className={styles.tagStack}>
-                    {economy.red_tag_amount > 0 && (
-                      <Badge tone="danger">
-                        <WrapMoney text={'+' + rubles(economy.red_tag_amount)} />
-                      </Badge>
-                    )}
-                    {economy.green_tag_amount > 0 && (
-                      <span className={styles.greenAmount} title="Ценность преимуществ">
-                        <Badge tone="positive">
-                          <WrapMoney text={'−' + rubles(economy.green_tag_amount)} />
+            (car) => {
+              const { economy } = car;
+              const amount =
+                economy.comparison_total < 0
+                  ? signedRubles(economy.comparison_total)
+                  : rubles(economy.comparison_total);
+              return (
+                <>
+                  <div className={styles.total}>
+                    <div>
+                      <Action
+                        className={styles.totalAction}
+                        label={`Итоговая стоимость · ${carName(car)} · ${amount}`}
+                        onClick={() => open(car, { section: 'negotiation', item: 'price' })}
+                      >
+                        <WrapMoney text={amount} />
+                      </Action>
+                      <Unpriced count={economy.unpriced_expense_count} />
+                    </div>
+                    <div className={styles.tagStack}>
+                      {economy.red_tag_amount > 0 && (
+                        <Badge tone="danger">
+                          <WrapMoney text={'+' + rubles(economy.red_tag_amount)} />
                         </Badge>
-                      </span>
-                    )}
+                      )}
+                      {economy.green_tag_amount > 0 && (
+                        <span className={styles.greenAmount} title="Ценность преимуществ">
+                          <Badge tone="positive">
+                            <WrapMoney text={'−' + rubles(economy.green_tag_amount)} />
+                          </Badge>
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-                {economy.comparison_total < 0 && (
-                  <p className={styles.caption}>
-                    Персональная ценность преимуществ превышает затраты на приобретение
-                  </p>
-                )}
-              </>
-            ),
+                  {economy.comparison_total < 0 && (
+                    <p className={styles.caption}>
+                      Персональная ценность преимуществ превышает затраты на приобретение
+                    </p>
+                  )}
+                </>
+              );
+            },
             { block: 'economy' },
           )}
           {expanded.economy && (
@@ -664,7 +669,7 @@ export function ComparisonTable({
                 bold: true,
               })}
               {row(
-                'Целевая цена покупки',
+                'Целевая стоимость',
                 (car) => (
                   <Action
                     className={styles.economicValue}
@@ -683,7 +688,7 @@ export function ComparisonTable({
                 { detail: true, priceDetail: true, emphasis: true },
               )}
               {row(
-                'Разница с целевой ценой',
+                'Разница с целевой стоимостью',
                 (car) => {
                   const { gap, direction } = offerAssessment(car);
                   return (

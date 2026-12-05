@@ -78,8 +78,9 @@ export function NegotiationPanel({
     : undefined;
   const fieldMessage = serverFieldError ? fieldError(serverFieldError) : error;
   const canSave = !busy && dirty && !fieldMessage && price !== null && price !== saved;
-  const displayedDiscount = dirty
-    ? error || price === null
+  const previewDiscount = dirty && price !== saved;
+  const displayedDiscount = previewDiscount
+    ? fieldMessage || price === null
       ? null
       : listingPrice - price
     : discount;
@@ -145,6 +146,7 @@ export function NegotiationPanel({
           <div className={styles.result}>
             <span>
               Скидка продавца {displayedDiscount === null ? '—' : rubles(displayedDiscount)}
+              {previewDiscount && displayedDiscount !== null && ' (по черновику)'}
             </span>
             {saved !== null && (
               <button
@@ -161,7 +163,7 @@ export function NegotiationPanel({
       </section>
       <section className={styles.column}>
         <div>
-          <h3>Расчёт целевой цены</h3>
+          <h3>Расчёт целевой стоимости</h3>
           <div className={styles.calculation}>
             <div className={styles.factors}>
               <div>
@@ -196,7 +198,7 @@ export function NegotiationPanel({
                 >
                   {unpricedExpenses(economy.unpriced_expense_count)}
                 </button>
-                <p>Целевая цена может измениться после уточнения расходов</p>
+                <p>Целевая стоимость может измениться после уточнения расходов</p>
               </div>
             )}
             <div ref={target} tabIndex={-1} className={styles.target}>
@@ -215,6 +217,11 @@ export function NegotiationPanel({
             className={styles.assessment}
             data-direction={gap === null || gap === 0 ? 'neutral' : gap > 0 ? 'above' : 'below'}
           >
+            {previewDiscount && gap !== null && (
+              <span className={styles.assessmentBasis}>
+                {saved === null ? 'По цене объявления' : 'По сохранённой цене'}
+              </span>
+            )}
             {directionText}
           </p>
         </div>
