@@ -110,7 +110,8 @@ it('switches the visual header when the photo boundary crosses the viewport', as
     const region = await screen.findByRole('region', { name: 'Таблица сравнения' });
     const viewport = region.parentElement!;
     const compactHeader = region.previousElementSibling!;
-    const fullHeader = screen.getByRole('link', { name: 'Toyota Camry' }).closest('th')!;
+    const fullLink = screen.getByRole('link', { name: 'Toyota Camry' });
+    const fullHeader = fullLink.closest('th')!;
     const changePhotoPosition = (bottom: number) =>
       act(() =>
         notify([{ boundingClientRect: { bottom } } as IntersectionObserverEntry], observer),
@@ -118,18 +119,28 @@ it('switches the visual header when the photo boundary crosses the viewport', as
 
     expect(observe).toHaveBeenCalledWith(compactHeader.previousElementSibling);
     expect(viewport).toHaveAttribute('data-compact', 'false');
+    expect(compactHeader).toHaveAttribute('inert');
+    expect(fullHeader).toHaveTextContent(/2\s300\s000 ₽/);
     expect(fullHeader).toHaveTextContent(/Рыночная оценка/);
     expect(within(fullHeader).getByRole('button', { name: 'Удалить Toyota Camry' })).toBeVisible();
     expect(within(fullHeader).getByRole('button', { name: /^20\d{2}$/ })).toBeVisible();
 
     changePhotoPosition(-1);
     expect(viewport).toHaveAttribute('data-compact', 'true');
-    expect(compactHeader).toHaveAttribute('aria-hidden', 'true');
-    expect(compactHeader).toHaveTextContent(/Toyota Camry.*2\s300\s000 ₽/);
-    expect(compactHeader.querySelector('img, [data-photo-placeholder], button, a')).toBeNull();
+    expect(compactHeader).toHaveAttribute('aria-hidden', 'false');
+    expect(compactHeader).not.toHaveAttribute('inert');
+    expect(compactHeader).toHaveTextContent(/^Toyota Camry$/);
+    expect(compactHeader.querySelector('img, [data-photo-placeholder], button')).toBeNull();
+    const compactLink = within(compactHeader as HTMLElement).getByRole('link', {
+      name: 'Toyota Camry',
+    });
+    expect(compactLink).toHaveAttribute('href', fullLink.getAttribute('href'));
+    expect(compactLink).toHaveAttribute('target', '_blank');
+    expect(compactLink).toHaveAttribute('rel', 'noopener noreferrer');
 
     changePhotoPosition(1);
     expect(viewport).toHaveAttribute('data-compact', 'false');
+    expect(compactHeader).toHaveAttribute('inert');
     expect(screen.getByRole('link', { name: 'Toyota Camry' }).closest('th')).toBe(fullHeader);
     app.unmount();
     expect(disconnect).toHaveBeenCalledOnce();

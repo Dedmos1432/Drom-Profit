@@ -204,6 +204,7 @@ function ComparisonViewport({
   const [compact, setCompact] = useState(false);
   const photoEndRef = useRef<HTMLDivElement>(null);
   const compactScrollRef = useRef<HTMLDivElement>(null);
+  const cornerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const marker = photoEndRef.current;
@@ -259,14 +260,31 @@ function ComparisonViewport({
       }
     >
       <div ref={photoEndRef} className={styles.photoEnd} aria-hidden="true" />
-      <div className={styles.compact} aria-hidden="true">
-        <div ref={compactScrollRef} className={styles.compactScroll}>
+      <div className={styles.compact} aria-hidden={!compact} inert={!compact}>
+        <div
+          ref={compactScrollRef}
+          className={styles.compactScroll}
+          onScroll={(event) => {
+            if (scrollRef.current) scrollRef.current.scrollLeft = event.currentTarget.scrollLeft;
+          }}
+          onFocus={(event) => {
+            if (!cornerRef.current || !event.target.matches(':focus-visible')) return;
+
+            const viewport = event.currentTarget;
+            const cornerRight = cornerRef.current.getBoundingClientRect().right;
+            const link = event.target.getBoundingClientRect();
+            const viewportRight = viewport.getBoundingClientRect().right;
+            if (link.left < cornerRight || link.right > viewportRight)
+              viewport.scrollLeft += link.left - cornerRight;
+          }}
+        >
           <div className={styles.compactGrid}>
-            <div className={styles.corner} />
+            <div ref={cornerRef} className={styles.corner} />
             {cars.map((car) => (
               <div key={car.id} className={styles.compactCar}>
-                <span>{carName(car)}</span>
-                <span>{rubles(car.economy.listing_price)}</span>
+                <OutLink href={car.listing.listing_url} className={styles.name}>
+                  {carName(car)}
+                </OutLink>
               </div>
             ))}
           </div>
@@ -372,7 +390,13 @@ export function ComparisonTable({
           <tr>
             <th scope="col" aria-label="Параметр" />
             {cars.map((car) => (
-              <th scope="col" key={car.id} data-car-id={car.id} tabIndex={-1}>
+              <th
+                scope="col"
+                key={car.id}
+                aria-label={carName(car)}
+                data-car-id={car.id}
+                tabIndex={-1}
+              >
                 <div className={styles.vehicleHead}>
                   <VehiclePhoto value={car.listing.image_url} className={styles.photo} />
                   <IconButton
