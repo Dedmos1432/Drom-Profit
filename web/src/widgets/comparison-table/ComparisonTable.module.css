@@ -180,12 +180,6 @@
   font-weight: 400;
 }
 
-.headerPrices {
-  grid-column: 1 / -1;
-  display: grid;
-  margin-block-start: 4px;
-}
-
 .tool {
   min-width: 24px;
   width: 24px;

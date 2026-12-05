@@ -41,8 +41,10 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
   expect(intro).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
   await waitFor(() => expect(field).toHaveFocus());
-  await add(990000003);
-  expect(await screen.findByRole('link', { name: 'Kia Optima' })).toBeVisible();
+  await add(990000002);
+  const secondLink = await screen.findByRole('link', { name: 'Mazda 6' });
+  expect(secondLink).toBeVisible();
+  expect(secondLink.closest('th')).not.toHaveTextContent(/₽|Рыночная оценка/);
   expect(fill()).toBe('1');
   expect(viewport.style.getPropertyValue('--car-count')).toBe('2');
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
@@ -55,6 +57,13 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
     await userEvent.keyboard('[Space]');
     expect(control).toHaveAttribute('aria-expanded', 'true');
   }
+  const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
+  expect(table.getByRole('row', { name: /^Цена объявления/ })).toHaveTextContent(
+    /2\s300\s000 ₽.*1\s450\s000 ₽/,
+  );
+  expect(table.getByRole('row', { name: /^Рыночная оценка Дрома/ })).toHaveTextContent(
+    /Нет данных.*1\s460\s000 ₽/,
+  );
   expect(screen.getAllByText('Нет заметок')).toHaveLength(2);
   await userEvent.click(notes);
   expect(notes).toHaveAttribute('aria-expanded', 'false');
@@ -120,10 +129,12 @@ it('switches the visual header when the photo boundary crosses the viewport', as
     expect(observe).toHaveBeenCalledWith(compactHeader.previousElementSibling);
     expect(viewport).toHaveAttribute('data-compact', 'false');
     expect(compactHeader).toHaveAttribute('inert');
-    expect(fullHeader).toHaveTextContent(/2\s300\s000 ₽/);
-    expect(fullHeader).toHaveTextContent(/Рыночная оценка/);
-    expect(within(fullHeader).getByRole('button', { name: 'Удалить Toyota Camry' })).toBeVisible();
-    expect(within(fullHeader).getByRole('button', { name: /^20\d{2}$/ })).toBeVisible();
+    expect(fullHeader).not.toHaveTextContent(/₽|Рыночная оценка/);
+    const card = within(fullHeader);
+    expect(card.getByRole('img', { name: 'Нет фотографии' })).toBeVisible();
+    expect(card.getByRole('button', { name: 'Удалить Toyota Camry' })).toBeVisible();
+    expect(card.getByRole('button', { name: '2018' })).toBeVisible();
+    expect(card.getByRole('button', { name: 'Владивосток' })).toBeVisible();
 
     changePhotoPosition(-1);
     expect(viewport).toHaveAttribute('data-compact', 'true');

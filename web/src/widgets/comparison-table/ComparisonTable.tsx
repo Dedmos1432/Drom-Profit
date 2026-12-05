@@ -435,15 +435,6 @@ export function ComparisonTable({
                       <span className={styles.caption}>Год и город не указаны</span>
                     )}
                   </div>
-                  <div className={styles.headerPrices}>
-                    <strong>{rubles(car.economy.listing_price)}</strong>
-                    <span className={styles.caption}>
-                      Рыночная оценка:{' '}
-                      {car.listing.market_valuation === null
-                        ? 'нет данных'
-                        : rubles(car.listing.market_valuation)}
-                    </span>
-                  </div>
                 </div>
               </th>
             ))}
