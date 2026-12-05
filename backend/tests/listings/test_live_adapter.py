@@ -11,11 +11,13 @@ from app.errors import APIError
 from app.main import create_app
 from app.redis_connection import RedisSettings
 from app.services.egress import EgressCoordinator, Policy
-from app.services.listing_cache import ListingCache
+from app.services.listing_cache import ListingCache, utc
+from app.services.listings.http_worker import guarded_get_html
 from app.services.listings.live_adapter import LiveImportAdapter
 
+from core_http_helpers import command
 from test_listings_http_worker import worker
-from test_live_parser_v1 import HOSTS, HYBRID, fixture, rated_hybrid
+from test_live_parser_v1 import HOSTS, HYBRID, fixture, parser, rated_hybrid
 
 
 @pytest.fixture
@@ -52,7 +54,7 @@ def live_env(monkeypatch, live_gate):
     monkeypatch.setenv("DROM_LISTING_EGRESS_SCOPE", live_gate.policy.scope)
     monkeypatch.setenv("DROM_LISTING_EGRESS_GENERATION", live_gate.policy.generation)
     monkeypatch.setenv("DROM_LISTINGS_DESCRIPTION_ALLOWED", "yes")
-    monkeypatch.setenv("DROM_LISTINGS_PHOTO_HOSTS", "s12.auto.drom.ru")
+    monkeypatch.setenv("DROM_LISTINGS_PHOTO_HOSTS", "s12.auto.drom.ru,s31.auto.drom.ru")
     monkeypatch.setenv("DROM_LISTINGS_MAX_REDIRECTS", "1")
     return live_gate
 
@@ -68,6 +70,7 @@ def post_import(client, owner=None, key=None, url=HYBRID):
 
 def test_live_route_imports_through_core_then_uses_cache_for_other_owner(monkeypatch, db_url, live_env):
     seed(live_env)
+    monkeypatch.delenv("DROM_LISTING_CACHE_TTL_SECONDS", raising=False)
     redirect = HYBRID.replace("/example-city/", "/")
     body = rated_hybrid().replace(HYBRID, redirect).replace("photo.example.org", "s12.auto.drom.ru").encode()
     worker(monkeypatch, [(302, {"location": redirect}), (200, {"content-type": "text/html"})], body)
@@ -92,7 +95,7 @@ def test_live_route_imports_through_core_then_uses_cache_for_other_owner(monkeyp
         listing = created.json()["listing"]
         assert listing["listing_url"] == HYBRID
         assert listing["image_url"] == "https://s12.auto.drom.ru/first.jpg"
-        assert listing["image_urls"][0] == listing["image_url"]
+        assert listing["image_urls"] == [listing["image_url"]]
         assert listing["characteristics"]["engine_volume_l"] == 1.835
         assert listing["market_valuation"] == 1300000
         assert listing["description_status"] == "available"
@@ -103,11 +106,25 @@ def test_live_route_imports_through_core_then_uses_cache_for_other_owner(monkeyp
         duplicate = post_import(client, owner)
         assert duplicate.status_code == 409 and duplicate.json()["code"] == "duplicate_listing"
 
+        cache = adapter.coordinator.cache
+        target = adapter.canonicalize(HYBRID)
+        cache_key = cache.key(target)
+        record = cache.client.get(cache_key)
+        envelope = json.loads(record)
+        assert envelope["payload"] == listing
+        assert (utc(envelope["expires_at"]) - utc(envelope["cached_at"])).total_seconds() == 1800
+        before_ttl = cache.client.pttl(cache_key)
+        assert 0 < before_ttl <= 1_800_000
+        authority = state(live_env)
+
         worker(monkeypatch, [(-1, {})])
         another = post_import(client)
         assert another.status_code == 201
         assert another.json()["listing"] == listing
         assert len(starts) == 2
+        assert state(live_env) == authority
+        assert 0 < cache.client.pttl(cache_key) <= before_ttl
+        assert cache.client.get(cache_key) == record
 
     monkeypatch.delenv("DROM_LISTINGS_DESCRIPTION_ALLOWED")
     monkeypatch.delenv("DROM_LISTINGS_PHOTO_HOSTS")
@@ -120,12 +137,83 @@ def test_live_route_imports_through_core_then_uses_cache_for_other_owner(monkeyp
         assert restricted_listing["image_url"] is None and restricted_listing["image_urls"] == []
 
 
+def test_legacy_gallery_cache_hit_expires_without_changing_saved_cards(monkeypatch, db_url, live_env):
+    seed(live_env)
+    monkeypatch.setenv("DROM_LISTING_CACHE_TTL_SECONDS", "3")
+    old_cdn = "https://photo.example.org/old-cover.jpg"
+    first_approved = "https://s31.auto.drom.ru/main.jpg"
+    gallery = [old_cdn, "https://s12.auto.drom.ru/skip.jpg?token=synthetic", first_approved,
+               "https://s12.auto.drom.ru/extra.jpg"]
+    old_parser = parser(fixture("hybrid"))
+    target = old_parser.canonicalize(HYBRID)
+    legacy_snapshot = old_parser.fetch_normalized(target)["listing"] | {
+        "image_url": old_cdn, "image_urls": gallery,
+    }
+
+    def no_fetch(*args):
+        pytest.fail("A valid legacy Redis snapshot reached the transport")
+
+    monkeypatch.setattr("app.services.listings.live_adapter.guarded_get_html", no_fetch)
+    with TestClient(create_app(db_url)) as client:
+        adapter = client.app.state.parser
+        cache = adapter.coordinator.cache
+        key = cache.key(target)
+        first = "Bearer " + client.post("/api/session").json()["token"]
+        second = "Bearer " + client.post("/api/session").json()["token"]
+        raw, expires = cache.encode(target, legacy_snapshot, cache.client.time())
+        assert cache.client.set(key, raw, pxat=expires)
+        authority = state(live_env)
+
+        # Create a saved card as it was before the new photo policy.
+        with monkeypatch.context() as legacy:
+            legacy.setattr(adapter, "snapshot", cache.get)
+            old_response = post_import(client, first)
+        assert old_response.status_code == 201, old_response.text
+        old_card = old_response.json()
+        assert old_card["listing"]["image_urls"] == gallery
+        note = command(client, {"Authorization": first}, old_card, "POST", "/notes",
+                       {"title": None, "text": "Локальная заметка первого владельца"})
+        assert note.status_code == 201, note.text
+        old_card = note.json()
+
+        hit = post_import(client, second)
+        assert hit.status_code == 201, hit.text
+        assert hit.json()["listing"]["image_urls"] == [first_approved]
+        assert hit.json()["listing"]["image_url"] == first_approved
+        assert hit.json()["notes"] == []
+        assert client.get("/api/cars/" + old_card["id"], headers={"Authorization": second}).status_code == 404
+        assert cache.client.get(key) == raw
+        assert state(live_env) == authority
+
+        deadline = monotonic() + 5
+        while cache.client.pttl(key) > 0 and monotonic() < deadline:
+            sleep(0.01)
+        assert cache.client.pttl(key) == -2
+        assert state(live_env) == authority
+        assert client.get("/api/cars/" + old_card["id"], headers={"Authorization": first}).json() == old_card
+        assert client.get("/api/cars/" + hit.json()["id"], headers={"Authorization": second}).json() == hit.json()
+
+        body = fixture("hybrid").replace("photo.example.org", "s12.auto.drom.ru").encode()
+        with monkeypatch.context() as after_expiry:
+            # Restore the guarded worker and stub its HTTP connection.
+            after_expiry.setattr("app.services.listings.live_adapter.guarded_get_html", guarded_get_html)
+            worker(after_expiry, [(200, {"content-type": "text/html"})], body)
+            fresh = post_import(client)
+        assert fresh.status_code == 201, fresh.text
+        assert fresh.json()["listing"]["image_urls"] == ["https://s12.auto.drom.ru/first.jpg"]
+        assert fresh.json()["notes"] == []
+        assert state(live_env)["next_start"] > authority["next_start"]
+        assert json.loads(cache.client.get(key))["payload"] == fresh.json()["listing"]
+
+
 @pytest.mark.parametrize(("setting", "value"), [
     ("DROM_LISTINGS_ACCESS_APPROVED", "no"),
     ("DROM_LISTINGS_HOSTS", "*.drom.ru"),
     ("DROM_LISTING_EGRESS_GENERATION", ""),
     ("DROM_LISTINGS_MAX_REDIRECTS", "4"),
     ("DROM_LISTINGS_PHOTO_HOSTS", "unknown.example"),
+    ("DROM_LISTINGS_PHOTO_HOSTS", "other.auto.drom.ru"),
+    ("DROM_LISTINGS_PHOTO_HOSTS", "*.auto.drom.ru"),
 ])
 def test_invalid_live_config_preserves_api_without_transport(monkeypatch, db_url, live_env, setting, value):
     monkeypatch.setenv(setting, value)

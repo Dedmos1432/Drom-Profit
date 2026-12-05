@@ -11,6 +11,9 @@ from ..demo_adapter import CANONICAL_FAILURES, checked_snapshot, raise_failure
 from ..egress import EgressCoordinator, Policy
 
 
+_PHOTO_CDN_HOSTS = frozenset(("s12.auto.drom.ru", "s31.auto.drom.ru"))
+
+
 class LiveImportAdapter:
     def __init__(
         self, coordinator: EgressCoordinator, hosts: HostAllowlist, *,
@@ -46,8 +49,8 @@ class LiveImportAdapter:
         max_redirects = environ.get("DROM_LISTINGS_MAX_REDIRECTS", "3")
         if max_redirects not in {"0", "1", "2", "3"}:
             raise ValueError("Invalid live redirect limit")
-        if photos and any(not host.endswith(".drom.ru") for host in photos.entries):
-            raise ValueError("Expected exact Drom photo hosts")
+        if photos and not _PHOTO_CDN_HOSTS.issuperset(photos.entries):
+            raise ValueError("Expected approved Drom photo CDN hosts")
         return cls(
             EgressCoordinator(cache, policy), hosts,
             redirects=redirects.entries if redirects else (),
@@ -75,13 +78,14 @@ class LiveImportAdapter:
             return checked_snapshot(target, parser.fetch_normalized(target))
 
         snapshot = self.coordinator.snapshot(target, fetch)
+        # Older cache entries may contain multiple photos or use a broader policy.
         photos = []
         if self.photo_hosts is not None:
             for image in snapshot["image_urls"]:
                 parts = urlsplit(image)
                 if parts.hostname in self.photo_hosts and not parts.query:
                     photos.append(image)
-        # Cache entries may outlive a deployment with a broader media policy.
+                    break
         result = snapshot | {"image_urls": photos, "image_url": next(iter(photos), None)}
         if not self.description_allowed:
             result.update(description_status="unavailable", description=None)

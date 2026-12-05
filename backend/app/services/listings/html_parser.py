@@ -4,6 +4,7 @@ import json
 import re
 from collections import deque
 from decimal import Decimal, DecimalException
+from functools import partial
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin, urlsplit
@@ -269,24 +270,38 @@ def _offer_price(offer: dict[str, Any]) -> tuple[Any, bool]:
     return raw_price, False
 
 
+def _accepted_image(value: Any, page_url: str | None, *, allowed: HostAllowlist | None) -> str | None:
+    url = https_url(value, page_url=page_url)
+    if url is not None and allowed is not None:
+        parts = urlsplit(url)
+        if parts.hostname not in allowed or parts.query:
+            return None
+    return url
+
+
 def _image_urls(
     images: Any, og_images: list[str], page_url: str | None, *, allowed: HostAllowlist | None = None,
+    primary_only: bool = False,
 ) -> tuple[str, ...]:
     """Валидные снимки в исходном порядке, с og:image как запасным источником."""
-    candidates: list[Any] = []
-    for image in images if isinstance(images, list) else [images]:
-        if isinstance(image, dict):
-            candidates.extend((image.get("url"), image.get("contentUrl")))
-        else:
-            candidates.append(image)
+    def candidates():
+        for image in images if isinstance(images, list) else [images]:
+            if isinstance(image, dict):
+                yield image.get("url")
+                yield image.get("contentUrl")
+            else:
+                yield image
+
     def accepted(items):
         for item in items:
-            if url := https_url(item, page_url=page_url):
-                parts = urlsplit(url)
-                if allowed is None or (parts.hostname in allowed and not parts.query):
-                    yield url
+            if url := _accepted_image(item, page_url, allowed=allowed):
+                yield url
 
-    return tuple(dict.fromkeys(accepted(candidates))) or tuple(dict.fromkeys(accepted(og_images)))
+    structured, metadata = accepted(candidates()), accepted(og_images)
+    if primary_only:
+        first = next(structured, None) or next(metadata, None)
+        return (first,) if first else ()
+    return tuple(dict.fromkeys(structured)) or tuple(dict.fromkeys(metadata))
 
 
 def _city(item: dict[str, Any], offer: dict[str, Any]) -> Any:
@@ -390,7 +405,12 @@ def extract_listing_fields(
     if strict and any(marker in headings for marker in _UNAVAILABLE_TITLES):
         raise ListingImportError("listing_unavailable", "объявление снято с продажи")
 
-    markup = DromPageMarkup(description_allowed=description_allowed)
+    page_url = target.canonical if target else None
+    primary_image = (
+        partial(_accepted_image, page_url=page_url, allowed=photo_hosts)
+        if strict and photo_hosts is not None else None
+    )
+    markup = DromPageMarkup(description_allowed=description_allowed, primary_image=primary_image)
     if target is not None and collector.page_urls:
         identities = [_identity({"url": url}, target) for url in collector.page_urls]
         if not all(identity is True for identity in identities):
@@ -432,12 +452,12 @@ def extract_listing_fields(
             invalid_price = True
     engine = _first(vehicle.get("vehicleEngine"))
     engine = engine if isinstance(engine, dict) else {}
-    page_url = target.canonical if target else None
     images = ()
-    if not strict or photo_hosts is not None:
-        images = _image_urls(markup.images, [], page_url, allowed=photo_hosts) or _image_urls(
+    if not strict or primary_image is not None:
+        gallery = tuple(markup.images) if strict else _image_urls(markup.images, [], page_url, allowed=photo_hosts)
+        images = gallery or _image_urls(
             vehicle.get("image"), collector.og_images if not strict or collector.page_urls else [],
-            page_url, allowed=photo_hosts,
+            page_url, allowed=photo_hosts, primary_only=strict,
         )
     fuel, _, volume = (markup.value("engine") or "").partition(",")
     if strict:

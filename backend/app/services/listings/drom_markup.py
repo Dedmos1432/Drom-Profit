@@ -1,5 +1,6 @@
 """Visible fields and gallery scoped to the matching Drom bulletin page."""
 
+from collections.abc import Callable
 from html.parser import HTMLParser
 
 from .normalize import clean_text
@@ -20,9 +21,13 @@ _SPEC_FIELDS = {
 
 
 class DromPageMarkup(HTMLParser):
-    def __init__(self, *, description_allowed: bool = False) -> None:
+    def __init__(
+        self, *, description_allowed: bool = False,
+        primary_image: Callable[[str], str | None] | None = None,
+    ) -> None:
         super().__init__(convert_charrefs=True)
         self._images: list[str] = []
+        self._primary_image = primary_image
         self._galleries_seen = self._tables_seen = 0
         self._values: dict[str, set[str]] = {}
         self._specs = self._description = self._city = self._gallery = 0
@@ -61,7 +66,11 @@ class DromPageMarkup(HTMLParser):
         if tag == "a" and self._gallery and values.get("data-ga-stats-name") == "gallery-thumbnail":
             href = values.get("href")
             if href:
-                self._images.append(href)
+                if self._primary_image is None:
+                    self._images.append(href)
+                elif self._galleries_seen == 1 and not self._images:
+                    if image := self._primary_image(href):
+                        self._images.append(image)
 
         if self._capture:
             if self._capture[1] == "seller" and not self._hidden and tag in {"br", "p", "div", "li"}:

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft4Validator, FormatChecker
 
+from app.services.listings import html_parser
 from app.services.listings.live_parser import LiveParser
 from app.services.listings.safe_http import HttpResponse
 from app.services.listings.urls import HostAllowlist, validate_live_url
@@ -45,7 +46,7 @@ def test_hybrid_with_all_supported_characteristics():
     assert target["canonical_url"] == HYBRID
     envelope = module.fetch_normalized(target)
     validate("NormalizeResult", envelope)
-    expected_photos = ["https://photo.example.org/first.jpg", "https://photo.example.org/second.jpg"]
+    expected_photos = ["https://photo.example.org/first.jpg"]
     listing = envelope["listing"]
     assert listing["price"] == 1_200_000
     assert listing["brand"] == "Example" and listing["model"] == "Hybrid"
@@ -61,6 +62,54 @@ def test_hybrid_with_all_supported_characteristics():
         "fuel_type": "бензин, гибрид", "engine_volume_l": 1.835, "power_hp": 115,
         "transmission": "вариатор", "drive_type": "передний",
     }
+
+
+@pytest.mark.parametrize(("source", "expected"), [
+    ("gallery", "first.jpg"),
+    ("json_ld", "search.jpg"),
+    ("og", "social.jpg"),
+])
+def test_primary_photo_keeps_priority_skips_invalid_urls_and_stops_validation(monkeypatch, source, expected):
+    html = fixture("hybrid").replace(
+        "</head>", '<meta property="og:image" content="https://photo.example.org/social.jpg">'
+        '<meta property="og:image" content="https://photo.example.org/social-later.jpg"></head>',
+    ).replace(
+        '"image": ["https://photo.example.org/search.jpg"],',
+        '"image": [{"url":"https://photo.example.org/private.jpg?token=synthetic",'
+        '"contentUrl":"https://photo.example.org/search.jpg"}, "https://photo.example.org/search-later.jpg"],',
+    )
+    if source != "gallery":
+        # A second gallery makes the visible gallery ambiguous, as before.
+        html = html.replace("</body>", '<div data-ftid="bull-page_bull-gallery_thumbnails"></div></body>')
+    if source == "og":
+        html = html.replace("https://photo.example.org/search", "https://photo.example.org.evil.test/search")
+    else:
+        html = html.replace(
+            'href="https://off-policy.example.org/ignore.jpg"',
+            'href="https://user@photo.example.org/ignore.jpg"',
+        ).replace(
+            '<a data-ga-stats-name="gallery-thumbnail" href="https://photo.example.org/first.jpg">',
+            '<a data-ga-stats-name="gallery-thumbnail" href="https://photo.example.org:443/port.jpg"></a>'
+            '<a data-ga-stats-name="gallery-thumbnail" href="https://photo.example.org/signed.jpg?x=y"></a>'
+            '<a data-ga-stats-name="gallery-thumbnail" href="https://photo.example.org/first.jpg">',
+        )
+
+    validated = []
+    normalize = html_parser.https_url
+
+    def track(value, **kwargs):
+        validated.append(value)
+        return normalize(value, **kwargs)
+
+    monkeypatch.setattr(html_parser, "https_url", track)
+    module = parser(html)
+    listing = module.fetch_normalized(module.canonicalize(HYBRID))["listing"]
+    assert listing["image_url"] == f"https://photo.example.org/{expected}"
+    assert listing["image_urls"] == [listing["image_url"]]
+    assert validated[-1] == listing["image_url"]
+    assert "https://photo.example.org/second.jpg" not in validated
+    assert "https://photo.example.org/search-later.jpg" not in validated
+    assert "https://photo.example.org/social-later.jpg" not in validated
 
 
 def test_sparse_electric_cp1251_ignores_second_car_and_preserves_zero():

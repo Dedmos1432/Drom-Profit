@@ -7,7 +7,6 @@ from decimal import Decimal
 
 from pydantic import ValidationError
 
-from ...formats import IMAGE_COUNT_LIMIT
 from ...wire import ListingSnapshot, OriginalCharacteristics
 from .contract import CanonicalListing, ImportFailure, SnapshotEnvelope
 from .encoding import declared_charset, decode_html
@@ -80,7 +79,7 @@ def snapshot_from_html(
     if price is None or raw["_price_invalid"]:
         raise ListingImportError("missing_price")
     status, description = seller_text(raw.get("description"), description_allowed)
-    photos = list(raw["image_urls"][:IMAGE_COUNT_LIMIT])
+    photos = list(raw["image_urls"])
     instant = fetched_at if fetched_at is not None else datetime.now(timezone.utc)
     if instant.utcoffset() is None:
         raise ListingImportError("source_invalid_response")
