@@ -11,6 +11,22 @@ Team Lead подтвердил согласование OpenAPI 1.0.0. G1 зак
 
 В интеграционную основу добавлен существующий клиент Android под API 0.3.0. [Перенос и совместимость](docs/ANDROID_INTEGRATION.md)
 
+### Локальный стенд Listing Import
+
+Для ветки `feature/mvp-next-import` поднимите отдельный Compose-проект с собственными томами PostgreSQL и Redis. Начните с Demo. Используйте loopback-порты `8001` для API и `5174` для Web. На новом устройстве создайте локальную конфигурацию заново. Каталог `backend/.local/` исключён из Git. [Запуск стенда и инициализация Redis](backend/app/services/listings/LIVE-STAND.md)
+
+Для локальной обёртки ручного запуска создайте `backend/.local/import-live/access.json`. Пример для согласованного ручного Live-запуска:
+
+```json
+{
+  "access_approved": true,
+  "listing_hosts": ["auto.drom.ru"],
+  "photo_hosts": ["s31.auto.drom.ru"]
+}
+```
+
+До согласования доступа используйте `access_approved: false`. Указывайте только точные согласованные имена хостов. Для штатного Compose сопоставьте `listing_hosts` с `DROM_LISTINGS_HOSTS`, а `photo_hosts` — с `DROM_LISTINGS_PHOTO_HOSTS`. Для локального Web-превью добавьте только соответствующие точные HTTPS origins в `img-src`.
+
 ## Первоначальный MVP · историческая справка
 
 Команды и описания ниже относятся к версии на [исходном commit main](https://github.com/Dedmos1432/Drom-Profit/tree/b75ea2e189cebd70136e8a3031b95155b95f6a99). Для воспроизведения используйте отдельный checkout на этом commit. Указанные ниже сценарии, архитектура, экономика и вычисленные суммы описывают API 0.3.0.
