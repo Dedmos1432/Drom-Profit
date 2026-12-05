@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { demoCars } from '@/mocks/demo';
 import { mvpHandlers } from '@/mocks/mvp-handlers';
 import { App } from './App';
 
@@ -173,17 +174,21 @@ async function openDemoRecords(name = 'Toyota Camry') {
   return screen.findByRole('dialog', { name });
 }
 
-it('enables a changed bargain and updates the total after saving through MSW', async () => {
+it('saves the negotiated purchase price and updates the total through MSW', async () => {
   const widget = await openDemoRecords();
   const editor = within(widget);
   const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
-  await userEvent.click(editor.getByRole('button', { name: 'Преимущества' }));
-  const input = editor.getByRole('textbox', { name: 'Сумма торга, ₽' });
+  await userEvent.click(
+    within(editor.getByRole('navigation', { name: 'Разделы записей' })).getByRole('button', {
+      name: 'Цена и торг',
+    }),
+  );
+  const input = editor.getByRole('textbox', { name: 'Цена после переговоров, ₽' });
   const save = editor.getByRole('button', { name: 'Сохранить' });
   expect(save).toBeDisabled();
   expect(editor.getByRole('button', { name: 'Отмена' })).toBeDisabled();
-  fireEvent.change(input, { target: { value: '20000' } });
-  expect(editor.getByText(/Цена с учётом торга: 2\s280\s000/)).toBeVisible();
+  fireEvent.change(input, { target: { value: '2280000' } });
+  expect(editor.getByText(/Скидка продавца 20\s000/)).toBeVisible();
   expect(save).toBeEnabled();
   expect(editor.getByRole('button', { name: 'Отмена' })).toBeEnabled();
   expect(table.getByText(/2\s237\s000/)).toBeVisible();
@@ -228,10 +233,11 @@ it('opens saved categories in navigation order and operates the disclosures from
   const widget = await openDemoRecords();
   const editor = within(widget);
   const groups = editor.getAllByRole('button', { expanded: true });
-  expect(groups.map((group) => group.textContent?.replace(/\s+/g, ' '))).toEqual([
+  expect(groups.map((group) => group.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
     'Уточнения 4 записи',
+    'Цена и торг',
     'Расходы 4 записи 37 000 ₽',
-    'Преимущества 4 преимущества · Торг 50 000 ₽',
+    'Преимущества 4 преимущества 50 000 ₽',
     'Состояние кузова Проверено 6 из 13 деталей',
     'Тех. состояние 2 недостатка',
     'ДТП 2 происшествия',
@@ -250,10 +256,10 @@ it('opens saved categories in navigation order and operates the disclosures from
   const toggle = editor.getByRole('button', { name: 'Свернуть всё' });
   toggle.focus();
   await userEvent.keyboard('{Enter}');
-  expect(editor.getAllByRole('button', { expanded: false })).toHaveLength(9);
+  expect(editor.getAllByRole('button', { expanded: false })).toHaveLength(groups.length);
   expect(toggle).toHaveAccessibleName('Развернуть всё');
   await userEvent.keyboard('[Space]');
-  expect(editor.getAllByRole('button', { expanded: true })).toHaveLength(9);
+  expect(editor.getAllByRole('button', { expanded: true })).toHaveLength(groups.length);
   expect(controlled).toBeVisible();
 });
 
@@ -492,3 +498,101 @@ it('reports a rejected cached session and creates another only after an explicit
   await userEvent.click(screen.getByRole('button', { name: 'Начать новую сессию' }));
   expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
 });
+
+it('opens provisional negotiation from the table, saves zero discount and removes the overview entry', async () => {
+  renderDemo();
+  const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
+  fireEvent.click(table.getByRole('button', { name: 'Итоговая стоимость' }));
+  const row = table.getByRole('row', { name: /^Цена после переговоров/ });
+  fireEvent.click(within(row).getByRole('button', { name: /2\s250\s000/ }));
+  const modal = within(await screen.findByRole('dialog', { name: 'Toyota Camry' }));
+  const input = modal.getByLabelText('Цена после переговоров, ₽');
+  await waitFor(() => expect(input).toHaveFocus());
+  expect(modal.getByText('Предварительная целевая цена')).toBeVisible();
+  expect(modal.getByRole('heading', { name: 'Предварительная оценка предложения' })).toBeVisible();
+  expect(modal.getByRole('button', { name: '1 расход без суммы' })).toBeVisible();
+  fireEvent.change(input, { target: { value: '2300001' } });
+  expect(modal.getByText('Цена не должна превышать цену объявления')).toBeVisible();
+  const save = modal.getByRole('button', { name: 'Сохранить' });
+  expect(save).toBeDisabled();
+  fireEvent.change(input, { target: { value: '2300000' } });
+  expect(save).toBeEnabled();
+  fireEvent.click(save);
+  await waitFor(() =>
+    expect(within(row).getByRole('button', { name: /2\s300\s000/ })).toBeVisible(),
+  );
+
+  const nav = within(modal.getByRole('navigation'));
+  fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
+  expect(
+    modal.getByRole('button', { name: /Цена после переговоров Скидка продавца 0 ₽/ }),
+  ).toBeVisible();
+  fireEvent.click(nav.getByRole('button', { name: 'Преимущества' }));
+  expect(modal.queryByText('Торг с продавцом')).not.toBeInTheDocument();
+  fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
+  fireEvent.click(
+    modal.getByRole('button', { name: /Цена после переговоров Скидка продавца 0 ₽/ }),
+  );
+  fireEvent.click(modal.getByRole('button', { name: 'Удалить указанную цену' }));
+  await waitFor(() =>
+    expect(modal.queryByRole('button', { name: 'Удалить указанную цену' })).toBeNull(),
+  );
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
+  expect(modal.queryByRole('heading', { name: 'Цена и торг' })).toBeNull();
+  expect(modal.getByRole('heading', { name: /^Преимущества/ })).toBeVisible();
+});
+
+it.each(['revision_conflict', 'replay_invalidated'])(
+  'refreshes on %s and keeps the draft until an explicit new save',
+  async (code) => {
+    const modal = within(await openDemoRecords());
+    fireEvent.click(
+      within(modal.getByRole('navigation')).getByRole('button', { name: 'Цена и торг' }),
+    );
+    const input = modal.getByLabelText('Цена после переговоров, ₽');
+    const current = demoCars('seeded');
+    const newest = { ...current[0]!, revision: current[0]!.revision + 1 };
+    let refreshes = 0;
+    const attempts: Array<[string | null, string | null, unknown]> = [];
+    server.use(
+      http.get(config.baseUrl + '/api/cars', () => {
+        refreshes++;
+        return HttpResponse.json([newest, ...current.slice(1)]);
+      }),
+      http.put(config.baseUrl + '/api/cars/:id/negotiation', async ({ request }) => {
+        attempts.push([
+          request.headers.get('Idempotency-Key'),
+          request.headers.get('X-Car-Revision'),
+          await request.json(),
+        ]);
+        if (attempts.length === 1)
+          return HttpResponse.json(
+            { code, message: 'Conflict', current_revision: newest.revision },
+            { status: 409 },
+          );
+        return HttpResponse.json({
+          ...newest,
+          revision: newest.revision + 1,
+          negotiation: { negotiated_price: 2280000, seller_discount: 20000 },
+        });
+      }),
+    );
+    fireEvent.change(input, { target: { value: '2280000' } });
+    fireEvent.click(modal.getByRole('button', { name: 'Сохранить' }));
+    expect(
+      await modal.findByText(
+        code === 'replay_invalidated'
+          ? /Результат предыдущего запроса недоступен/
+          : /Данные изменились/,
+      ),
+    ).toBeVisible();
+    expect(input).toHaveValue('2280000');
+    expect(attempts).toHaveLength(1);
+    expect(refreshes).toBeGreaterThan(0);
+    fireEvent.click(modal.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => expect(attempts).toHaveLength(2));
+    expect(attempts[1]![0]).not.toBe(attempts[0]![0]);
+    expect(attempts[1]!.slice(1)).toEqual([String(newest.revision), { negotiated_price: 2280000 }]);
+  },
+);

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import fixture from '../../../../shared/fixtures/comparison-six.json';
+import { demoCars } from '@/mocks/demo';
 import type { Car, Confirmation, Schema } from '@/entities/comparison/contract';
 import { confirmationLosses } from './confirmation-losses';
 
 type Loss = Schema['LossItem'];
-const carFixture = (index = 0) => structuredClone(fixture[index]) as Car;
+const carFixture = (index = 0) => demoCars('showcase')[index]!;
 const loss = (
   kind: Loss['kind'],
   key: string,

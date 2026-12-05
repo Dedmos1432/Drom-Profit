@@ -1,6 +1,6 @@
 # Дром Профит · Web
 
-Десктопное сравнение автомобилей по продукту 1.1 и OpenAPI 1.0.0. Основной экран доступен по `/`. UI Kit доступен по `/ui-kit` в режиме разработки.
+Десктопное сравнение автомобилей по продукту 1.2 и OpenAPI 2.0.0. Основной экран доступен по `/`. UI Kit доступен по `/ui-kit` в режиме разработки.
 
 ## Запуск
 
@@ -30,6 +30,7 @@ npm run dev
 | `npm run dev:showcase` | `showcase` | Шесть автомобилей. Nissan X-Trail содержит длинные характеристики и заметку |
 | `npm run dev:empty` | `empty` | Пустое сравнение для новой сессии этого сценария |
 | `npm run dev:negative` | `negative` | Согласованный пример с итогом −50 000 ₽ |
+| `npm run dev:economy` | `economy` | Примеры A/B, нулевая скидка, неполные расходы, отрицательный итог и неположительная цель |
 
 Команды работают в Windows и запускают MSW на origin страницы. Откройте адрес из вывода Vite. Для параллельного запуска добавьте, например, `-- --port 5183`. Сценарий `list-error` доступен через `VITE_MOCK_SCENARIO` при обычном запуске в mock-режиме.
 
@@ -37,10 +38,10 @@ npm run dev
 
 ```js
 const scenario = 'seeded'
-const key = 'drom-profit.session.mock.1.0.mock.' + scenario + '.' + encodeURIComponent(location.origin)
+const key = 'drom-profit.session.mock.2.0.mock.' + scenario + '.' + encodeURIComponent(location.origin)
 const token = localStorage.getItem(key)
 if (token && /^mock-[a-f\d-]+$/.test(token)) {
-  localStorage.removeItem('drom-profit.mock.1.0.' + scenario + '.' + token)
+  localStorage.removeItem('drom-profit.mock.2.0.' + scenario + '.' + token)
   localStorage.removeItem(key)
   location.reload()
 }
@@ -89,3 +90,11 @@ npm run build
 | `x-trail-t32-interior.jpg` | TTTNIS | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [Салон X-Trail T32](https://commons.wikimedia.org/wiki/File:Nissan_X-Trail_20X_X-Tremer_X_Emergency_Brake_Package_interior.jpg) |
 | `rav4-xa40-rear.jpg` | MercurySable99 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [RAV4 XLE сзади](https://commons.wikimedia.org/wiki/File:2016_Toyota_RAV4_XLE%2C_rear_left.jpg) |
 | `rav4-xa40-interior.jpg` | Kickaffe (Mario von Berg) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Салон RAV4 Hybrid XA40](https://commons.wikimedia.org/wiki/File:2016_Toyota_RAV4_Hybrid_2.5_VVT-i_Innenraum_Cockpit_Interieur.jpg) |
+
+## Экономика 2.0
+
+В real-режиме Web применяет полный CarDetail из Backend. Скидка из несохранённого поля показывается предварительно. Для проверок формы и особых состояний mock-режим вычисляет ответы по векторам 2.0.0. При revision_conflict и replay_invalidated Web перечитывает сравнение и сохраняет черновик, пока автомобиль доступен в сессии. Новый ключ возникает только при новом явном действии.
+
+Для совместной локальной приёмки подключайте Web к отдельному Backend 2.0.0 в режиме demo и указывайте точный origin Vite в DROM_CORS_ORIGINS. Получить пустую таблицу можно в новом профиле браузера. Для mock-проверок готовый набор открывается через npm run dev:economy. Используйте синтетические ссылки вида https://auto.drom.ru/demo/990000001.html через форму импорта. [Инструкция Backend](../backend/README.md) · [Контрольные векторы](../shared/proposals/negotiation-2.0.0/vectors.json)
+
+При настройке production CSP согласованный список фото должен совпадать с Backend DROM_LISTINGS_PHOTO_HOSTS. Для s12 и s31 добавьте точные origins https://s12.auto.drom.ru и https://s31.auto.drom.ru в существующий img-src, без wildcard. Локальные синтетические фотографии берутся из public/demo/vehicles.

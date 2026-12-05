@@ -12,8 +12,15 @@ describe('mock demo scenarios', () => {
     const showcase = demoCars('showcase');
     expect(seeded).toHaveLength(5);
     expect(showcase.slice(0, 5)).toEqual(seeded);
-    expect(showcase.map((car) => car.economy)).toEqual(comparison.map((car) => car.economy));
-    expect(demoCars('negative')[0]?.economy).toEqual(negative.economy);
+    expect(showcase.map(({ economy }) => economy.comparison_total)).toEqual(
+      comparison.map(({ economy }) => economy.comparison_total),
+    );
+    expect(showcase.map(({ economy }) => economy.acquisition_cost)).toEqual(
+      comparison.map(({ economy }) => economy.acquisition_cost),
+    );
+    expect(demoCars('negative')[0]?.economy.comparison_total).toBe(
+      negative.economy.comparison_total,
+    );
     expect(demoCars('empty')).toEqual([]);
     expect(new Set(showcase.map((car) => car.listing.image_url)).size).toBe(6);
     for (const car of showcase) {
@@ -38,8 +45,9 @@ describe('mock demo scenarios', () => {
       report_url: 'https://reports.example.test/demo/toyota-camry',
       accident_status: 'found',
       technical_status: 'found',
+      negotiation: { negotiated_price: 2250000, seller_discount: 50000 },
       economy: {
-        bargain: 50000,
+        green_tag_amount: 50000,
         expenses_total: 37000,
         benefits_total: 50000,
         comparison_total: 2237000,
@@ -51,5 +59,19 @@ describe('mock demo scenarios', () => {
     camry.listing.characteristics.mileage_km = 10;
     expect(demoCars('seeded')[0]?.listing.characteristics.mileage_km).toBe(125000);
     expect(comparison[0]?.report_url).toBeNull();
+  });
+  it('keeps exact approved HTTPS photo origins usable offline', () => {
+    for (const host of ['s12.auto.drom.ru', 's31.auto.drom.ru']) {
+      const fixtureUrl = 'https://' + host + '/synthetic.jpg';
+      expect(imageSrc(fixtureUrl)).toBe(fixtureUrl);
+      expect(imageSrc('http://' + host + '/synthetic.jpg')).toBeNull();
+    }
+  });
+
+  it('provides A, B and provisional and nonpositive targets for visual checks', () => {
+    const cars = demoCars('economy');
+    expect(cars.slice(0, 2).map((car) => car.economy.comparison_total)).toEqual([1000000, 890000]);
+    expect(cars.some((car) => car.economy.is_provisional)).toBe(true);
+    expect(cars.some((car) => car.economy.target_purchase_price <= 0)).toBe(true);
   });
 });

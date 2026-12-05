@@ -1,7 +1,8 @@
+import { offerAssessment } from '@/entities/comparison/economy';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
-import fixture from '../../../shared/fixtures/comparison-six.json';
-import negative from '../../../shared/fixtures/negative-total.json';
+import vectors from '../../../shared/proposals/negotiation-2.0.0/vectors.json';
+import { cleanDemoCar, demoCars } from './demo';
 import overrideVectors from '../../../shared/fixtures/override-vectors.json';
 import { createApiClient } from '@/shared/api/client';
 import type { ApiError } from '@/shared/api/client';
@@ -263,15 +264,15 @@ describe('MSW OpenAPI 1.0', () => {
       body: { title: 'Зимняя резина', amount: 10000 },
     });
     await apply({
-      route: '/api/cars/{car_id}/bargain',
+      route: '/api/cars/{car_id}/negotiation',
       method: 'put',
       params,
-      body: { amount: 15000 },
+      body: { negotiated_price: 2285000 },
     });
     expect(car.economy).toMatchObject({
       comparison_total: 2282000,
       red_tag_amount: 7000,
-      green_tag_amount: 25000,
+      green_tag_amount: 10000,
     });
   });
 
@@ -299,11 +300,44 @@ describe('MSW OpenAPI 1.0', () => {
   });
 
   it('matches every shared economic example and leaves the market valuation out', () => {
-    for (const original of [...fixture, negative] as Car[]) {
+    for (const original of [...demoCars('showcase'), ...demoCars('negative')]) {
       const updated = structuredClone(original);
       updated.listing.market_valuation = 1;
       expect(project(updated)).toBe(true);
       expect(updated.economy).toEqual(original.economy);
     }
+  });
+  it.each(vectors.economy)('matches the 2.0 mock calculation for $name', ({ input, expected }) => {
+    const car = structuredClone(cleanDemoCar);
+    car.listing.price = input.listing_price;
+    car.listing.market_valuation = input.market_valuation;
+    car.negotiation.negotiated_price = input.negotiated_price;
+    car.expenses = input.expenses.map((item) => ({
+      ...item,
+      id: crypto.randomUUID(),
+      title: 'Расход',
+      origin: 'manual',
+      body_part_id: null,
+      technical_defect_id: null,
+      source_comment: null,
+    }));
+    car.benefits = input.benefits.map((item) => ({
+      ...item,
+      id: crypto.randomUUID(),
+      title: 'Преимущество',
+      origin: 'manual',
+      source_key: null,
+    }));
+    const { seller_discount, assessment, assessment_basis, ...amounts } = expected;
+    expect(project(car)).toBe(true);
+    expect(car.economy).toMatchObject(amounts);
+    expect(car.negotiation.seller_discount).toBe(seller_discount);
+    expect(offerAssessment(car).gap).toBe(
+      assessment === 'unavailable' ? null : amounts.target_price_gap,
+    );
+    if (assessment !== 'unavailable')
+      expect(offerAssessment(car).direction.startsWith('Цена объявления')).toBe(
+        assessment_basis === 'listing',
+      );
   });
 });
