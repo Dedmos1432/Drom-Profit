@@ -10,7 +10,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Fragment, useState } from 'react';
-import type { ReactNode, RefObject } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { Car, Field, Schema } from '@/entities/comparison/contract';
 import {
   carName,
@@ -253,15 +253,17 @@ export function ComparisonTable({
     <div
       ref={scrollRef}
       className={styles.scroll}
+      style={
+        {
+          '--car-count': cars.length,
+          '--car-fill': cars.length === 1 ? 0.5 : cars.length <= 5 ? 1 : 0,
+        } as CSSProperties
+      }
       tabIndex={0}
       role="region"
       aria-label="Таблица сравнения"
     >
-      <table
-        className={styles.table}
-        aria-label="Сравнение автомобилей"
-        style={{ minWidth: 220 + (cars.length <= 5 ? 228 : 230) * cars.length }}
-      >
+      <table className={styles.table} aria-label="Сравнение автомобилей">
         <colgroup>
           <col className={styles.labels} />
           {cars.map((car) => (

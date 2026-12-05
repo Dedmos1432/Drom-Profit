@@ -1,15 +1,22 @@
 .scroll {
+  --parameter-width: 219px;
+  --car-min-width: 230px;
+  --table-frame-width: calc(var(--parameter-width) + 2px);
+  --table-width: max(
+    calc(var(--table-frame-width) + var(--car-min-width) * var(--car-count)),
+    calc(var(--table-frame-width) + (100% - var(--table-frame-width)) * var(--car-fill))
+  );
   overflow: auto;
   scrollbar-width: thin;
   overscroll-behavior: contain;
   flex: 1 1 auto;
   min-block-size: 200px;
-  border: 1px solid var(--dp-color-semantic-border-divider);
-  border-radius: var(--dp-radius-panel);
 }
 
 .table {
-  width: 100%;
+  width: var(--table-width);
+  border: 1px solid var(--dp-color-semantic-border-divider);
+  border-radius: var(--dp-radius-panel);
   border-spacing: 0;
   table-layout: fixed;
   background: var(--dp-color-semantic-background-surface);
@@ -17,7 +24,7 @@
 }
 
 .labels {
-  width: 219px;
+  width: var(--parameter-width);
 }
 
 .table :is(th, td) {
@@ -33,6 +40,19 @@
 }
 .table tbody tr:last-child > * {
   border-block-end: 0;
+}
+
+.table thead tr:first-child > :first-child {
+  border-start-start-radius: var(--dp-radius-panel);
+}
+.table thead tr:first-child > :last-child {
+  border-start-end-radius: var(--dp-radius-panel);
+}
+.table tbody tr:last-child > :first-child {
+  border-end-start-radius: var(--dp-radius-panel);
+}
+.table tbody tr:last-child > :last-child {
+  border-end-end-radius: var(--dp-radius-panel);
 }
 
 .table th {
