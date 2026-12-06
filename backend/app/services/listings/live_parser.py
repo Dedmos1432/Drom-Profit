@@ -22,8 +22,8 @@ _VOLUME = re.compile(
 )
 _STEERING = {"левый": "left", "правый": "right", "left": "left", "right": "right"}
 _CONTACT = re.compile(
-    r"(?<!\d)(?:\+?[78][\s().-]*)?(?:\d[\s().-]*){10}(?!\d)"
-    r"|[\w.+-]+@[\w.-]+\.[a-zа-я]{2,}|(?:https?://|t\.me/|wa\.me/|@\w{4,})", re.I,
+    r"(?<!\d)(?:\+?[78][\s().-]*)?(?:\d[\s().-]*){9}\d(?!\d)"
+    r"|[\w.+-]+@[\w.-]+\.[a-zа-я]{2,}|(?:https?://|t\.me/|wa\.me/)[^\s<>]*|@\w{4,}", re.I,
 )
 
 
@@ -55,11 +55,15 @@ def seller_text(raw, allowed):
     value = raw.strip()
     if not value:
         return "absent", None
-    if len(value) > 100_000 or _CONTACT.search(value) or re.search(
-        r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff]", value
-    ):
+    if len(value) > 100_000:
         return "unavailable", None
-    return "available", value
+    if re.search(r"[\ud800-\udfff]", value):
+        value = value.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "ignore")
+    value = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", "", value).strip()
+    if not value or not _CONTACT.sub("", value).strip():
+        return "unavailable", None
+    value = _CONTACT.sub(lambda match: "[контакт скрыт]" + "\n" * match[0].count("\n"), value)
+    return ("available", value) if len(value) <= 100_000 else ("unavailable", None)
 
 
 def snapshot_from_html(

@@ -11,6 +11,7 @@ from urllib.parse import urljoin, urlsplit
 
 from .drom_markup import DromPageMarkup
 from .errors import ListingImportError
+from .market_valuation import extract_market_valuation
 from .normalize import https_url, parse_price
 from .urls import HostAllowlist, ListingUrl, validate_listing_url
 
@@ -41,6 +42,7 @@ class _Collector(HTMLParser):
         self.headings: list[str] = []
         self._heading: str | None = None
         self.bull_page_blocks: list[str] = []
+        self.bull_page_overflow = False
         self._script_kind: str | None = None
         self._buffer: list[str] = []
 
@@ -72,8 +74,11 @@ class _Collector(HTMLParser):
             block = "".join(self._buffer)[:MAX_JSON_LD_LENGTH + 1]
             if self._script_kind == "json_ld" and len(self.json_ld) < MAX_JSON_LD_BLOCKS:
                 self.json_ld.append(block)
-            elif self._script_kind == "bull_page" and len(self.bull_page_blocks) < 2:
-                self.bull_page_blocks.append(block)
+            elif self._script_kind == "bull_page":
+                if len(self.bull_page_blocks) < 2:
+                    self.bull_page_blocks.append(block)
+                else:
+                    self.bull_page_overflow = True
             self._script_kind = None
             self._buffer = []
 
@@ -342,36 +347,6 @@ def looks_blocked(html: str) -> bool:
     return any(marker in sample for marker in _BLOCK_MARKERS)
 
 
-def _market_valuation(
-    blocks: list[str], badge: str | None, target: ListingUrl, listing_price: int | None,
-) -> int | None:
-    # Only this badge/dealType pair has been correlated with an exact number on screen.
-    if badge != "отличная цена" or listing_price is None or (
-        len(blocks) != 1 or len(blocks[0]) > MAX_JSON_LD_LENGTH
-    ):
-        return None
-    try:
-        widget = json.loads(blocks[0])["priceWidgetData"]
-        constants = widget["constants"]
-        deal = widget["goodDealConfig"]
-        listing_id = constants["bullId"]
-        currency = constants["currency"]
-        deal_type = deal["dealType"]
-        amount = deal["marketPrice"]
-        prices = (constants["price"], deal["price"])
-    except (ValueError, KeyError, TypeError, RecursionError):
-        return None
-    if (
-        type(listing_id) is not int or str(listing_id) != target.listing_id
-        or type(currency) is not int or currency != 1
-        or deal.get("hasGoodDeal") is not True or type(deal_type) is not int or deal_type != 5
-        or any(type(price) is not int or price != listing_price for price in prices)
-        or type(amount) is not int or amount <= listing_price
-    ):
-        return None
-    return parse_price(amount)
-
-
 def extract_listing_fields(
     html: str, *, target: ListingUrl | None = None, strict: bool = False,
     description_allowed: bool = False, photo_hosts: HostAllowlist | None = None,
@@ -502,7 +477,9 @@ def extract_listing_fields(
         "city": _city(vehicle, offer) or markup.value("city"),
         "image_url": images[0] if images else None,
         "image_urls": images,
-        "market_valuation": _market_valuation(collector.bull_page_blocks, markup.deal_badge, target,
-                                               parse_price(price))
-        if strict and target and not invalid_price and markup.prices else None,
+        "market_valuation": extract_market_valuation(
+            html, [block for block in collector.bull_page_blocks if len(block) <= MAX_JSON_LD_LENGTH],
+            target, parse_price(price),
+        ) if (strict and target and not invalid_price and collector.page_urls
+              and not collector.bull_page_overflow) else None,
     }

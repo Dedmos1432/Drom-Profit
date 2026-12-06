@@ -1,13 +1,14 @@
 """Synthetic pages exercise the live Parser–Core contract without network access."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
 from jsonschema import Draft4Validator, FormatChecker
 
 from app.services.listings import html_parser
-from app.services.listings.live_parser import LiveParser
+from app.services.listings.live_parser import LiveParser, seller_text
 from app.services.listings.safe_http import HttpResponse
 from app.services.listings.urls import HostAllowlist, validate_live_url
 
@@ -182,11 +183,49 @@ def test_rejects_unconfirmed_media_and_text_policy():
     assert listing["image_url"] is None and listing["image_urls"] == []
 
 
-def test_seller_text_with_contact_is_omitted():
-    module = parser(fixture("hybrid").replace("Второй абзац.", "example@contact.invalid"))
+@pytest.mark.parametrize("encoding", ["utf-8", "cp1251"])
+def test_dealer_description_preserves_promotion_unicode_and_paragraphs(encoding):
+    seller = (
+        "Услуги автосалона: автокредит и доставка. "
+        "<b>Синтетическая &amp; безопасная строка</b> &#128663; 🚗\u200d<br><br>"
+        "<p>Документы &#9733; \x01и осмотр.</p>"
+        "Телефон +7 (000) 000-00-00<br>Сайт https://contact.invalid/offers<br>"
+        + "Дополнительные условия. " * 120
+    )
+    html = fixture("hybrid").replace("Второй абзац.", seller).replace(
+        "</body>", "<div>СТОРОННЯЯ РЕКЛАМА. Не относится к описанию.</div></body>",
+    )
+    if encoding == "cp1251":
+        html = html.replace('charset="UTF-8"', 'charset="windows-1251"')
+    module = parser(html.encode(encoding, errors="xmlcharrefreplace"))
     listing = module.fetch_normalized(module.canonicalize(HYBRID))["listing"]
-    assert listing["description_status"] == "unavailable" and listing["description"] is None
+    assert listing["description_status"] == "available"
+    description = listing["description"]
+    assert "Услуги автосалона: автокредит и доставка. Синтетическая & безопасная строка 🚗 🚗\u200d\n\n" in description
+    assert "Документы ★ и осмотр." in description
+    assert "\x01" not in description
+    assert "Телефон [контакт скрыт]\nСайт [контакт скрыт]\n" in description
+    assert "contact.invalid" not in description and "000-00-00" not in description
+    assert "СТОРОННЯЯ РЕКЛАМА" not in description
+    assert description.endswith("Дополнительные условия. " * 119 + "Дополнительные условия.")
 
+
+@pytest.mark.parametrize(("html", "status"), [
+    (fixture("hybrid").replace('data-ftid="info-full"', 'data-ftid="changed-layout"'), "unavailable"),
+    (fixture("hybrid").replace(
+        'Первый абзац с <strong>выделением</strong>.<br><br>Второй абзац.',
+        'example@contact.invalid',
+    ), "unavailable"),
+])
+def test_unrecognized_or_contact_only_description_is_unavailable(html, status):
+    module = parser(html)
+    listing = module.fetch_normalized(module.canonicalize(HYBRID))["listing"]
+    assert listing["description_status"] == status and listing["description"] is None
+
+
+def test_seller_text_rejoins_surrogate_pair_and_discards_isolated_surrogate():
+    status, description = seller_text("Текст \ud83d\ude97, осмотр \ud800.", True)
+    assert (status, description) == ("available", "Текст 🚗, осмотр .")
 
 @pytest.mark.parametrize(("html", "code"), [
     ("<html><title>Доступ ограничен</title></html>", "source_forbidden"),
@@ -210,33 +249,107 @@ def rated_hybrid(**changes):
     )
 
 
+@pytest.mark.parametrize(("badge", "deal_type"), [
+    ("отличная цена", 5),
+    ("хорошая цена", 4),
+    ("нормальная цена", 3),
+    ("высокая цена", 2),
+    ("неизвестная категория", 72),
+    ("изменённый текст блока", None),
+    ("", None),
+])
+def test_market_valuation_is_independent_of_category(badge, deal_type):
+    html = rated_hybrid(dealType=deal_type, hasGoodDeal=False)
+    if deal_type is None:
+        html = html.replace('"dealType": null, ', '')
+    old_badge = '<div data-ga-stats-name="good_deal_mark">отличная цена</div>'
+    html = html.replace(old_badge, f'<div>{badge}</div>' if badge else "")
+    module = parser(html)
+    result = module.fetch_normalized(module.canonicalize(HYBRID))
+    validate("NormalizeResult", result)
+    assert result["listing"]["market_valuation"] == 1_300_000
+    assert result["listing"]["price"] == 1_200_000
+
+
 @pytest.mark.parametrize(("html", "expected"), [
-    (rated_hybrid(), 1300000),
     (fixture("hybrid"), None),
-    (rated_hybrid().replace("отличная цена", "без оценки"), None),
-    (rated_hybrid(dealType=9).replace("отличная цена", "без оценки"), None),
-    (rated_hybrid(dealType=3).replace("отличная цена", "нормальная цена"), None),
-    (rated_hybrid(dealType=4).replace("отличная цена", "хорошая цена"), None),
-    (rated_hybrid(dealType=3), None),
-    (rated_hybrid(hasGoodDeal=False), None),
     (rated_hybrid(marketPrice=None), None),
     (rated_hybrid(marketPrice="1300000"), None),
     (rated_hybrid(marketPrice=0), None),
-    (rated_hybrid(marketPrice=1190000), None),
-    (rated_hybrid(marketPrice=1300000.1), None),
+    (rated_hybrid(marketPrice=1_190_000), 1_190_000),
+    (rated_hybrid(marketPrice=1_200_000), 1_200_000),
+    (rated_hybrid(marketPrice=1_300_000.1), None),
     (rated_hybrid(marketPrice=10**12 + 1), None),
     (rated_hybrid(constants={"bullId": 990100002}), None),
     (rated_hybrid(constants={"currency": 2}), None),
     (rated_hybrid(constants={"price": 1200050}), None),
     (rated_hybrid(price=1200050), None),
     (rated_hybrid().replace('data-drom-module="bull-page"', 'data-drom-module="other"'), None),
-    (rated_hybrid().replace('data-ga-stats-name="good_deal_mark"', 'data-ga-stats-name="other"'), None),
     (rated_hybrid().replace("</head>", '<script type="application/json" data-drom-module="bull-page">{}</script></head>'),
-     None),
+     1_300_000),
 ])
-def test_market_valuation_requires_confirmed_widget_and_listing(html, expected):
+def test_market_valuation_verifies_widget_and_listing(html, expected):
     module = parser(html)
     result = module.fetch_normalized(module.canonicalize(HYBRID))
     validate("NormalizeResult", result)
     assert result["listing"]["market_valuation"] == expected
-    assert result["listing"]["price"] == 1200000
+    assert result["listing"]["price"] == 1_200_000
+
+
+def with_price_sibling(html, markup):
+    sale = '<div data-ftid="bulletin-price">1 200 000 ₽<button>Кредит от 12 000 ₽</button></div>'
+    return html.replace(sale, f"<div>{sale}{markup}</div>")
+
+
+@pytest.mark.parametrize(("markup", "expected"), [
+    ('<div><meta itemprop="marketPrice" content="1280000"></div>', 1_280_000),
+    ('<div><span>Дром оценил:</span> <b>1&nbsp;290&nbsp;000 ₽</b></div>', 1_290_000),
+    ('<div><span itemprop="marketPrice">1 270 000 руб.</span></div>', 1_270_000),
+    ('<div>Дром оценил 1 270 000 ₽ — 1 500 000 ₽</div>', None),
+    ('<div>Кредит 1 290 000 ₽</div>', None),
+    ('<div data-ftid="bulletin-credit"><span itemprop="marketPrice">1 270 000 ₽</span></div>', None),
+    ('<div hidden><span>Дром оценил</span> <b>1 290 000 ₽</b></div>', None),
+    ('<div>Дром оценил 1 290 000 ₽</div><div>Дром оценил 1 300 000 ₽</div>', None),
+])
+def test_market_valuation_markup_only_reads_verified_price_siblings(markup, expected):
+    html = with_price_sibling(fixture("hybrid"), markup).replace(
+        "</body>", '<aside><div>Дром оценил 9 000 000 ₽</div></aside></body>',
+    )
+    module = parser(html)
+    listing = module.fetch_normalized(module.canonicalize(HYBRID))["listing"]
+    assert listing["market_valuation"] == expected
+    assert listing["price"] == 1_200_000
+
+
+def test_market_valuation_conflicting_structured_and_markup_values_is_unknown():
+    html = with_price_sibling(rated_hybrid(), '<div>Дром оценил 1 270 000 ₽</div>')
+    module = parser(html)
+    assert module.fetch_normalized(module.canonicalize(HYBRID))["listing"]["market_valuation"] is None
+
+
+def test_market_valuation_conflicting_structured_values_are_unknown():
+    duplicate = re.search(
+        r'<script type="application/json" data-drom-module="bull-page">.*?</script>',
+        rated_hybrid(marketPrice=1_270_000),
+    )[0]
+    module = parser(rated_hybrid().replace("</head>", duplicate + "</head>"))
+    assert module.fetch_normalized(module.canonicalize(HYBRID))["listing"]["market_valuation"] is None
+
+
+@pytest.mark.parametrize(("thumbnail", "selected"), [
+    ('<img src="https://photo.example.org/thumb.jpg">', "thumb.jpg"),
+    ('<img src="https://outside.example/ignore.jpg" srcset="https://outside.example/no.jpg 1x, https://photo.example.org/retina.jpg 2x">', "retina.jpg"),
+    ('<img src="https://photo.example.org/no.jpg?query=1" srcset="https://user@photo.example.org/no.jpg 1x">', "search.jpg"),
+])
+def test_live_photo_uses_thumbnail_media_only_in_trusted_gallery(thumbnail, selected):
+    html = re.sub(
+        r'(<a data-ga-stats-name="gallery-thumbnail") href="[^"]+"', r'\1 href="https://outside.example/no.jpg"',
+        fixture("hybrid"),
+    )
+    html = html.replace(">Первая</a>", f">{thumbnail}</a>").replace(
+        "</body>", '<a data-ga-stats-name="gallery-thumbnail"><img src="https://photo.example.org/other-car.jpg"></a></body>',
+    )
+    module = parser(html)
+    listing = module.fetch_normalized(module.canonicalize(HYBRID))["listing"]
+    assert listing["image_url"] == f"https://photo.example.org/{selected}"
+    assert listing["image_urls"] == [listing["image_url"]]

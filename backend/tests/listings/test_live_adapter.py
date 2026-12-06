@@ -72,7 +72,11 @@ def test_live_route_imports_through_core_then_uses_cache_for_other_owner(monkeyp
     seed(live_env)
     monkeypatch.delenv("DROM_LISTING_CACHE_TTL_SECONDS", raising=False)
     redirect = HYBRID.replace("/example-city/", "/")
-    body = rated_hybrid().replace(HYBRID, redirect).replace("photo.example.org", "s12.auto.drom.ru").encode()
+    body = rated_hybrid(dealType=4).replace("отличная цена", "хорошая цена").replace(
+        HYBRID, redirect,
+    ).replace("photo.example.org", "s12.auto.drom.ru").replace(
+        "Второй абзац.", "Автокредит 🚗 &#9733;.<br>Контакты https://dealer.invalid/sale",
+    ).encode()
     worker(monkeypatch, [(302, {"location": redirect}), (200, {"content-type": "text/html"})], body)
 
     with TestClient(create_app(db_url)) as client:
@@ -99,7 +103,10 @@ def test_live_route_imports_through_core_then_uses_cache_for_other_owner(monkeyp
         assert listing["characteristics"]["engine_volume_l"] == 1.835
         assert listing["market_valuation"] == 1300000
         assert listing["description_status"] == "available"
-        assert listing["description"] == "Первый абзац с выделением.\n\nВторой абзац."
+        assert listing["description"] == (
+            "Первый абзац с выделением.\n\nАвтокредит 🚗 ★.\nКонтакты [контакт скрыт]"
+        )
+        assert client.get("/api/cars/" + created.json()["id"], headers={"Authorization": owner}).json() == created.json()
         assert len(starts) == 2 and starts[1] - starts[0] >= 3
         assert state(live_env)["status"] == "ready"
         assert post_import(client, owner, key).json() == created.json()

@@ -1,5 +1,6 @@
 """Visible fields and gallery scoped to the matching Drom bulletin page."""
 
+import re
 from collections.abc import Callable
 from html.parser import HTMLParser
 
@@ -20,6 +21,10 @@ _SPEC_FIELDS = {
 }
 
 
+_SRCSET_SEPARATOR = re.compile(r",[ \t\r\n\f]+")
+_SRCSET_DESCRIPTOR = re.compile(r"(?:[0-9]+w|[0-9]+(?:\.[0-9]+)?x)")
+
+
 class DromPageMarkup(HTMLParser):
     def __init__(
         self, *, description_allowed: bool = False,
@@ -28,6 +33,8 @@ class DromPageMarkup(HTMLParser):
         super().__init__(convert_charrefs=True)
         self._images: list[str] = []
         self._primary_image = primary_image
+        self._thumbnail = False
+        self._thumbnail_sources: list[tuple[str | None, str | None]] = []
         self._galleries_seen = self._tables_seen = 0
         self._values: dict[str, set[str]] = {}
         self._specs = self._description = self._city = self._gallery = 0
@@ -38,7 +45,6 @@ class DromPageMarkup(HTMLParser):
         self._description_allowed = description_allowed
         self._full_description = 0
         self._seller_blocks: list[str] = []
-        self._deal_badges = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = dict(attrs)
@@ -63,14 +69,19 @@ class DromPageMarkup(HTMLParser):
                 if not self._gallery:
                     self._galleries_seen += 1
                 self._gallery += 1
-        if tag == "a" and self._gallery and values.get("data-ga-stats-name") == "gallery-thumbnail":
+        if tag == "a":
+            self._thumbnail = self._gallery > 0 and values.get("data-ga-stats-name") == "gallery-thumbnail"
             href = values.get("href")
-            if href:
+            if self._thumbnail and href:
                 if self._primary_image is None:
                     self._images.append(href)
                 elif self._galleries_seen == 1 and not self._images:
                     if image := self._primary_image(href):
                         self._images.append(image)
+                        self._thumbnail_sources.clear()
+        elif (tag == "img" and self._thumbnail and self._primary_image is not None
+              and self._galleries_seen == 1 and not self._images):
+            self._thumbnail_sources.append((values.get("src"), values.get("srcset")))
 
         if self._capture:
             if self._capture[1] == "seller" and not self._hidden and tag in {"br", "p", "div", "li"}:
@@ -81,10 +92,6 @@ class DromPageMarkup(HTMLParser):
                 self._hidden += 1
         elif marker in {"bulletin-price", "prevent_sold_archived-title"}:
             self._capture = (tag, "price" if marker == "bulletin-price" else "archived")
-            self._value_depth = 1
-        elif values.get("data-ga-stats-name") == "good_deal_mark":
-            self._deal_badges += 1
-            self._capture = (tag, "deal_badge")
             self._value_depth = 1
         elif marker == "value":
             if tag == "td" and self._specs == 1 and self._row:
@@ -97,6 +104,8 @@ class DromPageMarkup(HTMLParser):
                 self._value_depth = 1
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "a":
+            self._thumbnail = False
         if self._capture:
             if tag in {"style", "script", "button", "template", "noscript"} and self._hidden:
                 self._hidden -= 1
@@ -132,6 +141,8 @@ class DromPageMarkup(HTMLParser):
                 self._city -= 1
             if self._gallery:
                 self._gallery -= 1
+                if not self._gallery:
+                    self._thumbnail = False
 
     def handle_data(self, data: str) -> None:
         if self._capture and not self._hidden:
@@ -143,7 +154,21 @@ class DromPageMarkup(HTMLParser):
 
     @property
     def images(self) -> list[str]:
-        return self._images if self._galleries_seen == 1 else []
+        if self._galleries_seen != 1:
+            return []
+        if self._images or self._primary_image is None:
+            return self._images
+        for src, srcset in self._thumbnail_sources:
+            if src and (url := self._primary_image(src)):
+                return [url]
+            for candidate in _SRCSET_SEPARATOR.split(srcset or ""):
+                parts = candidate.split()
+                if not parts or (len(parts) != 1 and
+                                 (len(parts) != 2 or not _SRCSET_DESCRIPTOR.fullmatch(parts[1]))):
+                    continue
+                if url := self._primary_image(parts[0]):
+                    return [url]
+        return []
 
     def value(self, field: str) -> str | None:
         if field != "city" and self._tables_seen != 1:
@@ -158,8 +183,3 @@ class DromPageMarkup(HTMLParser):
     @property
     def archived(self) -> bool:
         return bool(self._values.get("archived"))
-
-    @property
-    def deal_badge(self) -> str | None:
-        badges = self._values.get("deal_badge")
-        return next(iter(badges)) if self._deal_badges == 1 and badges else None
