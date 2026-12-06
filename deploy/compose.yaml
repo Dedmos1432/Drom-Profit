@@ -48,7 +48,7 @@ services:
     volumes:
       - type: bind
         source: ${DROM_PROD_TLS_DIR:?Set DROM_PROD_TLS_DIR}
-        target: /run/drom-tls
+        target: /etc/drom-tls
         read_only: true
         bind:
           create_host_path: false
