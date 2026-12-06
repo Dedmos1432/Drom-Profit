@@ -66,7 +66,8 @@ class DemoCarRoomTest {
     @Test
     fun rejectsExpenseAndBenefitOverflowWithoutResettingReviewsOrChangingRecords() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        Room.inMemoryDatabaseBuilder(context, ProfitDatabase::class.java).build().use { database ->
+        val database = Room.inMemoryDatabaseBuilder(context, ProfitDatabase::class.java).build()
+        try {
             val repository = DemoCarRepository(context, database.carDao(), DemoScenario.Seeded)
             val carId = repository.createCar(CarInput(CarSource.MANUAL, "Demo", "Audit", 1L)).id
             repository.saveExpense(carId, ExpenseInput("Расход", ExpenseKind.REPAIR, MaxMoney))
@@ -91,6 +92,8 @@ class DemoCarRoomTest {
             assertTrue(repository.getCar(carId).let { it.expensesReviewed && it.benefitsReviewed })
             repository.saveExpense(carId, zeroExpense.toInput().copy(amount = null), zeroExpense)
             assertTrue(repository.getCar(carId).let { !it.expensesReviewed && it.benefitsReviewed })
+        } finally {
+            database.close()
         }
     }
 

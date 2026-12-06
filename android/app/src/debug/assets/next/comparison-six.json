@@ -1,0 +1,1435 @@
+[
+  {
+    "id": "c21ce98b-86a1-55e0-ad7d-e94446c584e6",
+    "revision": 1,
+    "created_at": "2026-12-01T10:00:00Z",
+    "listing": {
+      "source": "drom",
+      "listing_id": "990000001",
+      "listing_url": "https://auto.drom.ru/demo/990000001.html",
+      "fetched_at": "2026-12-01T10:00:00Z",
+      "brand": "Toyota",
+      "model": "Camry",
+      "price": 2300000,
+      "image_url": null,
+      "image_urls": [],
+      "market_valuation": null,
+      "description_status": "absent",
+      "description": null,
+      "characteristics": {
+        "year": 2018,
+        "city": "Владивосток",
+        "mileage_km": 125000,
+        "owner_count": 2,
+        "body_type": null,
+        "trim": null,
+        "sunroof": null,
+        "steering_side": null,
+        "fuel_type": null,
+        "engine_volume_l": null,
+        "power_hp": null,
+        "transmission": null,
+        "drive_type": null
+      }
+    },
+    "effective_characteristics": {
+      "year": 2018,
+      "city": "Владивосток",
+      "mileage_km": 148000,
+      "owner_count": 3,
+      "body_type": null,
+      "trim": null,
+      "sunroof": "yes",
+      "steering_side": null,
+      "fuel_type": null,
+      "engine_volume_l": null,
+      "power_hp": 181,
+      "transmission": null,
+      "drive_type": null
+    },
+    "overrides": [
+      {
+        "field": "mileage_km",
+        "value": 148000,
+        "comment": "Фактический пробег по отчёту"
+      },
+      {
+        "field": "owner_count",
+        "value": 3,
+        "comment": "По данным отчёта"
+      },
+      {
+        "field": "power_hp",
+        "value": 181,
+        "comment": null
+      },
+      {
+        "field": "sunroof",
+        "value": "yes",
+        "comment": null
+      }
+    ],
+    "report_url": null,
+    "accident_status": "found",
+    "accidents": [
+      {
+        "id": "31f54f42-ad60-5a21-81b2-fc3343db6eaa",
+        "date_or_period": "Май 2020",
+        "description": "Задний бампер",
+        "severity": "minor"
+      },
+      {
+        "id": "a2230909-4124-5ef0-ba31-47f1634bbd1f",
+        "date_or_period": "Август 2021",
+        "description": "Передняя часть, порог",
+        "severity": "critical"
+      }
+    ],
+    "legal": {
+      "status": "found",
+      "categories": [
+        "registration_restrictions",
+        "document_issues"
+      ],
+      "comment": null
+    },
+    "usage": {
+      "status": "found",
+      "categories": [
+        "taxi"
+      ],
+      "comment": null
+    },
+    "technical_status": "found",
+    "defects": [
+      {
+        "id": "c77d964a-c6f1-50ca-89f8-1d6c0b3930d6",
+        "title": "Износ сайлентблоков",
+        "comment": "Замена элементов передней подвески",
+        "severity": "minor"
+      },
+      {
+        "id": "90e26d9a-0d92-535e-b706-d312651e7e9c",
+        "title": "Неисправность тормозной системы",
+        "comment": "Требуется диагностика",
+        "severity": "critical"
+      }
+    ],
+    "body_parts": [
+      {
+        "part_id": "front-bumper",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "hood",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-fender",
+        "status": "painted",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-fender",
+        "status": "replaced",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "roof",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "trunk-lid",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-bumper",
+        "status": "original",
+        "repair_required": true,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-door",
+        "status": "painted",
+        "repair_required": false,
+        "paint_thickness_um": 180,
+        "comment": "Вторичный окрас"
+      }
+    ],
+    "body_summary": {
+      "checked_count": 6,
+      "normal_count": 2,
+      "painted_count": 2,
+      "replaced_count": 1,
+      "repair_count": 1,
+      "all_clear": false
+    },
+    "expenses": [
+      {
+        "id": "a58cf460-3ea9-5a2e-9a0f-fbc17dcaf4eb",
+        "title": "Износ сайлентблоков",
+        "amount": 12000,
+        "included": true,
+        "origin": "technical_defect",
+        "technical_defect_id": "c77d964a-c6f1-50ca-89f8-1d6c0b3930d6",
+        "body_part_id": null,
+        "source_comment": "Замена элементов передней подвески"
+      },
+      {
+        "id": "671fa2b9-6d9c-564a-b813-2988a181b0c3",
+        "title": "Неисправность тормозной системы",
+        "amount": null,
+        "included": true,
+        "origin": "technical_defect",
+        "technical_defect_id": "90e26d9a-0d92-535e-b706-d312651e7e9c",
+        "body_part_id": null,
+        "source_comment": "Требуется диагностика"
+      },
+      {
+        "id": "bd3fd94b-5dcb-515a-af81-541329454448",
+        "title": "Ремонт заднего бампера",
+        "amount": 18000,
+        "included": true,
+        "origin": "body_repair",
+        "technical_defect_id": null,
+        "body_part_id": "rear-bumper",
+        "source_comment": null
+      },
+      {
+        "id": "ad9994b5-15f1-571c-95ed-748715f5f3ca",
+        "title": "Плановое ТО",
+        "amount": 7000,
+        "included": true,
+        "origin": "manual",
+        "technical_defect_id": null,
+        "body_part_id": null,
+        "source_comment": null
+      }
+    ],
+    "benefits": [
+      {
+        "id": "05b6ba71-ef52-549e-90de-5495de057dd7",
+        "title": "Наличие люка",
+        "amount": null,
+        "included": true,
+        "origin": "automatic",
+        "source_key": "sunroof"
+      },
+      {
+        "id": "bd78acea-ef66-5729-848f-a96a69be337b",
+        "title": "Комплект зимней резины",
+        "amount": 25000,
+        "included": true,
+        "origin": "manual",
+        "source_key": null
+      },
+      {
+        "id": "7f3859fb-cf70-5894-a3c8-8f7b8440773d",
+        "title": "Сигнализация с автозапуском",
+        "amount": 15000,
+        "included": true,
+        "origin": "manual",
+        "source_key": null
+      },
+      {
+        "id": "c5e08175-66b4-573d-9114-288cc0e14443",
+        "title": "Дополнительная шумоизоляция",
+        "amount": 10000,
+        "included": true,
+        "origin": "manual",
+        "source_key": null
+      }
+    ],
+    "notes": [
+      {
+        "id": "d4c5b61b-8563-554b-96e4-c7f86992ae46",
+        "title": "Общение с продавцом",
+        "text": "Продавец готов к торгу после осмотра. Согласен на диагностику в стороннем сервисе."
+      },
+      {
+        "id": "bfb56556-47e3-5c56-bc9b-c963ec46293f",
+        "title": "Салон автомобиля",
+        "text": "Присутствует запах табака. Состояние салона хуже, чем на фотографиях."
+      },
+      {
+        "id": "7ce85b09-f83c-524c-be72-f164b8e4e018",
+        "title": "Перед покупкой",
+        "text": "Уточнить наличие второго ключа и сервисной книжки."
+      }
+    ],
+    "has_user_records": true,
+    "economy": {
+      "listing_price": 2300000,
+      "bargain": 50000,
+      "price_after_bargain": 2250000,
+      "expenses_total": 37000,
+      "acquisition_cost": 2287000,
+      "benefits_total": 50000,
+      "comparison_total": 2237000,
+      "unpriced_expense_count": 1,
+      "included_expense_count": 4,
+      "included_benefit_count": 4,
+      "expense_count": 4,
+      "benefit_count": 4,
+      "green_tag_amount": 100000,
+      "red_tag_amount": 37000
+    }
+  },
+  {
+    "id": "6ff194c8-96c1-5599-a926-424bfcbf6ed5",
+    "revision": 1,
+    "created_at": "2026-12-01T10:00:00Z",
+    "listing": {
+      "source": "drom",
+      "listing_id": "990000002",
+      "listing_url": "https://auto.drom.ru/demo/990000002.html",
+      "fetched_at": "2026-12-01T10:00:00Z",
+      "brand": "Mazda",
+      "model": "6",
+      "price": 1450000,
+      "image_url": null,
+      "image_urls": [],
+      "market_valuation": 1460000,
+      "description_status": "absent",
+      "description": null,
+      "characteristics": {
+        "year": 2018,
+        "city": "Владивосток",
+        "mileage_km": null,
+        "owner_count": null,
+        "body_type": null,
+        "trim": null,
+        "sunroof": null,
+        "steering_side": null,
+        "fuel_type": null,
+        "engine_volume_l": null,
+        "power_hp": null,
+        "transmission": null,
+        "drive_type": null
+      }
+    },
+    "effective_characteristics": {
+      "year": 2018,
+      "city": "Владивосток",
+      "mileage_km": null,
+      "owner_count": null,
+      "body_type": null,
+      "trim": null,
+      "sunroof": null,
+      "steering_side": null,
+      "fuel_type": null,
+      "engine_volume_l": null,
+      "power_hp": null,
+      "transmission": null,
+      "drive_type": null
+    },
+    "overrides": [],
+    "report_url": null,
+    "accident_status": "clear",
+    "accidents": [],
+    "legal": {
+      "status": "clear",
+      "categories": [],
+      "comment": null
+    },
+    "usage": {
+      "status": "clear",
+      "categories": [],
+      "comment": null
+    },
+    "technical_status": "clear",
+    "defects": [],
+    "body_parts": [
+      {
+        "part_id": "front-bumper",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "hood",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-fender",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-fender",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-door",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "roof",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "trunk-lid",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-bumper",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      }
+    ],
+    "body_summary": {
+      "checked_count": 5,
+      "normal_count": 5,
+      "painted_count": 0,
+      "replaced_count": 0,
+      "repair_count": 0,
+      "all_clear": false
+    },
+    "expenses": [
+      {
+        "id": "6e8be677-51bc-57db-9870-fbc55d944302",
+        "title": "Плановое ТО",
+        "amount": 5000,
+        "included": true,
+        "origin": "manual",
+        "technical_defect_id": null,
+        "body_part_id": null,
+        "source_comment": null
+      }
+    ],
+    "benefits": [
+      {
+        "id": "92bddac6-e4f5-5dbe-8fd0-98050c29f20d",
+        "title": "ДТП не обнаружены",
+        "amount": null,
+        "included": true,
+        "origin": "automatic",
+        "source_key": "accidents_clear"
+      },
+      {
+        "id": "bdaf766a-766c-5f4b-aead-51550d4fe997",
+        "title": "Юридические риски не обнаружены",
+        "amount": null,
+        "included": true,
+        "origin": "automatic",
+        "source_key": "legal_clear"
+      },
+      {
+        "id": "2eefcda4-5e51-5800-b44b-e3bc03d582bb",
+        "title": "Негативные особенности эксплуатации не выявлены",
+        "amount": null,
+        "included": true,
+        "origin": "automatic",
+        "source_key": "usage_clear"
+      },
+      {
+        "id": "6add389e-07f3-511a-8e8f-1e38e2bfccef",
+        "title": "Техническое состояние без замечаний",
+        "amount": null,
+        "included": true,
+        "origin": "automatic",
+        "source_key": "technical_clear"
+      },
+      {
+        "id": "b9d92cac-7a1f-5c2d-8cb8-81b63af6bb63",
+        "title": "Дополнительное оснащение",
+        "amount": 15000,
+        "included": true,
+        "origin": "manual",
+        "source_key": null
+      }
+    ],
+    "notes": [],
+    "has_user_records": true,
+    "economy": {
+      "listing_price": 1450000,
+      "bargain": 0,
+      "price_after_bargain": 1450000,
+      "expenses_total": 5000,
+      "acquisition_cost": 1455000,
+      "benefits_total": 15000,
+      "comparison_total": 1440000,
+      "unpriced_expense_count": 0,
+      "included_expense_count": 1,
+      "included_benefit_count": 5,
+      "expense_count": 1,
+      "benefit_count": 5,
+      "green_tag_amount": 15000,
+      "red_tag_amount": 5000
+    }
+  },
+  {
+    "id": "da1c3738-4907-5e53-b41f-dcdac9ebd71b",
+    "revision": 1,
+    "created_at": "2026-12-01T10:00:00Z",
+    "listing": {
+      "source": "drom",
+      "listing_id": "990000003",
+      "listing_url": "https://auto.drom.ru/demo/990000003.html",
+      "fetched_at": "2026-12-01T10:00:00Z",
+      "brand": "Kia",
+      "model": "Optima",
+      "price": 1820000,
+      "image_url": null,
+      "image_urls": [],
+      "market_valuation": null,
+      "description_status": "absent",
+      "description": null,
+      "characteristics": {
+        "year": 2018,
+        "city": "Владивосток",
+        "mileage_km": null,
+        "owner_count": null,
+        "body_type": null,
+        "trim": null,
+        "sunroof": null,
+        "steering_side": null,
+        "fuel_type": null,
+        "engine_volume_l": null,
+        "power_hp": null,
+        "transmission": null,
+        "drive_type": null
+      }
+    },
+    "effective_characteristics": {
+      "year": 2018,
+      "city": "Владивосток",
+      "mileage_km": null,
+      "owner_count": null,
+      "body_type": null,
+      "trim": null,
+      "sunroof": null,
+      "steering_side": null,
+      "fuel_type": null,
+      "engine_volume_l": null,
+      "power_hp": null,
+      "transmission": null,
+      "drive_type": null
+    },
+    "overrides": [],
+    "report_url": null,
+    "accident_status": "unchecked",
+    "accidents": [],
+    "legal": {
+      "status": "unchecked",
+      "categories": [],
+      "comment": null
+    },
+    "usage": {
+      "status": "unchecked",
+      "categories": [],
+      "comment": null
+    },
+    "technical_status": "unchecked",
+    "defects": [],
+    "body_parts": [
+      {
+        "part_id": "front-bumper",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "hood",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "roof",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "trunk-lid",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-bumper",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      }
+    ],
+    "body_summary": {
+      "checked_count": 0,
+      "normal_count": 0,
+      "painted_count": 0,
+      "replaced_count": 0,
+      "repair_count": 0,
+      "all_clear": false
+    },
+    "expenses": [],
+    "benefits": [],
+    "notes": [],
+    "has_user_records": false,
+    "economy": {
+      "listing_price": 1820000,
+      "bargain": 0,
+      "price_after_bargain": 1820000,
+      "expenses_total": 0,
+      "acquisition_cost": 1820000,
+      "benefits_total": 0,
+      "comparison_total": 1820000,
+      "unpriced_expense_count": 0,
+      "included_expense_count": 0,
+      "included_benefit_count": 0,
+      "expense_count": 0,
+      "benefit_count": 0,
+      "green_tag_amount": 0,
+      "red_tag_amount": 0
+    }
+  },
+  {
+    "id": "1e1c4727-13fe-58a8-96b5-9e3210833099",
+    "revision": 1,
+    "created_at": "2026-12-01T10:00:00Z",
+    "listing": {
+      "source": "drom",
+      "listing_id": "990000004",
+      "listing_url": "https://auto.drom.ru/demo/990000004.html",
+      "fetched_at": "2026-12-01T10:00:00Z",
+      "brand": "Honda",
+      "model": "Accord",
+      "price": 1350000,
+      "image_url": null,
+      "image_urls": [],
+      "market_valuation": null,
+      "description_status": "unavailable",
+      "description": null,
+      "characteristics": {
+        "year": 2018,
+        "city": "Владивосток",
+        "mileage_km": null,
+        "owner_count": null,
+        "body_type": null,
+        "trim": null,
+        "sunroof": null,
+        "steering_side": null,
+        "fuel_type": null,
+        "engine_volume_l": null,
+        "power_hp": null,
+        "transmission": null,
+        "drive_type": null
+      }
+    },
+    "effective_characteristics": {
+      "year": 2018,
+      "city": "Владивосток",
+      "mileage_km": null,
+      "owner_count": null,
+      "body_type": null,
+      "trim": null,
+      "sunroof": null,
+      "steering_side": null,
+      "fuel_type": null,
+      "engine_volume_l": null,
+      "power_hp": null,
+      "transmission": null,
+      "drive_type": null
+    },
+    "overrides": [],
+    "report_url": null,
+    "accident_status": "unchecked",
+    "accidents": [],
+    "legal": {
+      "status": "unchecked",
+      "categories": [],
+      "comment": null
+    },
+    "usage": {
+      "status": "unchecked",
+      "categories": [],
+      "comment": null
+    },
+    "technical_status": "found",
+    "defects": [
+      {
+        "id": "d0e341b0-b533-5de5-aba9-6a85149c5ae3",
+        "title": "Недостаток при осмотре",
+        "comment": null,
+        "severity": "unknown"
+      }
+    ],
+    "body_parts": [
+      {
+        "part_id": "front-bumper",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "hood",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "roof",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "trunk-lid",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-bumper",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      }
+    ],
+    "body_summary": {
+      "checked_count": 0,
+      "normal_count": 0,
+      "painted_count": 0,
+      "replaced_count": 0,
+      "repair_count": 0,
+      "all_clear": false
+    },
+    "expenses": [
+      {
+        "id": "b87706d8-9838-57a0-8f9c-ac55e117739e",
+        "title": "Недостаток при осмотре",
+        "amount": null,
+        "included": true,
+        "origin": "technical_defect",
+        "technical_defect_id": "d0e341b0-b533-5de5-aba9-6a85149c5ae3",
+        "body_part_id": null,
+        "source_comment": null
+      },
+      {
+        "id": "5ea485e3-d99a-53c4-abdd-4d0c93ceba02",
+        "title": "Плановые работы",
+        "amount": 17000,
+        "included": true,
+        "origin": "manual",
+        "technical_defect_id": null,
+        "body_part_id": null,
+        "source_comment": null
+      }
+    ],
+    "benefits": [
+      {
+        "id": "e125df3e-2054-5a3a-b309-a699f624cfde",
+        "title": "Дополнительное оснащение",
+        "amount": 12000,
+        "included": true,
+        "origin": "manual",
+        "source_key": null
+      }
+    ],
+    "notes": [
+      {
+        "id": "abcf4f2e-373c-5649-aa69-8ffca31ea585",
+        "title": null,
+        "text": "Проверить состояние автомобиля.\n\nУточнить историю обслуживания."
+      }
+    ],
+    "has_user_records": true,
+    "economy": {
+      "listing_price": 1350000,
+      "bargain": 0,
+      "price_after_bargain": 1350000,
+      "expenses_total": 17000,
+      "acquisition_cost": 1367000,
+      "benefits_total": 12000,
+      "comparison_total": 1355000,
+      "unpriced_expense_count": 1,
+      "included_expense_count": 2,
+      "included_benefit_count": 1,
+      "expense_count": 2,
+      "benefit_count": 1,
+      "green_tag_amount": 12000,
+      "red_tag_amount": 17000
+    }
+  },
+  {
+    "id": "50d69a28-4e81-5556-8c9d-6ddc6f29ae6f",
+    "revision": 1,
+    "created_at": "2026-12-01T10:00:00Z",
+    "listing": {
+      "source": "drom",
+      "listing_id": "990000005",
+      "listing_url": "https://auto.drom.ru/demo/990000005.html",
+      "fetched_at": "2026-12-01T10:00:00Z",
+      "brand": "Toyota",
+      "model": "RAV4",
+      "price": 1850000,
+      "image_url": null,
+      "image_urls": [],
+      "market_valuation": 1840000,
+      "description_status": "absent",
+      "description": null,
+      "characteristics": {
+        "year": 2018,
+        "city": "Владивосток",
+        "mileage_km": null,
+        "owner_count": null,
+        "body_type": null,
+        "trim": null,
+        "sunroof": null,
+        "steering_side": null,
+        "fuel_type": null,
+        "engine_volume_l": null,
+        "power_hp": null,
+        "transmission": null,
+        "drive_type": null
+      }
+    },
+    "effective_characteristics": {
+      "year": 2018,
+      "city": "Владивосток",
+      "mileage_km": null,
+      "owner_count": null,
+      "body_type": null,
+      "trim": null,
+      "sunroof": null,
+      "steering_side": null,
+      "fuel_type": null,
+      "engine_volume_l": null,
+      "power_hp": null,
+      "transmission": null,
+      "drive_type": null
+    },
+    "overrides": [],
+    "report_url": null,
+    "accident_status": "clear",
+    "accidents": [],
+    "legal": {
+      "status": "clear",
+      "categories": [],
+      "comment": null
+    },
+    "usage": {
+      "status": "clear",
+      "categories": [],
+      "comment": null
+    },
+    "technical_status": "clear",
+    "defects": [],
+    "body_parts": [
+      {
+        "part_id": "front-bumper",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "hood",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-fender",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-fender",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-door",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-door",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-door",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-fender",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-fender",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "roof",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "trunk-lid",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-bumper",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-door",
+        "status": "original",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      }
+    ],
+    "body_summary": {
+      "checked_count": 13,
+      "normal_count": 13,
+      "painted_count": 0,
+      "replaced_count": 0,
+      "repair_count": 0,
+      "all_clear": true
+    },
+    "expenses": [
+      {
+        "id": "42cd98d3-2a54-561c-bd00-9d3a81ed41da",
+        "title": "Плановое обслуживание",
+        "amount": 17000,
+        "included": true,
+        "origin": "manual",
+        "technical_defect_id": null,
+        "body_part_id": null,
+        "source_comment": null
+      }
+    ],
+    "benefits": [
+      {
+        "id": "b931b34e-eeff-5294-8ac8-1093d215ecdf",
+        "title": "ДТП не обнаружены",
+        "amount": null,
+        "included": true,
+        "origin": "automatic",
+        "source_key": "accidents_clear"
+      },
+      {
+        "id": "a317b59a-ceb7-5736-b57d-46e8ad9bf1df",
+        "title": "Юридические риски не обнаружены",
+        "amount": null,
+        "included": true,
+        "origin": "automatic",
+        "source_key": "legal_clear"
+      },
+      {
+        "id": "b43039c7-b249-5cfb-b6a2-f0dfe564c2e4",
+        "title": "Негативные особенности эксплуатации не выявлены",
+        "amount": null,
+        "included": true,
+        "origin": "automatic",
+        "source_key": "usage_clear"
+      },
+      {
+        "id": "f5496172-cc7a-5abc-827b-f06ed030d1d6",
+        "title": "Кузов без замечаний",
+        "amount": null,
+        "included": true,
+        "origin": "automatic",
+        "source_key": "body_clear"
+      },
+      {
+        "id": "6edc0c49-6c0e-5780-9d5f-8f8a6a4510dc",
+        "title": "Техническое состояние без замечаний",
+        "amount": null,
+        "included": true,
+        "origin": "automatic",
+        "source_key": "technical_clear"
+      },
+      {
+        "id": "500a01b9-8b70-597c-93b1-c25d7ceb5b23",
+        "title": "Дополнительное оснащение",
+        "amount": 28000,
+        "included": true,
+        "origin": "manual",
+        "source_key": null
+      }
+    ],
+    "notes": [],
+    "has_user_records": true,
+    "economy": {
+      "listing_price": 1850000,
+      "bargain": 0,
+      "price_after_bargain": 1850000,
+      "expenses_total": 17000,
+      "acquisition_cost": 1867000,
+      "benefits_total": 28000,
+      "comparison_total": 1839000,
+      "unpriced_expense_count": 0,
+      "included_expense_count": 1,
+      "included_benefit_count": 6,
+      "expense_count": 1,
+      "benefit_count": 6,
+      "green_tag_amount": 28000,
+      "red_tag_amount": 17000
+    }
+  },
+  {
+    "id": "c432f0ab-0006-54e9-84f2-b843d585a1dd",
+    "revision": 1,
+    "created_at": "2026-12-01T10:00:00Z",
+    "listing": {
+      "source": "drom",
+      "listing_id": "990000006",
+      "listing_url": "https://auto.drom.ru/demo/990000006.html",
+      "fetched_at": "2026-12-01T10:00:00Z",
+      "brand": "Nissan",
+      "model": "X-Trail",
+      "price": 1550000,
+      "image_url": null,
+      "image_urls": [],
+      "market_valuation": null,
+      "description_status": "absent",
+      "description": null,
+      "characteristics": {
+        "year": 2018,
+        "city": "Владивосток",
+        "mileage_km": null,
+        "owner_count": null,
+        "body_type": null,
+        "trim": null,
+        "sunroof": null,
+        "steering_side": null,
+        "fuel_type": null,
+        "engine_volume_l": null,
+        "power_hp": null,
+        "transmission": null,
+        "drive_type": null
+      }
+    },
+    "effective_characteristics": {
+      "year": 2018,
+      "city": "Владивосток",
+      "mileage_km": null,
+      "owner_count": null,
+      "body_type": null,
+      "trim": null,
+      "sunroof": null,
+      "steering_side": null,
+      "fuel_type": null,
+      "engine_volume_l": null,
+      "power_hp": null,
+      "transmission": null,
+      "drive_type": null
+    },
+    "overrides": [],
+    "report_url": null,
+    "accident_status": "unchecked",
+    "accidents": [],
+    "legal": {
+      "status": "unchecked",
+      "categories": [],
+      "comment": null
+    },
+    "usage": {
+      "status": "unchecked",
+      "categories": [],
+      "comment": null
+    },
+    "technical_status": "unchecked",
+    "defects": [],
+    "body_parts": [
+      {
+        "part_id": "front-bumper",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "hood",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-right-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-left-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-right-fender",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "roof",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "trunk-lid",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "rear-bumper",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      },
+      {
+        "part_id": "front-left-door",
+        "status": "unchecked",
+        "repair_required": false,
+        "paint_thickness_um": null,
+        "comment": null
+      }
+    ],
+    "body_summary": {
+      "checked_count": 0,
+      "normal_count": 0,
+      "painted_count": 0,
+      "replaced_count": 0,
+      "repair_count": 0,
+      "all_clear": false
+    },
+    "expenses": [
+      {
+        "id": "3a4f4164-36f9-58d3-9e6e-4c4f890bb241",
+        "title": "Плановые работы",
+        "amount": 21000,
+        "included": true,
+        "origin": "manual",
+        "technical_defect_id": null,
+        "body_part_id": null,
+        "source_comment": null
+      }
+    ],
+    "benefits": [
+      {
+        "id": "68ec0f10-78ac-558f-ae12-f7ca28d46813",
+        "title": "Дополнительное оснащение",
+        "amount": 10000,
+        "included": true,
+        "origin": "manual",
+        "source_key": null
+      }
+    ],
+    "notes": [],
+    "has_user_records": true,
+    "economy": {
+      "listing_price": 1550000,
+      "bargain": 0,
+      "price_after_bargain": 1550000,
+      "expenses_total": 21000,
+      "acquisition_cost": 1571000,
+      "benefits_total": 10000,
+      "comparison_total": 1561000,
+      "unpriced_expense_count": 0,
+      "included_expense_count": 1,
+      "included_benefit_count": 1,
+      "expense_count": 1,
+      "benefit_count": 1,
+      "green_tag_amount": 10000,
+      "red_tag_amount": 21000
+    }
+  }
+]

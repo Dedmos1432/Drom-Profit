@@ -4,6 +4,7 @@
 
 | Файл | Автор | Лицензия | Источник |
 | --- | --- | --- | --- |
+| `kia-optima-jf-2018.jpg` | Throwawayacc222 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | [Kia Optima JF 2018](https://commons.wikimedia.org/wiki/File:2018_Kia_Optima_S_front.jpg) |
 | `camry-xv50-silver.jpg`        | VistaSunset            | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)   | [Toyota Camry XV50](https://commons.wikimedia.org/wiki/File:2015_Toyota_Camry_Atara_S_Silver_Pearl.jpg)                               |
 | `accord-ix.jpg`                | MooFridge              | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)   | [Honda Accord IX](https://commons.wikimedia.org/wiki/File:2016-2017_Honda_Accord_V6_Touring.jpg)                                      |
 | `mazda6-gj.jpg`                | Tokumeigakarinoaoshima | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)   | [Mazda Atenza GJ, японская версия Mazda 6](<https://commons.wikimedia.org/wiki/File:Mazda_ATENZA_SEDAN_20S_PROACTIVE_(GJ)_front.JPG>) |
