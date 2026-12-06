@@ -49,7 +49,7 @@ sha256sum "drom-profit-$release.tar" > "drom-profit-$release.tar.sha256"
 На Linux подготовьте частный каталог вне репозитория. Используйте отдельное имя проекта для каждого контура и свободный локальный порт. Команда `prepare-compose.sh prod` создаёт новый каталог, генерирует случайные данные и не перезаписывает существующий каталог. Для перезапуска используйте прежние секреты, имя проекта и тома.
 
 ```sh
-deploy_home="$HOME/.config/drom-profit/d2"
+deploy_home="$HOME/.config/drom-profit/prod"
 install -d -m 700 "$deploy_home"
 test ! -e "$deploy_home/compose.env" &&
   sh backend/prepare-compose.sh prod "$deploy_home/secrets" &&
@@ -61,20 +61,22 @@ test ! -e "$deploy_home/compose.env" &&
 | Переменная | Значение |
 | --- | --- |
 | `DROM_PROD_WEB_IMAGE`, `DROM_PROD_BACKEND_IMAGE` | Два тега одной сборки, уже загруженные в Docker. |
-| `DROM_PROD_SECRETS_DIR` | Абсолютный путь к `postgres.password`, `postgres.migration.password`, `postgres.runtime.password`, `postgres.backup.password`, `redis.acl` и `redis.url`. Compose монтирует файлы read-only. PostgreSQL использует `POSTGRES_PASSWORD_FILE`, Backend и Alembic — разные `DROM_DATABASE_PASSWORD_FILE`, Redis client — `DROM_REDIS_URL_FILE`. Пустой пароль PostgreSQL и отсутствующие обязательные файлы блокируют соответствующий сервис. |
+| `DROM_PROD_SECRETS_DIR` | Абсолютный путь к `postgres.password`, `postgres.migration.password`, `postgres.runtime.password`, `postgres.backup.password`, `postgres.observer.password`, `redis.observer.password`, `redis.acl` и `redis.url`. Compose монтирует файлы read-only. PostgreSQL использует `POSTGRES_PASSWORD_FILE`, Backend и Alembic — разные `DROM_DATABASE_PASSWORD_FILE`, Redis client — `DROM_REDIS_URL_FILE`. Пустой пароль PostgreSQL и отсутствующие обязательные файлы блокируют соответствующий сервис. |
 | `DROM_PROD_HTTP_PORT`, `DROM_PROD_HTTPS_PORT` | По умолчанию `8080` и `8443`. Публикация остаётся на `127.0.0.1`. |
 | `DROM_PROD_TLS_DIR` | Закрытый внешний каталог с `fullchain.pem` и `privkey.pem` для `drom-profit.ru`. |
 | `DROM_PROD_CSP_MODE`, `DROM_PROD_RATE_DRY_RUN`, `DROM_PROD_HSTS` | По умолчанию `enforce`, `off`, `off`. Report-Only/dry-run используются при закрытой проверке. HSTS включается после публичной проверки TLS и продления. |
+| `DROM_DB_POOL_SIZE`, `DROM_DB_MAX_OVERFLOW` | Production по умолчанию 3 и 1. Время ожидания пула и соединения 5 с, pre-ping включён. |
+| `DROM_PROD_PG_*` | Параметры PostgreSQL заданы в `compose.yaml`. Используйте проверенные значения D4 из `.env.example`. |
 | `DROM_LISTINGS_PHOTO_HOSTS` | Пустое значение на D2. Параметр передаётся для будущей согласованной конфигурации. Допустимые точные фотохосты — `s12.auto.drom.ru`, `s31.auto.drom.ru`, `s.auto.drom.ru`; последний остаётся резервом `og:image`. |
 
 Профиль фиксирует `DROM_LISTINGS_SOURCE=demo`, использует отдельный Redis и не создаёт live authority при запуске. ACL, AOF, `appendfsync always`, `noeviction` и TTL кеша 1800 секунд переиспользуются. Сохранённые данные доступны при отказе Redis. [Эксплуатация Redis](redis-operations.md)
 
 ## Запуск, проверка и остановка
 
-Один оператор выполняет запуск релиза под локальной блокировкой. Используйте один экземпляр `provision` и `migrate` данного проекта. PostgreSQL подтверждает готовность запросом `SELECT 1`. `provision` настраивает роли, `migrate` под своей ролью применяет Alembic head и открывает запуск Backend. Его существующая проба проверяет HTTP на loopback контейнера и точный Alembic head. Nginx запускается после Backend и проверяет отдачу статики отдельно.
+Один оператор выполняет запуск релиза под локальной блокировкой. Используйте один экземпляр `provision` и `migrate` данного проекта. PostgreSQL подтверждает готовность запросом `SELECT 1`. `provision` настраивает роли, `migrate` под своей ролью применяет Alembic head и открывает запуск Backend. Backend-проба использует приватный `/healthz` на loopback контейнера. Состояние readiness сверяет единственную ревизию Alembic через runtime-пул. Отдельная Redis-проба не влияет на доступность карточек. Nginx запускается после Backend и проверяет отдачу статики отдельно.
 
 ```sh
-project=drom-d2-local
+project=drom-production-local
 compose() {
   docker compose --env-file "$deploy_home/compose.env" -p "$project" \
     -f deploy/compose.yaml "$@"
@@ -104,10 +106,14 @@ compose logs --tail 50 provision migrate backend nginx
 
 У долгоживущих сервисов `unless-stopped`, одноразовые `provision` и `migrate` имеют `restart: "no"`. Перезапуск Docker не выполняет граф первоначального запуска Compose. Обычный reboot рассчитывает на готовую схему, восстановление соединений и повторный поиск Backend через Docker DNS. Хостовая настройка запуска Docker, автоматическое открытие готового HTTPS и проверка физического reboot относятся к D7. [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/)
 
+## Технический мониторинг
+
+Для обновления действующего D3 используйте `prod-monitor` с сохранением того же комплекта файловых секретов и томов. Для новых установок `prod` включает оба observer-секрета. Запускайте хостовый сборщик по инструкции, чтобы отслеживать память, дисковую нагрузку и работоспособность сервисов. [Диагностика, обновление D3 и действия оператора](production-monitoring.md)
+
 ## Дальнейшие этапы
 
 - **D3.** Закрытая конфигурация HTTPS, Host, доверенный прокси, CSP, стартовые входящие лимиты, роли PostgreSQL и правила ротации. [Политика и протокол D3](production-security.md)
-- **D4.** Тонкая настройка SQLAlchemy, PostgreSQL и Redis по метрикам. D2 сохраняет текущие параметры хранилищ и лимит 192 МиБ для Redis.
+- **D4.** Пул 3+1, облегчённая readiness, настройки PostgreSQL и технический мониторинг. [Сравнительные замеры D4](production-resources-d4.md)
 - **D5.** Внешние зашифрованные копии, проверенный restore, план при нехватке диска, восстановление Redis authority и откат.
 - **D6.** Нагрузочные испытания с 1 vCPU и 1 ГБ RAM, проверка пиков и выбор тарифа.
 - **D7.** VPS, firewall, DNS, выпуск и обновление сертификатов, рестарт хоста и согласование условий live для его IP.
