@@ -1,19 +1,19 @@
 # Drom Profit — запуск production-стека
 
-Профиль D2 запускает MVP 2.0 на Linux `amd64` из готовых образов. На приёмке порт Nginx доступен только на loopback. Backend использует API 2.0.0 и синтетический источник. Публичный вход и HTTPS настраиваются после D2. [Аудит и приоритеты](production-readiness-audit.md)
+Профиль запускает MVP 2.0 на Linux `amd64` из готовых образов. На D3 HTTP и HTTPS доступны только на loopback, Backend использует API 2.0.0 и синтетический источник. Публичный доступ и реальные сертификаты относятся к D7/D8. [Защита production-стека](production-security.md) · [Аудит и приоритеты](production-readiness-audit.md)
 
 ## Состав
 
 | Файл | Назначение |
 | --- | --- |
-| [deploy/compose.yaml](../deploy/compose.yaml) | Сервисы из готовых образов, loopback-порт, сети, healthchecks, одноразовые миграции, секреты, тома и ротация журналов. |
+| [deploy/compose.yaml](../deploy/compose.yaml) | Сервисы из готовых образов, два loopback-порта, сети, healthchecks, настройка ролей, одноразовые миграции, секреты, тома и ротация журналов. |
 | [deploy/Dockerfile.web](../deploy/Dockerfile.web) и [фильтр контекста](../deploy/Dockerfile.web.dockerignore) | Multi-stage сборка с `npm ci`. Финальный образ содержит Nginx и статические файлы. Контекст сборки исключает локальные `node_modules`, `dist`, `.env*` и `.npmrc`. |
-| [deploy/nginx.conf](../deploy/nginx.conf) | Статика и SPA fallback, reverse proxy для `/api`, кеш, gzip и журналы по группам маршрутов. |
+| [deploy/nginx.conf](../deploy/nginx.conf) | Шаблон Nginx с TLS, защитными заголовками, ограничениями входа, статикой и reverse proxy для `/api`. Журналы классифицируются по группам маршрутов. |
 | [backend/Dockerfile](../backend/Dockerfile) и [фиксированные зависимости](../backend/requirements-production.txt) | Существующий runtime и стадия `production`, которая включает необходимые JSON из `shared/`. Runtime приложения не монтирует исходники. |
 | [Шаблон env](../deploy/.env.example) и [генератор секретов](../backend/prepare-compose.sh) | Имена образов, порт и закрытый каталог файлов с отдельными случайными секретами. |
 | [backend/redis.conf](../backend/redis.conf) | Действующая конфигурация Redis, подключается как read-only config. |
 
-Nginx обслуживает `127.0.0.1:8080` по умолчанию и видит Backend через внутреннюю сеть `app`. У Nginx есть отдельная сеть `edge` для публикации порта. У Backend нет внешней сети. Он подключён к трём внутренним сетям `app`, `database` и `cache`. Одноразовый `migrate` видит только PostgreSQL. У Backend, PostgreSQL и Redis нет опубликованных портов. Данные хранятся в именованных томах `<project>_postgres_data` и `<project>_redis_data`.
+Nginx обслуживает HTTP `127.0.0.1:8080` и HTTPS `127.0.0.1:8443` по умолчанию, видит Backend через внутреннюю сеть `app` и передаёт ему канонический HTTPS-origin. У Nginx есть отдельная сеть `edge` для публикации порта. У Backend нет внешней сети. Он подключён к трём внутренним сетям `app`, `database` и `cache`. Одноразовые `provision` и `migrate` видят только PostgreSQL. У Backend, PostgreSQL и Redis нет опубликованных портов. Данные хранятся в именованных томах `<project>_postgres_data` и `<project>_redis_data`.
 
 Сборка Vite с `--mode deployment` фиксирует real API с относительными URL `/api/…`. В этом режиме `VITE_API_MODE` и `VITE_API_BASE_URL` не переопределяют провайдера и адрес. Mock API отсекается при сборке, `mockServiceWorker.js` удаляется из статики. Обычные команды разработки Web сохраняют прежние настройки. [Конфигурация Web](../web/src/shared/config/env.ts) · [Вход Web](../web/src/main.tsx)
 
@@ -61,15 +61,17 @@ test ! -e "$deploy_home/compose.env" &&
 | Переменная | Значение |
 | --- | --- |
 | `DROM_PROD_WEB_IMAGE`, `DROM_PROD_BACKEND_IMAGE` | Два тега одной сборки, уже загруженные в Docker. |
-| `DROM_PROD_SECRETS_DIR` | Абсолютный путь к созданным `postgres.password`, `redis.acl` и `redis.url`. Compose монтирует файлы read-only. PostgreSQL использует `POSTGRES_PASSWORD_FILE`, Backend и Alembic — `DROM_DATABASE_PASSWORD_FILE`, Redis client — `DROM_REDIS_URL_FILE`. Пустой пароль PostgreSQL и отсутствующие обязательные файлы блокируют запуск. Доступ на хосте ограничьте правами каталога. |
-| `DROM_PROD_HTTP_PORT` | По умолчанию `8080`. Для приёмки можно выбрать другой порт. Адрес публикации остаётся `127.0.0.1`. |
+| `DROM_PROD_SECRETS_DIR` | Абсолютный путь к `postgres.password`, `postgres.migration.password`, `postgres.runtime.password`, `postgres.backup.password`, `redis.acl` и `redis.url`. Compose монтирует файлы read-only. PostgreSQL использует `POSTGRES_PASSWORD_FILE`, Backend и Alembic — разные `DROM_DATABASE_PASSWORD_FILE`, Redis client — `DROM_REDIS_URL_FILE`. Пустой пароль PostgreSQL и отсутствующие обязательные файлы блокируют соответствующий сервис. |
+| `DROM_PROD_HTTP_PORT`, `DROM_PROD_HTTPS_PORT` | По умолчанию `8080` и `8443`. Публикация остаётся на `127.0.0.1`. |
+| `DROM_PROD_TLS_DIR` | Закрытый внешний каталог с `fullchain.pem` и `privkey.pem` для `drom-profit.ru`. |
+| `DROM_PROD_CSP_MODE`, `DROM_PROD_RATE_DRY_RUN`, `DROM_PROD_HSTS` | По умолчанию `enforce`, `off`, `off`. Report-Only/dry-run используются при закрытой проверке. HSTS включается после публичной проверки TLS и продления. |
 | `DROM_LISTINGS_PHOTO_HOSTS` | Пустое значение на D2. Параметр передаётся для будущей согласованной конфигурации. Допустимые точные фотохосты — `s12.auto.drom.ru`, `s31.auto.drom.ru`, `s.auto.drom.ru`; последний остаётся резервом `og:image`. |
 
 Профиль фиксирует `DROM_LISTINGS_SOURCE=demo`, использует отдельный Redis и не создаёт live authority при запуске. ACL, AOF, `appendfsync always`, `noeviction` и TTL кеша 1800 секунд переиспользуются. Сохранённые данные доступны при отказе Redis. [Эксплуатация Redis](redis-operations.md)
 
 ## Запуск, проверка и остановка
 
-Один оператор выполняет запуск релиза под локальной блокировкой. Используйте один экземпляр `migrate` данного проекта. Готовность PostgreSQL проверяется запросом `SELECT 1`. Успешный `alembic upgrade head` открывает запуск Backend. Его существующая проба проверяет HTTP на loopback контейнера и точный Alembic head. Nginx запускается после Backend и проверяет отдачу статики отдельно.
+Один оператор выполняет запуск релиза под локальной блокировкой. Используйте один экземпляр `provision` и `migrate` данного проекта. PostgreSQL подтверждает готовность запросом `SELECT 1`. `provision` настраивает роли, `migrate` под своей ролью применяет Alembic head и открывает запуск Backend. Его существующая проба проверяет HTTP на loopback контейнера и точный Alembic head. Nginx запускается после Backend и проверяет отдачу статики отдельно.
 
 ```sh
 project=drom-d2-local
@@ -88,21 +90,23 @@ compose ps -a
 compose exec -T backend python -m alembic current
 compose exec -T backend python -m app.infra_health backend
 compose exec -T backend python -m app.infra_health redis
-curl -fsS http://127.0.0.1:8080/ -o /dev/null
-compose logs --tail 50 migrate backend nginx
+compose exec -T nginx nginx -t
+curl --cacert "$test_ca/root.pem" --resolve drom-profit.ru:8443:127.0.0.1 \
+  -fsS https://drom-profit.ru:8443/ -o /dev/null
+compose logs --tail 50 provision migrate backend nginx
 ```
 
-Статус после запуска — `0005_negotiation_v2 (head)` и `migrate Exited (0)`. `/docs`, `/redoc`, `/openapi.json` и MSW недоступны на Nginx. Запросы к `/api/` сохраняют статус, тело и семантику заголовков Backend. Ответы API получают `Cache-Control: no-store`. `index.html` перепроверяется при загрузке, хешированные файлы `/assets/` кешируются как immutable. Access log пишет request ID, метод, класс маршрута, статус и длительность без URI/query, тела и авторизационных заголовков. Uvicorn access log отключён.
+Статус после запуска — `0005_negotiation_v2 (head)`, `provision Exited (0)` и `migrate Exited (0)`. `/docs`, `/redoc`, `/openapi.json` и MSW недоступны на Nginx. Запросы к `/api/` сохраняют статус, тело и семантику заголовков Backend. Ответы API получают `Cache-Control: no-store`. `index.html` перепроверяется при загрузке, хешированные файлы `/assets/` кешируются как immutable. Access log пишет request ID, метод, класс маршрута, статус и длительность без URI/query, тела и авторизационных заголовков. Uvicorn access log отключён.
 
 Для локальной проверки откройте Web и добавьте синтетическую ссылку `https://auto.drom.ru/demo/990000001.html` как текст поля импорта. Обновите страницу и убедитесь, что автомобиль остался в той же сессии. Для второго пользователя откройте отдельный профиль браузера. Адрес из примера обрабатывается локальным провайдером.
 
 `compose stop` штатно завершает работающие процессы. `compose down` удаляет контейнеры и сети проекта, сохраняя тома. Перед обновлением проверьте наличие прежних секретов, совместимость схемы и наличие проверенной копии. Для D2 `migrate` работает с новой изолированной базой. На долговременных контурах решение об изменении схемы принимает оператор до запуска релиза. [Миграции и границы отката](data-model.md#миграционный-план)
 
-У долгоживущих сервисов `unless-stopped`, одноразовый `migrate` имеет `restart: "no"`. Перезапуск Docker не выполняет граф первоначального запуска Compose. Обычный reboot рассчитывает на готовую схему, восстановление соединений и повторный поиск Backend через Docker DNS. Хостовая настройка запуска Docker, автоматическое открытие готового HTTPS и проверка физического reboot относятся к D7. [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/)
+У долгоживущих сервисов `unless-stopped`, одноразовые `provision` и `migrate` имеют `restart: "no"`. Перезапуск Docker не выполняет граф первоначального запуска Compose. Обычный reboot рассчитывает на готовую схему, восстановление соединений и повторный поиск Backend через Docker DNS. Хостовая настройка запуска Docker, автоматическое открытие готового HTTPS и проверка физического reboot относятся к D7. [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/)
 
 ## Дальнейшие этапы
 
-- **D3.** Сертификаты и HTTPS-политика, проверка Host и доверенного прокси, CSP с точными фотохостами, разумные лимиты тела и запросов, роли PostgreSQL, ротация секретов и ревизия логов.
+- **D3.** Закрытая конфигурация HTTPS, Host, доверенный прокси, CSP, стартовые входящие лимиты, роли PostgreSQL и правила ротации. [Политика и протокол D3](production-security.md)
 - **D4.** Тонкая настройка SQLAlchemy, PostgreSQL и Redis по метрикам. D2 сохраняет текущие параметры хранилищ и лимит 192 МиБ для Redis.
 - **D5.** Внешние зашифрованные копии, проверенный restore, план при нехватке диска, восстановление Redis authority и откат.
 - **D6.** Нагрузочные испытания с 1 vCPU и 1 ГБ RAM, проверка пиков и выбор тарифа.
