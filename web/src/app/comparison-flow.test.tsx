@@ -26,6 +26,15 @@ async function add(id: number) {
   await userEvent.click(screen.getByRole('button', { name: 'Добавить' }));
 }
 
+function comparisonRow(table: ReturnType<typeof within>, label: string) {
+  return table.getByRole('rowheader', { name: label }).closest('tr')!;
+}
+
+function comparisonDisclosure(table: ReturnType<typeof within>, label: string) {
+  const header = table.getByRole('rowheader', { name: label });
+  return within(header).getByRole('button', { name: label });
+}
+
 it('starts empty, imports two cars, preserves independent disclosures and namespaces all SVGs', async () => {
   render(<App config={config} />);
   expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
@@ -50,19 +59,17 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
   expect(viewport.style.getPropertyValue('--car-count')).toBe('2');
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
   expect(field).toHaveValue('');
-  const notes = screen.getByRole('button', { name: 'Заметки' });
-  const economy = screen.getByRole('button', { name: 'Итоговая стоимость' });
-  const features = screen.getByRole('button', { name: 'Дополнительные характеристики' });
+  const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
+  const notes = comparisonDisclosure(table, 'Заметки');
+  const economy = comparisonDisclosure(table, 'Итоговая стоимость');
+  const features = comparisonDisclosure(table, 'Дополнительные характеристики');
   for (const control of [notes, economy, features]) {
     control.focus();
     await userEvent.keyboard('[Space]');
     expect(control).toHaveAttribute('aria-expanded', 'true');
   }
-  const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
-  expect(table.getByRole('row', { name: /^Цена объявления/ })).toHaveTextContent(
-    /2\s300\s000 ₽.*1\s450\s000 ₽/,
-  );
-  expect(table.getByRole('row', { name: /^Рыночная оценка Дрома/ })).toHaveTextContent(
+  expect(comparisonRow(table, 'Цена объявления')).toHaveTextContent(/2\s300\s000 ₽.*1\s450\s000 ₽/);
+  expect(comparisonRow(table, 'Рыночная оценка Дрома')).toHaveTextContent(
     /Нет данных.*1\s460\s000 ₽/,
   );
   expect(screen.getAllByText('Нет заметок')).toHaveLength(2);
@@ -205,9 +212,11 @@ it.each([
   async ({ expanded, key }) => {
     renderDemo();
     const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
-    const disclosure = table.getByRole('button', { name: 'Итоговая стоимость' });
+    const disclosure = comparisonDisclosure(table, 'Итоговая стоимость');
     if (expanded) fireEvent.click(disclosure);
-    const total = table.getByRole('button', { name: /^Итоговая стоимость · Mazda 6 ·/ });
+    const total = within(comparisonRow(table, 'Итоговая стоимость')).getByRole('button', {
+      name: /^Итоговая стоимость · Mazda 6 ·/,
+    });
     total.focus();
     await userEvent.keyboard(key);
     const dialog = within(await screen.findByRole('dialog', { name: 'Mazda 6' }));
@@ -215,7 +224,7 @@ it.each([
     expect(dialog.getByRole('textbox', { name: 'Цена после переговоров, ₽' })).toHaveFocus();
     await userEvent.click(dialog.getByRole('button', { name: 'Закрыть диалог' }));
     expect(disclosure).toHaveAttribute('aria-expanded', String(expanded));
-    expect(!!table.queryByRole('row', { name: /^Целевая стоимость/ })).toBe(expanded);
+    expect(!!table.queryByRole('rowheader', { name: /^Целевая стоимость/ })).toBe(expanded);
   },
 );
 
@@ -548,12 +557,13 @@ it('reports a rejected cached session and creates another only after an explicit
 it('opens provisional negotiation from the table, saves zero discount and removes the overview entry', async () => {
   renderDemo();
   const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
-  fireEvent.click(table.getByRole('button', { name: 'Итоговая стоимость' }));
-  const row = table.getByRole('row', { name: /^Цена после переговоров/ });
-  fireEvent.click(within(row).getByRole('button', { name: /2\s250\s000/ }));
-  const modal = within(await screen.findByRole('dialog', { name: 'Toyota Camry' }));
+  fireEvent.click(comparisonDisclosure(table, 'Итоговая стоимость'));
+  const row = within(comparisonRow(table, 'Цена после переговоров'));
+  fireEvent.click(row.getByRole('button', { name: /2\s250\s000/ }));
+  const widget = await screen.findByRole('dialog', { name: 'Toyota Camry' });
+  const modal = within(widget);
   const input = modal.getByLabelText('Цена после переговоров, ₽');
-  await waitFor(() => expect(input).toHaveFocus());
+  await waitFor(() => expect(input).toHaveFocus(), { container: widget });
   expect(modal.getByText('Предварительная целевая стоимость')).toBeVisible();
   expect(modal.getByRole('heading', { name: 'Предварительная оценка предложения' })).toBeVisible();
   expect(modal.getByRole('button', { name: '1 расход без суммы' })).toBeVisible();
@@ -564,9 +574,7 @@ it('opens provisional negotiation from the table, saves zero discount and remove
   fireEvent.change(input, { target: { value: '2300000' } });
   expect(save).toBeEnabled();
   fireEvent.click(save);
-  await waitFor(() =>
-    expect(within(row).getByRole('button', { name: /2\s300\s000/ })).toBeVisible(),
-  );
+  expect(await row.findByRole('button', { name: /2\s300\s000/ })).toBeVisible();
 
   const nav = within(modal.getByRole('navigation'));
   fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
@@ -580,8 +588,9 @@ it('opens provisional negotiation from the table, saves zero discount and remove
     modal.getByRole('button', { name: /Цена после переговоров Скидка продавца 0 ₽/ }),
   );
   fireEvent.click(modal.getByRole('button', { name: 'Удалить указанную цену' }));
-  await waitFor(() =>
-    expect(modal.queryByRole('button', { name: 'Удалить указанную цену' })).toBeNull(),
+  await waitFor(
+    () => expect(modal.queryByRole('button', { name: 'Удалить указанную цену' })).toBeNull(),
+    { container: widget },
   );
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
