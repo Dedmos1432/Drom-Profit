@@ -287,6 +287,8 @@ def exercise(args, tokens, clients, seconds, *, burst=False, label=None, initial
             if initial_imports:
                 time.sleep(min(5.2 * number, max(0,until-time.monotonic())))
                 if time.monotonic() < until:
+                    # Later clients can outwait Nginx's keepalive during this scheduled pause.
+                    client.close()
                     success = actor.import_one(IMPORT)
                     with disposition:
                         imported["succeeded" if success else "failed"] += 1
