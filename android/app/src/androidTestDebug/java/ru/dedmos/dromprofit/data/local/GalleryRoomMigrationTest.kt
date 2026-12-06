@@ -47,8 +47,9 @@ class GalleryRoomMigrationTest {
             fun open() = Room.databaseBuilder(context, ProfitDatabase::class.java, name)
                 .addMigrations(ProfitDatabaseMigration1To2).build()
 
-            open().use { db ->
-                val dao = db.carDao()
+            val migrated = open()
+            try {
+                val dao = migrated.carDao()
                 assertTrue(dao.isInitialized("scope"))
                 val old = requireNotNull(dao.car("scope", "old")).toDomain()
                 assertEquals(listOf(cover), old.imageUrls)
@@ -59,15 +60,20 @@ class GalleryRoomMigrationTest {
                 val short = old.copy(city = "Владивосток").toEntity("scope", hasGallery = false)
                 dao.saveCar(short)
                 dao.replaceSelection("scope", listOf(short))
+            } finally {
+                migrated.close()
             }
-            open().use { db ->
-                val dao = db.carDao()
+            val reopenedDatabase = open()
+            try {
+                val dao = reopenedDatabase.carDao()
                 val reopened = requireNotNull(dao.car("scope", "old")).toDomain()
                 assertEquals("Владивосток", reopened.city)
                 assertEquals(photos, reopened.imageUrls)
                 val cleared = reopened.copy(imageUrl = null, imageUrls = emptyList()).toEntity("scope")
                 dao.saveCar(cleared)
                 assertTrue(requireNotNull(dao.car("scope", "old")).toDomain().imageUrls.isEmpty())
+            } finally {
+                reopenedDatabase.close()
             }
         } finally {
             context.deleteDatabase(name)
