@@ -9,6 +9,11 @@
   "scripts": {
     "predev": "npm run tokens:generate",
     "dev": "vite",
+    "dev:demo": "node scripts/dev-mock.mjs seeded",
+    "dev:showcase": "node scripts/dev-mock.mjs showcase",
+    "dev:empty": "node scripts/dev-mock.mjs empty",
+    "dev:economy": "node scripts/dev-mock.mjs economy",
+    "dev:negative": "node scripts/dev-mock.mjs negative",
     "prebuild": "npm run tokens:generate",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",

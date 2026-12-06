@@ -2,18 +2,18 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from app.db import database_url
-from app.models import Base
+from app.schema_v2 import metadata
 
 
 def migrate(connection):
-    context.configure(connection=connection, target_metadata=Base.metadata, compare_type=True)
+    context.configure(connection=connection, target_metadata=metadata, compare_type=True)
     with context.begin_transaction():
         context.run_migrations()
 
 
 if context.is_offline_mode():
     context.configure(
-        dialect_name="postgresql", target_metadata=Base.metadata, literal_binds=True,
+        dialect_name="postgresql", target_metadata=metadata, literal_binds=True,
     )
     with context.begin_transaction():
         context.run_migrations()

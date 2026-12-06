@@ -1,0 +1,248 @@
+[
+  {
+    "case": "canonical_demo",
+    "definition": "CanonicalResult",
+    "body": {
+      "provider_mode": "demo",
+      "source": "drom",
+      "listing_id": "990000001",
+      "canonical_url": "https://auto.drom.ru/demo/990000001.html"
+    },
+    "valid": true
+  },
+  {
+    "case": "leading_zero",
+    "definition": "CanonicalResult",
+    "body": {
+      "provider_mode": "demo",
+      "source": "drom",
+      "listing_id": "090000000",
+      "canonical_url": "https://auto.drom.ru/demo/990000001.html"
+    },
+    "valid": false
+  },
+  {
+    "case": "demo_snapshot",
+    "definition": "NormalizeResult",
+    "body": {
+      "kind": "snapshot",
+      "provider_mode": "demo",
+      "target": {
+        "provider_mode": "demo",
+        "source": "drom",
+        "listing_id": "990000001",
+        "canonical_url": "https://auto.drom.ru/demo/990000001.html"
+      },
+      "listing": {
+        "source": "drom",
+        "listing_id": "990000001",
+        "listing_url": "https://auto.drom.ru/demo/990000001.html",
+        "fetched_at": "2026-12-01T10:00:00Z",
+        "brand": "Toyota",
+        "model": "Camry",
+        "price": 2300000,
+        "image_url": null,
+        "image_urls": [],
+        "market_valuation": null,
+        "description_status": "absent",
+        "description": null,
+        "characteristics": {
+          "year": 2018,
+          "city": "Владивосток",
+          "mileage_km": 125000,
+          "owner_count": 2,
+          "body_type": null,
+          "trim": null,
+          "sunroof": null,
+          "steering_side": null,
+          "fuel_type": null,
+          "engine_volume_l": null,
+          "power_hp": null,
+          "transmission": null,
+          "drive_type": null
+        }
+      }
+    },
+    "valid": true
+  },
+  {
+    "case": "wrong_identity",
+    "definition": "NormalizeResult",
+    "body": {
+      "kind": "snapshot",
+      "provider_mode": "demo",
+      "target": {
+        "provider_mode": "demo",
+        "source": "drom",
+        "listing_id": "990000001",
+        "canonical_url": "https://auto.drom.ru/demo/990000001.html"
+      },
+      "listing": {
+        "source": "drom",
+        "listing_id": "990000002",
+        "listing_url": "https://auto.drom.ru/demo/990000002.html",
+        "fetched_at": "2026-12-01T10:00:00Z",
+        "brand": "Mazda",
+        "model": "6",
+        "price": 1450000,
+        "image_url": null,
+        "image_urls": [],
+        "market_valuation": 1460000,
+        "description_status": "absent",
+        "description": null,
+        "characteristics": {
+          "year": 2018,
+          "city": "Владивосток",
+          "mileage_km": null,
+          "owner_count": null,
+          "body_type": null,
+          "trim": null,
+          "sunroof": null,
+          "steering_side": null,
+          "fuel_type": null,
+          "engine_volume_l": null,
+          "power_hp": null,
+          "transmission": null,
+          "drive_type": null
+        }
+      }
+    },
+    "valid": false
+  },
+  {
+    "case": "wrong_mode",
+    "definition": "NormalizeResult",
+    "body": {
+      "kind": "snapshot",
+      "provider_mode": "live",
+      "target": {
+        "provider_mode": "demo",
+        "source": "drom",
+        "listing_id": "990000001",
+        "canonical_url": "https://auto.drom.ru/demo/990000001.html"
+      },
+      "listing": {
+        "source": "drom",
+        "listing_id": "990000001",
+        "listing_url": "https://auto.drom.ru/demo/990000001.html",
+        "fetched_at": "2026-12-01T10:00:00Z",
+        "brand": "Toyota",
+        "model": "Camry",
+        "price": 2300000,
+        "image_url": null,
+        "image_urls": [],
+        "market_valuation": null,
+        "description_status": "absent",
+        "description": null,
+        "characteristics": {
+          "year": 2018,
+          "city": "Владивосток",
+          "mileage_km": 125000,
+          "owner_count": 2,
+          "body_type": null,
+          "trim": null,
+          "sunroof": null,
+          "steering_side": null,
+          "fuel_type": null,
+          "engine_volume_l": null,
+          "power_hp": null,
+          "transmission": null,
+          "drive_type": null
+        }
+      }
+    },
+    "valid": false
+  },
+  {
+    "case": "zero_snapshot_price",
+    "definition": "NormalizeResult",
+    "body": {
+      "kind": "snapshot",
+      "provider_mode": "demo",
+      "target": {
+        "provider_mode": "demo",
+        "source": "drom",
+        "listing_id": "990000001",
+        "canonical_url": "https://auto.drom.ru/demo/990000001.html"
+      },
+      "listing": {
+        "source": "drom",
+        "listing_id": "990000001",
+        "listing_url": "https://auto.drom.ru/demo/990000001.html",
+        "fetched_at": "2026-12-01T10:00:00Z",
+        "brand": "Toyota",
+        "model": "Camry",
+        "price": 0,
+        "image_url": null,
+        "image_urls": [],
+        "market_valuation": null,
+        "description_status": "absent",
+        "description": null,
+        "characteristics": {
+          "year": 2018,
+          "city": "Владивосток",
+          "mileage_km": 125000,
+          "owner_count": 2,
+          "body_type": null,
+          "trim": null,
+          "sunroof": null,
+          "steering_side": null,
+          "fuel_type": null,
+          "engine_volume_l": null,
+          "power_hp": null,
+          "transmission": null,
+          "drive_type": null
+        }
+      }
+    },
+    "valid": false
+  },
+  {
+    "case": "retry_seconds",
+    "definition": "NormalizeResult",
+    "body": {
+      "kind": "failure",
+      "code": "source_rate_limited",
+      "retry_after_seconds": 90
+    },
+    "valid": true
+  },
+  {
+    "case": "retry_fallback",
+    "definition": "NormalizeResult",
+    "body": {
+      "kind": "failure",
+      "code": "source_rate_limited",
+      "retry_after_seconds": null
+    },
+    "valid": true
+  },
+  {
+    "case": "retry_metadata_missing",
+    "definition": "NormalizeResult",
+    "body": {
+      "kind": "failure",
+      "code": "source_rate_limited"
+    },
+    "valid": false
+  },
+  {
+    "case": "not_rate_limited",
+    "definition": "NormalizeResult",
+    "body": {
+      "kind": "failure",
+      "code": "source_forbidden"
+    },
+    "valid": true
+  },
+  {
+    "case": "forbidden_has_retry",
+    "definition": "NormalizeResult",
+    "body": {
+      "kind": "failure",
+      "code": "source_forbidden",
+      "retry_after_seconds": 60
+    },
+    "valid": false
+  }
+]

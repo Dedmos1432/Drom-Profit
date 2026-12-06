@@ -27,6 +27,17 @@
   --dp-color-palette-blue-soft-pressed: #C4E0F8;
   --dp-color-palette-panel-gray: #F5F5F5;
   --dp-color-palette-warning-soft: #FFF9D6;
+  --dp-color-body-diagram-unchecked-fill: #E2E6EB;
+  --dp-color-body-diagram-unchecked-stroke: #87939F;
+  --dp-color-body-diagram-original-fill: #9CDA82;
+  --dp-color-body-diagram-original-stroke: #36833B;
+  --dp-color-body-diagram-painted-fill: #FFD35C;
+  --dp-color-body-diagram-painted-stroke: #B77B0B;
+  --dp-color-body-diagram-replaced-fill: #83B9F5;
+  --dp-color-body-diagram-replaced-stroke: #2469B5;
+  --dp-color-body-diagram-repair-fill: #F58B91;
+  --dp-color-body-diagram-repair-stroke: #C52D3C;
+  --dp-color-body-diagram-selection: #0754A8;
   --dp-color-semantic-background-page: var(--dp-color-palette-page-gray);
   --dp-color-semantic-background-surface: var(--dp-color-palette-white);
   --dp-color-semantic-background-subtle: var(--dp-color-palette-soft-gray);
@@ -70,7 +81,7 @@
   --dp-color-semantic-status-error-text: var(--dp-color-palette-red);
   --dp-color-semantic-status-error-surface: var(--dp-color-palette-red-soft);
   --dp-color-semantic-brand-accent: var(--dp-color-palette-brand-red);
-  --dp-typography-family-ui: system-ui, Arial, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --dp-typography-family-ui: Roboto, Arial, 'Segoe UI', system-ui, 'Helvetica Neue', sans-serif;
   --dp-typography-weight-regular: 400;
   --dp-typography-weight-medium: 500;
   --dp-typography-weight-semibold: 600;

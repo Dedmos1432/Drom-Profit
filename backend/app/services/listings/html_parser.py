@@ -1,23 +1,17 @@
-"""Извлечение данных объявления из HTML через структурированные данные schema.org.
-
-Парсер не делает сетевых запросов и работает только с переданной строкой.
-Используются JSON-LD блоки (``Car``/``Vehicle``/``Product`` + ``Offer``) и
-``og:image``. Соответствие реальной разметке Дрома НЕ проверено: до согласования
-доступа он покрыт тестами на синтетических страницах. После получения
-разрешенных образцов страниц соответствие полей нужно сверить и дополнить
-(в частности, рыночная оценка Дрома в schema.org не передается и пока ``None``).
-"""
+"""Offline extraction from identity-checked Drom HTML and structured state."""
 
 import json
 import re
 from collections import deque
 from decimal import Decimal, DecimalException
+from functools import partial
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from .drom_markup import DromPageMarkup
 from .errors import ListingImportError
+from .market_valuation import extract_market_valuation
 from .normalize import https_url, parse_price
 from .urls import HostAllowlist, ListingUrl, validate_listing_url
 
@@ -33,8 +27,11 @@ _DRIVE_URLS = {
     "allwheeldriveconfiguration": "Полный",
     "fourwheeldriveconfiguration": "Полный",
 }
+_UNAVAILABLE_TITLES = ("объявление удалено", "объявление в архиве", "объявление недоступно",
+                       "объявление снято с продажи")
 MAX_JSON_LD_BLOCKS = 20
 MAX_JSON_LD_LENGTH = 500_000
+OG_IMAGE_ONLY_HOST = "s.auto.drom.ru"
 
 
 class _Collector(HTMLParser):
@@ -43,13 +40,24 @@ class _Collector(HTMLParser):
         self.json_ld: list[str] = []
         self.og_images: list[str] = []
         self.page_urls: list[str] = []
-        self._in_json_ld = False
+        self.headings: list[str] = []
+        self._heading: str | None = None
+        self.bull_page_blocks: list[str] = []
+        self.bull_page_overflow = False
+        self._script_kind: str | None = None
         self._buffer: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         values = {key.lower(): (value or "") for key, value in attrs}
-        if tag == "script" and values.get("type", "").strip().lower() == "application/ld+json":
-            self._in_json_ld, self._buffer = True, []
+        if tag in {"title", "h1"}:
+            self._heading = tag
+        if tag == "script":
+            script_type = values.get("type", "").strip().lower()
+            if script_type == "application/ld+json":
+                self._script_kind = "json_ld"
+            elif script_type == "application/json" and values.get("data-drom-module") == "bull-page":
+                self._script_kind = "bull_page"
+            self._buffer = []
         elif tag == "link" and "canonical" in values.get("rel", "").lower().split():
             if values.get("href"):
                 self.page_urls.append(values["href"])
@@ -61,14 +69,25 @@ class _Collector(HTMLParser):
                 self.page_urls.append(values["content"])
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "script" and self._in_json_ld:
-            self._in_json_ld = False
-            if len(self.json_ld) < MAX_JSON_LD_BLOCKS:
-                self.json_ld.append("".join(self._buffer)[:MAX_JSON_LD_LENGTH + 1])
+        if tag == self._heading:
+            self._heading = None
+        if tag == "script" and self._script_kind:
+            block = "".join(self._buffer)[:MAX_JSON_LD_LENGTH + 1]
+            if self._script_kind == "json_ld" and len(self.json_ld) < MAX_JSON_LD_BLOCKS:
+                self.json_ld.append(block)
+            elif self._script_kind == "bull_page":
+                if len(self.bull_page_blocks) < 2:
+                    self.bull_page_blocks.append(block)
+                else:
+                    self.bull_page_overflow = True
+            self._script_kind = None
+            self._buffer = []
 
     def handle_data(self, data: str) -> None:
-        if self._in_json_ld:
+        if self._script_kind:
             self._buffer.append(data)
+        elif self._heading:
+            self.headings.append(data)
 
 
 def _walk(node: Any) -> list[dict[str, Any]]:
@@ -257,18 +276,43 @@ def _offer_price(offer: dict[str, Any]) -> tuple[Any, bool]:
     return raw_price, False
 
 
-def _image_urls(images: Any, og_images: list[str], page_url: str | None) -> tuple[str, ...]:
+def _accepted_image(
+    value: Any, page_url: str | None, *, allowed: HostAllowlist | None, og_fallback: bool = False,
+) -> str | None:
+    url = https_url(value, page_url=page_url)
+    if url is not None and allowed is not None:
+        parts = urlsplit(url)
+        if parts.hostname not in allowed or parts.query:
+            return None
+        if parts.hostname == OG_IMAGE_ONLY_HOST and not og_fallback:
+            return None
+    return url
+
+
+def _image_urls(
+    images: Any, og_images: list[str], page_url: str | None, *, allowed: HostAllowlist | None = None,
+    primary_only: bool = False,
+) -> tuple[str, ...]:
     """Валидные снимки в исходном порядке, с og:image как запасным источником."""
-    candidates: list[Any] = []
-    for image in images if isinstance(images, list) else [images]:
-        if isinstance(image, dict):
-            candidates.extend((image.get("url"), image.get("contentUrl")))
-        else:
-            candidates.append(image)
-    valid = dict.fromkeys(url for item in candidates if (url := https_url(item, page_url=page_url)))
-    if not valid:
-        valid = dict.fromkeys(url for item in og_images if (url := https_url(item, page_url=page_url)))
-    return tuple(valid)
+    def candidates():
+        for image in images if isinstance(images, list) else [images]:
+            if isinstance(image, dict):
+                yield image.get("url")
+                yield image.get("contentUrl")
+            else:
+                yield image
+
+    def accepted(items, *, og_fallback=False):
+        for item in items:
+            if url := _accepted_image(item, page_url, allowed=allowed, og_fallback=og_fallback):
+                yield url
+
+    structured = accepted(candidates())
+    metadata = accepted(og_images, og_fallback=True)
+    if primary_only:
+        first = next(structured, None) or next(metadata, None)
+        return (first,) if first else ()
+    return tuple(dict.fromkeys(structured)) or tuple(dict.fromkeys(metadata))
 
 
 def _city(item: dict[str, Any], offer: dict[str, Any]) -> Any:
@@ -309,7 +353,10 @@ def looks_blocked(html: str) -> bool:
     return any(marker in sample for marker in _BLOCK_MARKERS)
 
 
-def extract_listing_fields(html: str, *, target: ListingUrl | None = None) -> dict[str, Any]:
+def extract_listing_fields(
+    html: str, *, target: ListingUrl | None = None, strict: bool = False,
+    description_allowed: bool = False, photo_hosts: HostAllowlist | None = None,
+) -> dict[str, Any]:
     """Возвращает «сырые» поля для ``normalize_listing``.
 
     Ошибки: ``source_forbidden`` для страниц CAPTCHA/блокировки,
@@ -333,21 +380,42 @@ def extract_listing_fields(html: str, *, target: ListingUrl | None = None) -> di
             continue
         candidates.extend(item for item in _walk(data) if _types(item) & _VEHICLE_TYPES)
 
-    if not candidates:
-        if looks_blocked(html):
-            raise ListingImportError("source_forbidden", "страница проверки или блокировки")
-        raise ListingImportError("parse_error", "нет структурированных данных автомобиля")
+    headings = " ".join(collector.headings).lower()
+    if strict and any(marker in headings for marker in _BLOCK_MARKERS):
+        raise ListingImportError("source_forbidden", "страница проверки или блокировки")
+    if strict and any(marker in headings for marker in _UNAVAILABLE_TITLES):
+        raise ListingImportError("listing_unavailable", "объявление снято с продажи")
 
-    vehicle, offer = _select_vehicle(candidates, target)
-    markup = DromPageMarkup()
+    page_url = target.canonical if target else None
+    primary_image = (
+        partial(_accepted_image, page_url=page_url, allowed=photo_hosts)
+        if strict and photo_hosts is not None else None
+    )
+    markup = DromPageMarkup(description_allowed=description_allowed, primary_image=primary_image)
     if target is not None and collector.page_urls:
         identities = [_identity({"url": url}, target) for url in collector.page_urls]
         if not all(identity is True for identity in identities):
-            raise ListingImportError("parse_error", "канонический URL страницы относится к другому объявлению")
+            code = "source_identity_mismatch" if strict else "parse_error"
+            raise ListingImportError(code, "канонический URL страницы относится к другому объявлению")
         markup.feed(html)
         markup.close()
+
+    if not candidates:
+        if strict and markup.archived:
+            raise ListingImportError("listing_unavailable", "объявление снято с продажи")
+        if not strict and looks_blocked(html):
+            raise ListingImportError("source_forbidden", "страница проверки или блокировки")
+        raise ListingImportError("source_invalid_response" if strict else "parse_error",
+                                 "нет структурированных данных автомобиля")
+
+    try:
+        vehicle, offer = _select_vehicle(candidates, target)
+    except ListingImportError as error:
+        if strict and error.code == "parse_error":
+            raise ListingImportError("source_identity_mismatch") from None
+        raise
     availability = str(offer.get("availability") or "").rsplit("/", 1)[-1].lower()
-    if availability in _UNAVAILABLE:
+    if availability in _UNAVAILABLE or (strict and markup.archived):
         raise ListingImportError("listing_unavailable", "объявление снято с продажи")
 
     price, invalid_price = _offer_price(offer)
@@ -365,11 +433,21 @@ def extract_listing_fields(html: str, *, target: ListingUrl | None = None) -> di
             invalid_price = True
     engine = _first(vehicle.get("vehicleEngine"))
     engine = engine if isinstance(engine, dict) else {}
-    page_url = target.canonical if target else None
-    images = _image_urls(markup.images, [], page_url) or _image_urls(
-        vehicle.get("image"), collector.og_images, page_url
-    )
+    images = ()
+    if not strict or primary_image is not None:
+        gallery = tuple(markup.images) if strict else _image_urls(markup.images, [], page_url, allowed=photo_hosts)
+        images = gallery or _image_urls(
+            vehicle.get("image"), collector.og_images if not strict or collector.page_urls else [],
+            page_url, allowed=photo_hosts, primary_only=strict,
+        )
     fuel, _, volume = (markup.value("engine") or "").partition(",")
+    if strict:
+        engine_parts = [text.strip() for text in re.split(r"(?<![0-9]),|,(?![0-9])", markup.value("engine") or "")]
+        volume_parts = [part for part in engine_parts if re.fullmatch(
+            r"[0-9]+(?:[.,][0-9]+)?\s*(?:л\.?|l|см3|см³|cc)", part, re.I
+        )]
+        volume = volume_parts[0] if len(volume_parts) == 1 else ""
+        fuel = ", ".join(part for part in engine_parts if part and part not in volume_parts)
     mileage = vehicle.get("mileageFromOdometer")
     displacement = engine.get("engineDisplacement")
     power = engine.get("enginePower")
@@ -386,13 +464,28 @@ def extract_listing_fields(html: str, *, target: ListingUrl | None = None) -> di
             markup.value("mileage_km") if mileage is None else mileage, _MILEAGE_UNITS
         ),
         "trim": vehicle.get("vehicleConfiguration") or markup.value("trim"),
-        "fuel_type": _name(engine.get("fuelType")) or _name(vehicle.get("fuelType")) or fuel or None,
+        "owner_count": markup.value("owner_count"),
+        "body_type": markup.value("body_type"),
+        "steering_side": markup.value("steering_side"),
+        "description": markup.seller_description,
+        "fuel_type": (fuel if strict else None) or _name(engine.get("fuelType"))
+        or _name(vehicle.get("fuelType")) or fuel or None,
         "engine_volume_l": _quantity(volume if displacement is None else displacement, _VOLUME_UNITS),
         "power_hp": _quantity(markup.value("power_hp") if power is None else power, _POWER_UNITS),
-        "transmission": _transmission(vehicle.get("vehicleTransmission")) or markup.value("transmission"),
-        "drive_type": _drive(vehicle.get("driveWheelConfiguration")) or markup.value("drive_type"),
+        "transmission": (
+            markup.value("transmission") or _name(vehicle.get("vehicleTransmission")) if strict
+            else _transmission(vehicle.get("vehicleTransmission")) or markup.value("transmission")
+        ),
+        "drive_type": (
+            markup.value("drive_type") or _name(vehicle.get("driveWheelConfiguration")) if strict
+            else _drive(vehicle.get("driveWheelConfiguration")) or markup.value("drive_type")
+        ),
         "city": _city(vehicle, offer) or markup.value("city"),
         "image_url": images[0] if images else None,
         "image_urls": images,
-        "market_valuation": None,
+        "market_valuation": extract_market_valuation(
+            html, [block for block in collector.bull_page_blocks if len(block) <= MAX_JSON_LD_LENGTH],
+            target, parse_price(price),
+        ) if (strict and target and not invalid_price and collector.page_urls
+              and not collector.bull_page_overflow) else None,
     }

@@ -14,7 +14,24 @@ export interface paths {
         get?: never;
         put?: never;
         /** Создать анонимную сессию */
-        post: operations["post_api_session"];
+        post: operations["createSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Получить все автомобили в порядке добавления */
+        get: operations["listCars"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -30,26 +47,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Предпросмотр объявления без сохранения */
-        post: operations["post_api_cars_import"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cars": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Получить выборку */
-        get: operations["get_api_cars"];
-        put?: never;
-        /** Сохранить автомобиль */
-        post: operations["post_api_cars"];
+        /**
+         * Импортировать и сохранить автомобиль
+         * @description Импорт атомарно создаёт автомобиль. При недоступной live-координации возвращается 503 source_unavailable без прямого fallback.
+         */
+        post: operations["importCar"];
         delete?: never;
         options?: never;
         head?: never;
@@ -63,19 +65,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Получить карточку */
-        get: operations["get_api_cars_car_id"];
+        /** Получить агрегат автомобиля */
+        get: operations["getCar"];
         put?: never;
         post?: never;
-        /** Удалить автомобиль */
-        delete: operations["delete_api_cars_car_id"];
+        /** Удалить автомобиль и все его данные */
+        delete: operations["deleteCar"];
         options?: never;
         head?: never;
-        /** Изменить карточку или флаги полноты */
-        patch: operations["patch_api_cars_car_id"];
+        patch?: never;
         trace?: never;
     };
-    "/api/cars/{car_id}/expenses": {
+    "/api/cars/{car_id}/overrides/{field}": {
         parameters: {
             query?: never;
             header?: never;
@@ -83,16 +84,76 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        /** Добавить фактор или заметку */
-        post: operations["post_api_cars_car_id_expenses"];
+        /** Сохранить уточнение */
+        put: operations["putOverride"];
+        post?: never;
+        /** Удалить уточнение */
+        delete: operations["deleteOverride"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Сохранить ссылку на отчёт */
+        put: operations["putReport"];
+        post?: never;
+        /** Удалить ссылку на отчёт */
+        delete: operations["deleteReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/negotiation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Сохранить цену после переговоров
+         * @description Требуется целый JSON-токен 1..L, не выше listing.price. Равенство listing.price допустимо и сохраняет результат с нулевой скидкой. Сохранение той же цены не меняет revision.
+         */
+        put: operations["putNegotiation"];
+        post?: never;
+        /**
+         * Удалить результат переговоров
+         * @description Запрос без тела и серверного подтверждения. Повторное удаление при отсутствии сохранённой цены не меняет revision.
+         */
+        delete: operations["deleteNegotiation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Сохранить юридическую проверку */
+        put: operations["putLegal"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/cars/{car_id}/expenses/{item_id}": {
+    "/api/cars/{car_id}/usage": {
         parameters: {
             query?: never;
             header?: never;
@@ -100,34 +161,50 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Сохранить эксплуатационную проверку */
+        put: operations["putUsage"];
         post?: never;
-        /** Удалить фактор или заметку */
-        delete: operations["delete_api_cars_car_id_expenses_item_id"];
-        options?: never;
-        head?: never;
-        /** Изменить фактор или заметку */
-        patch: operations["patch_api_cars_car_id_expenses_item_id"];
-        trace?: never;
-    };
-    "/api/cars/{car_id}/benefits": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Добавить фактор или заметку */
-        post: operations["post_api_cars_car_id_benefits"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/cars/{car_id}/benefits/{item_id}": {
+    "/api/cars/{car_id}/accident-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Изменить статус ДТП */
+        put: operations["putAccidentStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/technical-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Изменить статус техсостояния */
+        put: operations["putTechnicalStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/accidents": {
         parameters: {
             query?: never;
             header?: never;
@@ -136,13 +213,65 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
-        /** Удалить фактор или заметку */
-        delete: operations["delete_api_cars_car_id_benefits_item_id"];
+        /** Создать запись accidents */
+        post: operations["createAccident"];
+        delete?: never;
         options?: never;
         head?: never;
-        /** Изменить фактор или заметку */
-        patch: operations["patch_api_cars_car_id_benefits_item_id"];
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/accidents/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Изменить запись accidents */
+        put: operations["updateAccident"];
+        post?: never;
+        /** Удалить запись accidents */
+        delete: operations["deleteAccident"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/defects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Создать запись defects */
+        post: operations["createDefect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/defects/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Изменить запись defects */
+        put: operations["updateDefect"];
+        post?: never;
+        /** Удалить запись defects */
+        delete: operations["deleteDefect"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/cars/{car_id}/notes": {
@@ -154,8 +283,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Добавить фактор или заметку */
-        post: operations["post_api_cars_car_id_notes"];
+        /** Создать запись notes */
+        post: operations["createNote"];
         delete?: never;
         options?: never;
         head?: never;
@@ -170,26 +299,26 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Изменить запись notes */
+        put: operations["updateNote"];
         post?: never;
-        /** Удалить фактор или заметку */
-        delete: operations["delete_api_cars_car_id_notes_item_id"];
+        /** Удалить запись notes */
+        delete: operations["deleteNote"];
         options?: never;
         head?: never;
-        /** Изменить фактор или заметку */
-        patch: operations["patch_api_cars_car_id_notes_item_id"];
+        patch?: never;
         trace?: never;
     };
-    "/api/cars/{car_id}/summary": {
+    "/api/cars/{car_id}/body/{part_id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Экономическое саммари */
-        get: operations["get_api_cars_car_id_summary"];
-        put?: never;
+        get?: never;
+        /** Сохранить или сбросить деталь */
+        put: operations["putBodyPart"];
         post?: never;
         delete?: never;
         options?: never;
@@ -197,7 +326,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/comparison": {
+    "/api/cars/{car_id}/expenses": {
         parameters: {
             query?: never;
             header?: never;
@@ -206,8 +335,129 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Сравнить выбранные автомобили */
-        post: operations["post_api_comparison"];
+        /** Добавить ручную позицию */
+        post: operations["createExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/expenses/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Изменить ручную позицию */
+        put: operations["updateExpense"];
+        post?: never;
+        /** Удалить ручную позицию */
+        delete: operations["deleteExpense"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/expenses/{item_id}/amount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Оценить или очистить связанную позицию */
+        put: operations["setExpenseAmount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/expenses/{item_id}/inclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Изменить учёт связанной позиции */
+        put: operations["setExpenseInclusion"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/benefits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Добавить ручную позицию */
+        post: operations["createBenefit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/benefits/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Изменить ручную позицию */
+        put: operations["updateBenefit"];
+        post?: never;
+        /** Удалить ручную позицию */
+        delete: operations["deleteBenefit"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/benefits/{item_id}/amount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Оценить или очистить связанную позицию */
+        put: operations["setBenefitAmount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cars/{car_id}/benefits/{item_id}/inclusion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Изменить учёт связанной позиции */
+        put: operations["setBenefitInclusion"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -218,340 +468,583 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        ListingData: {
-            /** @enum {string} */
-            source: "drom" | "demo" | "manual";
-            listing_id: string | null;
-            brand: string | null;
-            model: string | null;
+        /** @description Исходные или эффективные характеристики. Неизвестное = null. Год пользовательского уточнения дополнительно <= текущего года. Исходный owner_count=0 допустим только при достоверном источнике. */
+        Characteristics: {
+            /** Format: int32 */
             year: number | null;
-            /**
-             * Format: int64
-             * @description Целые рубли. null означает распознанное объявление без цены.
-             */
-            price: number | null;
+            city: string | null;
+            /** Format: int32 */
             mileage_km: number | null;
+            /** Format: int32 */
+            owner_count: number | null;
+            body_type: string | null;
             trim: string | null;
+            /** @enum {string|null} */
+            sunroof: "yes" | "no" | null;
+            /** @enum {string|null} */
+            steering_side: "left" | "right" | null;
             fuel_type: string | null;
             engine_volume_l: number | null;
+            /** Format: int32 */
             power_hp: number | null;
             transmission: string | null;
             drive_type: string | null;
-            city: string | null;
-            /** @description Первая фотография. HTTPS-ссылка или путь к локальному JPG из /demo/vehicles/. */
-            image_url: string | null;
-            /** @description Ссылки в порядке источника. Первый элемент совпадает с image_url. Пустой массив означает отсутствие фотографий. */
-            image_urls: string[];
-            /** Format: uri */
-            listing_url: string | null;
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            market_valuation: number | null;
-            /** Format: date-time */
-            fetched_at: string | null;
         };
-        CarInput: {
+        /** @description Неизменяемый снимок. Дополнительные инварианты описаны во внутренней схеме Parser–Core и проверяются до записи. */
+        ListingSnapshot: {
             /** @enum {string} */
-            source: "drom" | "demo" | "manual";
-            listing_id?: string | null;
+            source: "drom";
+            listing_id: string;
+            /** Format: uri */
+            listing_url: string;
+            /** Format: date-time */
+            fetched_at: string;
             brand: string;
             model: string;
-            year?: number | null;
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
+            /** Format: int64 */
             price: number;
-            mileage_km?: number | null;
-            trim?: string | null;
-            fuel_type?: string | null;
-            engine_volume_l?: number | null;
-            power_hp?: number | null;
-            transmission?: string | null;
-            drive_type?: string | null;
-            city?: string | null;
-            /** @description Первая фотография. HTTPS-ссылка или путь к локальному JPG из /demo/vehicles/. */
-            image_url?: string | null;
-            /** @description Ссылки в порядке источника. Первый элемент совпадает с image_url. Пустой массив означает отсутствие фотографий. */
-            image_urls?: string[];
             /** Format: uri */
-            listing_url?: string | null;
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            market_valuation?: number | null;
-            /** Format: date-time */
-            fetched_at?: string | null;
+            image_url: string | null;
+            image_urls: string[];
+            /** Format: int64 */
+            market_valuation: number | null;
+            /** @enum {string} */
+            description_status: "available" | "absent" | "unavailable";
+            description: string | null;
+            characteristics: components["schemas"]["OriginalCharacteristics"];
         };
-        CarPatch: {
-            brand?: string;
-            model?: string;
-            year?: number | null;
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            price?: number;
-            mileage_km?: number | null;
-            trim?: string | null;
-            fuel_type?: string | null;
-            engine_volume_l?: number | null;
-            power_hp?: number | null;
-            transmission?: string | null;
-            drive_type?: string | null;
-            city?: string | null;
-            /** @description Первая фотография. HTTPS-ссылка или путь к локальному JPG из /demo/vehicles/. */
-            image_url?: string | null;
-            /** @description Ссылки в порядке источника. Первый элемент совпадает с image_url. Пустой массив означает отсутствие фотографий. */
-            image_urls?: string[];
-            /** Format: uri */
-            listing_url?: string | null;
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            market_valuation?: number | null;
-            expenses_reviewed?: boolean;
-            benefits_reviewed?: boolean;
+        ImportRequest: {
+            url: string;
         };
         Session: {
             token: string;
             /** @enum {string} */
             token_type: "bearer";
         };
-        ImportRequest: {
+        OverrideInput: {
+            /** @description Строгий тип, диапазон и точность зависят от field в пути. Required non-null. */
+            value: string | number;
+            /** @description Пропуск в полном PUT эквивалентен null и очищает комментарий. */
+            comment?: string | null;
+        };
+        /** @description Тип value однозначно задаёт field. Динамические правила — override-fields.json. */
+        Override: {
+            /** @enum {string} */
+            field: "year";
+            /** Format: int32 */
+            value: number;
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "city";
+            value: string;
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "mileage_km";
+            /** Format: int32 */
+            value: number;
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "owner_count";
+            /** Format: int32 */
+            value: number;
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "body_type";
+            value: string;
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "trim";
+            value: string;
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "sunroof";
+            /** @enum {string} */
+            value: "yes" | "no";
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "steering_side";
+            /** @enum {string} */
+            value: "left" | "right";
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "fuel_type";
+            value: string;
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "engine_volume_l";
+            value: number;
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "power_hp";
+            /** Format: int32 */
+            value: number;
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "transmission";
+            value: string;
+            comment: string | null;
+        } | {
+            /** @enum {string} */
+            field: "drive_type";
+            value: string;
+            comment: string | null;
+        };
+        /** @description found допустим только при уже существующих записях. Первое событие/недостаток создаёт found одной командой. */
+        StatusInput: {
+            /** @enum {string} */
+            status: "unchecked" | "clear" | "found";
+        };
+        /** @description found требует >=1 категории; clear/unchecked требуют пустых categories; unchecked также comment=null. PUT передаёт всё состояние. */
+        LegalCheck: {
+            /** @enum {string} */
+            status: "unchecked" | "clear" | "found";
+            categories: ("registration_restrictions" | "pledge" | "arrest" | "wanted" | "document_issues" | "other")[];
+            comment: string | null;
+        };
+        /** @description found требует >=1 категории; clear/unchecked требуют пустых categories; unchecked также comment=null. PUT передаёт всё состояние. */
+        UsageCheck: {
+            /** @enum {string} */
+            status: "unchecked" | "clear" | "found";
+            categories: ("taxi" | "carsharing" | "commercial" | "driving_school" | "other")[];
+            comment: string | null;
+        };
+        AccidentInput: {
+            date_or_period: string | null;
+            description: string | null;
+            /** @enum {string} */
+            severity: "minor" | "moderate" | "critical" | "unknown";
+        };
+        Accident: {
+            /** Format: uuid */
+            id: string;
+            date_or_period: string | null;
+            description: string | null;
+            /** @enum {string} */
+            severity: "minor" | "moderate" | "critical" | "unknown";
+        };
+        DefectInput: {
+            title: string;
+            comment?: string | null;
+            /** @enum {string} */
+            severity: "minor" | "moderate" | "critical" | "unknown";
+        };
+        Defect: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            comment: string | null;
+            /** @enum {string} */
+            severity: "minor" | "moderate" | "critical" | "unknown";
+        };
+        /** @description unchecked требует false/null/null; сервер очищает все поля при корректном reset payload. */
+        BodyPartInput: {
+            /** @enum {string} */
+            status: "unchecked" | "original" | "painted" | "replaced";
+            repair_required: boolean;
+            paint_thickness_um: number | null;
+            comment?: string | null;
+        };
+        BodyPart: {
+            /** @enum {string} */
+            part_id: "front-bumper" | "hood" | "front-left-fender" | "front-right-fender" | "rear-left-door" | "front-right-door" | "rear-right-door" | "rear-left-fender" | "rear-right-fender" | "roof" | "trunk-lid" | "rear-bumper" | "front-left-door";
+            /** @enum {string} */
+            status: "unchecked" | "original" | "painted" | "replaced";
+            repair_required: boolean;
+            paint_thickness_um: number | null;
+            comment: string | null;
+        };
+        BodySummary: {
+            /** Format: int32 */
+            checked_count: number;
+            /** Format: int32 */
+            normal_count: number;
+            /** Format: int32 */
+            painted_count: number;
+            /** Format: int32 */
+            replaced_count: number;
+            /** Format: int32 */
+            repair_count: number;
+            all_clear: boolean;
+        };
+        ManualExpenseInput: {
+            title: string;
+            /** Format: int64 */
+            amount: number | null;
+        };
+        ManualBenefitInput: {
+            title: string;
+            /** Format: int64 */
+            amount: number | null;
+        };
+        LinkedAmountInput: {
+            /** Format: int64 */
+            amount: number | null;
+        };
+        InclusionInput: {
+            included: boolean;
+        };
+        /** @description manual: included=true, обе ссылки null; иначе строго одна ссылка по origin. Связанный title/comment — от источника. */
+        Expense: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: int64 */
+            amount: number | null;
+            included: boolean;
+            /** @enum {string} */
+            origin: "manual" | "technical_defect" | "body_repair";
+            /** Format: uuid */
+            technical_defect_id: string | null;
+            /** @enum {string|null} */
+            body_part_id: "front-bumper" | "hood" | "front-left-fender" | "front-right-fender" | "rear-left-door" | "front-right-door" | "rear-right-door" | "rear-left-fender" | "rear-right-fender" | "roof" | "trunk-lid" | "rear-bumper" | "front-left-door" | null;
+            source_comment: string | null;
+        };
+        /** @description manual: included=true/source_key=null. automatic: source_key обязателен, title фиксирован по источнику. */
+        Benefit: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: int64 */
+            amount: number | null;
+            included: boolean;
+            /** @enum {string} */
+            origin: "manual" | "automatic";
+            /** @enum {string|null} */
+            source_key: "sunroof" | "accidents_clear" | "legal_clear" | "usage_clear" | "body_clear" | "technical_clear" | null;
+        };
+        /** @description Одна положительная целая цена в рублях. Дополнительно сервер проверяет negotiated_price <= listing.price. */
+        NegotiationInput: {
+            /** Format: int64 */
+            negotiated_price: number;
+        };
+        /**
+         * @example {
+         *       "negotiated_price": 850000,
+         *       "seller_discount": 50000
+         *     }
+         */
+        Negotiation: {
+            /**
+             * Format: int64
+             * @description Сохранённая цена либо null при отсутствии результата.
+             */
+            negotiated_price: number | null;
+            /**
+             * Format: int64
+             * @description listing.price минус negotiated_price либо null при отсутствии результата.
+             */
+            seller_discount: number | null;
+        };
+        ReportInput: {
             /** Format: uri */
             url: string;
         };
-        Summary: {
-            car_id: string;
-            /** Format: int64 */
-            listing_price: number;
-            /** Format: int64 */
-            total_expenses: number;
-            /** Format: int64 */
-            total_benefits: number;
-            /** Format: int64 */
-            acquisition_cost: number;
-            /** Format: int64 */
-            adjusted_cost: number;
-            /** @enum {string} */
-            assessment_status: "complete" | "incomplete";
-            unknown_expenses: number;
-            unknown_benefits: number;
-        };
-        ComparisonRequest: {
-            car_ids: string[];
-        };
-        ComparisonItem: {
-            car_id: string;
-            /** Format: int64 */
-            listing_price: number;
-            /** Format: int64 */
-            total_expenses: number;
-            /** Format: int64 */
-            total_benefits: number;
-            /** Format: int64 */
-            acquisition_cost: number;
-            /** Format: int64 */
-            adjusted_cost: number;
-            /** @enum {string} */
-            assessment_status: "complete" | "incomplete";
-            unknown_expenses: number;
-            unknown_benefits: number;
-            /** Format: int64 */
-            difference_from_min: number | null;
-        };
-        Warning: {
-            /** @enum {string} */
-            code: "incomplete" | "double_count" | "negative_adjusted_cost";
-            message: string;
-            factor_key?: string | null;
-        };
-        Error: {
-            code: string;
-            message: string;
-        };
-        ExpenseInput: {
-            title: string;
-            /** @enum {string} */
-            kind: "repair" | "maintenance" | "missing_equipment" | "other";
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            amount: number | null;
-            factor_key?: string | null;
-            comment?: string | null;
-        };
-        ExpensePatch: {
-            title?: string;
-            /** @enum {string} */
-            kind?: "repair" | "maintenance" | "missing_equipment" | "other";
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            amount?: number | null;
-            factor_key?: string | null;
-            comment?: string | null;
-        };
-        Expense: {
-            id: string;
-            title: string;
-            /** @enum {string} */
-            kind: "repair" | "maintenance" | "missing_equipment" | "other";
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            amount: number | null;
-            factor_key: string | null;
-            comment: string | null;
-        };
-        BenefitInput: {
-            title: string;
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            amount: number | null;
-            factor_key?: string | null;
-            comment?: string | null;
-        };
-        BenefitPatch: {
-            title?: string;
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            amount?: number | null;
-            factor_key?: string | null;
-            comment?: string | null;
-        };
-        Benefit: {
-            id: string;
-            title: string;
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            amount: number | null;
-            factor_key: string | null;
-            comment: string | null;
-        };
         NoteInput: {
-            /** @enum {string} */
-            kind: "report" | "inspection" | "seller" | "accepted_defect" | "other";
+            title: string | null;
             text: string;
-        };
-        NotePatch: {
-            /** @enum {string} */
-            kind?: "report" | "inspection" | "seller" | "accepted_defect" | "other";
-            text?: string;
         };
         Note: {
+            /** Format: uuid */
             id: string;
-            /** @enum {string} */
-            kind: "report" | "inspection" | "seller" | "accepted_defect" | "other";
+            title: string | null;
             text: string;
         };
-        Car: {
-            /** @enum {string} */
-            source: "drom" | "demo" | "manual";
-            listing_id: string | null;
-            brand: string;
-            model: string;
-            year: number | null;
+        Economy: {
+            /** Format: int64 */
+            listing_price: number;
             /**
              * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
+             * @description Сохранённая цена после переговоров, иначе исходная цена объявления.
              */
-            price: number;
-            mileage_km: number | null;
-            trim: string | null;
-            fuel_type: string | null;
-            engine_volume_l: number | null;
-            power_hp: number | null;
-            transmission: string | null;
-            drive_type: string | null;
-            city: string | null;
-            /** @description Первая фотография. HTTPS-ссылка или путь к локальному JPG из /demo/vehicles/. */
-            image_url: string | null;
-            /** Format: uri */
-            listing_url: string | null;
+            purchase_price: number;
+            /** Format: int64 */
+            expenses_total: number;
+            /** Format: int64 */
+            acquisition_cost: number;
+            /** Format: int64 */
+            benefits_total: number;
+            /** Format: int64 */
+            comparison_total: number;
             /**
              * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
+             * @description Персональная цель от исходной цены. Передаётся и при неположительном значении.
              */
-            market_valuation: number | null;
-            /** Format: date-time */
-            fetched_at: string | null;
-            id: string;
-            expenses_reviewed: boolean;
-            benefits_reviewed: boolean;
-            expenses: components["schemas"]["Expense"][];
-            benefits: components["schemas"]["Benefit"][];
-            notes: components["schemas"]["Note"][];
+            target_purchase_price: number;
+            /**
+             * Format: int64
+             * @description Текущая цена покупки минус целевая цена. Положительное значение означает цену выше цели.
+             */
+            target_price_gap: number;
+            /** @description Равно unpriced_expense_count > 0. Цель и оценка предложения предварительные. */
+            is_provisional: boolean;
+            /** Format: int32 */
+            unpriced_expense_count: number;
+            /** Format: int32 */
+            included_expense_count: number;
+            /** Format: int32 */
+            included_benefit_count: number;
+            /** Format: int32 */
+            expense_count: number;
+            /** Format: int32 */
+            benefit_count: number;
+            /**
+             * Format: int64
+             * @description Величина учитываемых преимуществ в рублях, равна benefits_total.
+             */
+            green_tag_amount: number;
+            /** Format: int64 */
+            red_tag_amount: number;
         };
+        /** @description Полный согласованный агрегат одной машины; все коллекции сортированы стабильно. Все записи, теги и счетчик заметок — проекции, не отдельные таблицы. */
         CarDetail: {
-            /** @enum {string} */
-            source: "drom" | "demo" | "manual";
-            listing_id: string | null;
-            brand: string;
-            model: string;
-            year: number | null;
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            price: number;
-            mileage_km: number | null;
-            trim: string | null;
-            fuel_type: string | null;
-            engine_volume_l: number | null;
-            power_hp: number | null;
-            transmission: string | null;
-            drive_type: string | null;
-            city: string | null;
-            /** @description Первая фотография. HTTPS-ссылка или путь к локальному JPG из /demo/vehicles/. */
-            image_url: string | null;
-            /** @description Ссылки в порядке источника. Первый элемент совпадает с image_url. Пустой массив означает отсутствие фотографий. */
-            image_urls: string[];
-            /** Format: uri */
-            listing_url: string | null;
-            /**
-             * Format: int64
-             * @description Целые рубли. Только целочисленный JSON-литерал в десятичной записи без дроби, экспоненты и кавычек. -0 эквивалентен 0.
-             */
-            market_valuation: number | null;
-            /** Format: date-time */
-            fetched_at: string | null;
+            /** Format: uuid */
             id: string;
-            expenses_reviewed: boolean;
-            benefits_reviewed: boolean;
+            /** Format: int64 */
+            revision: number;
+            /** Format: date-time */
+            created_at: string;
+            listing: components["schemas"]["ListingSnapshot"];
+            effective_characteristics: components["schemas"]["Characteristics"];
+            overrides: components["schemas"]["Override"][];
+            /** Format: uri */
+            report_url: string | null;
+            /** @enum {string} */
+            accident_status: "unchecked" | "clear" | "found";
+            accidents: components["schemas"]["Accident"][];
+            legal: components["schemas"]["LegalCheck"];
+            usage: components["schemas"]["UsageCheck"];
+            /** @enum {string} */
+            technical_status: "unchecked" | "clear" | "found";
+            defects: components["schemas"]["Defect"][];
+            body_parts: components["schemas"]["BodyPart"][];
+            body_summary: components["schemas"]["BodySummary"];
             expenses: components["schemas"]["Expense"][];
             benefits: components["schemas"]["Benefit"][];
             notes: components["schemas"]["Note"][];
+            /** @description Учитывает сохранённый результат переговоров, включая цену с нулевой скидкой. */
+            has_user_records: boolean;
+            negotiation: components["schemas"]["Negotiation"];
+            economy: components["schemas"]["Economy"];
         };
-        Comparison: {
-            items: components["schemas"]["ComparisonItem"][];
-            warnings: components["schemas"]["Warning"][];
-            provisional: boolean;
+        LossItem: {
+            /** @enum {string} */
+            kind: "accident" | "defect" | "legal_category" | "usage_category" | "inspection" | "body_part" | "expense" | "benefit" | "car";
+            key: string;
+            title: string;
+            /** Format: int64 */
+            amount: number | null;
+            included: boolean | null;
+        };
+        /** @description Авторитетный план для запроса на той же revision. after_total=null при удалении автомобиля. При равных итогах Web не показывает изменение суммы. */
+        Confirmation: {
+            /** Format: int64 */
+            revision: number;
+            items: components["schemas"]["LossItem"][];
+            /** Format: int64 */
+            before_total: number;
+            /** Format: int64 */
+            after_total: number | null;
+            confirmation_token: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        /** @description Общий набор доменных и framework ошибок. На каждом ответе ограничен фактическими кодами. */
+        Error: components["schemas"]["ErrorInvalidUrl"] | components["schemas"]["ErrorUnsupportedSource"] | components["schemas"]["ErrorInvalidRequest"] | components["schemas"]["ErrorUnauthorized"] | components["schemas"]["ErrorSourceForbidden"] | components["schemas"]["ErrorListingUnavailable"] | components["schemas"]["ErrorNotFound"] | components["schemas"]["ErrorDuplicateListing"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"] | components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"] | components["schemas"]["ErrorMissingPrice"] | components["schemas"]["ErrorSourceRateLimited"] | components["schemas"]["ErrorInternalError"] | components["schemas"]["ErrorSourceIdentityMismatch"] | components["schemas"]["ErrorSourceInvalidResponse"] | components["schemas"]["ErrorSourceUnavailable"] | components["schemas"]["ErrorMethodNotAllowed"];
+        /** @description Оригинальные характеристики. Поле sunroof всегда явно null. */
+        OriginalCharacteristics: {
+            /** Format: int32 */
+            year: number | null;
+            city: string | null;
+            /** Format: int32 */
+            mileage_km: number | null;
+            /** Format: int32 */
+            owner_count: number | null;
+            body_type: string | null;
+            trim: string | null;
+            /** @enum {string|null} */
+            sunroof: null;
+            /** @enum {string|null} */
+            steering_side: "left" | "right" | null;
+            fuel_type: string | null;
+            engine_volume_l: number | null;
+            /** Format: int32 */
+            power_hp: number | null;
+            transmission: string | null;
+            drive_type: string | null;
+        };
+        /** @description found требует >=1 категории; clear/unchecked требуют пустых categories; unchecked также comment=null. PUT передаёт всё состояние. Пропущенный comment очищается. */
+        LegalCheckInput: {
+            /** @enum {string} */
+            status: "unchecked" | "clear" | "found";
+            categories: ("registration_restrictions" | "pledge" | "arrest" | "wanted" | "document_issues" | "other")[];
+            comment?: string | null;
+        };
+        /** @description found требует >=1 категории; clear/unchecked требуют пустых categories; unchecked также comment=null. PUT передаёт всё состояние. Пропущенный comment очищается. */
+        UsageCheckInput: {
+            /** @enum {string} */
+            status: "unchecked" | "clear" | "found";
+            categories: ("taxi" | "carsharing" | "commercial" | "driving_school" | "other")[];
+            comment?: string | null;
+        };
+        FieldError: {
+            field: string;
+            /** @enum {string} */
+            reason: "invalid_negative" | "invalid_integer" | "must_be_less_than_price" | "required" | "invalid_type" | "invalid_format" | "out_of_range" | "invalid_value" | "incompatible_state";
+            message: string;
+        };
+        ErrorInvalidUrl: {
+            /** @enum {string} */
+            code: "invalid_url";
+            message: string;
+        };
+        ErrorUnsupportedSource: {
+            /** @enum {string} */
+            code: "unsupported_source";
+            message: string;
+        };
+        ErrorInvalidRequest: {
+            /** @enum {string} */
+            code: "invalid_request";
+            message: string;
+        };
+        ErrorUnauthorized: {
+            /** @enum {string} */
+            code: "unauthorized";
+            message: string;
+        };
+        ErrorSourceForbidden: {
+            /** @enum {string} */
+            code: "source_forbidden";
+            message: string;
+        };
+        ErrorListingUnavailable: {
+            /** @enum {string} */
+            code: "listing_unavailable";
+            message: string;
+        };
+        ErrorNotFound: {
+            /** @enum {string} */
+            code: "not_found";
+            message: string;
+        };
+        ErrorDuplicateListing: {
+            /** @enum {string} */
+            code: "duplicate_listing";
+            message: string;
+        };
+        ErrorRevisionConflict: {
+            /** @enum {string} */
+            code: "revision_conflict";
+            message: string;
+            /** Format: int64 */
+            current_revision: number;
+        };
+        ErrorConfirmationRequired: {
+            /** @enum {string} */
+            code: "confirmation_required";
+            message: string;
+            confirmation: components["schemas"]["Confirmation"];
+        };
+        ErrorIdempotencyConflict: {
+            /** @enum {string} */
+            code: "idempotency_conflict";
+            message: string;
+        };
+        ErrorOperationInProgress: {
+            /** @enum {string} */
+            code: "operation_in_progress";
+            message: string;
+        };
+        ErrorReplayInvalidated: {
+            /** @enum {string} */
+            code: "replay_invalidated";
+            message: string;
+        };
+        ErrorValidationError: {
+            /** @enum {string} */
+            code: "validation_error";
+            message: string;
+            field_errors: components["schemas"]["FieldError"][];
+        };
+        ErrorAmountOutOfRange: {
+            /** @enum {string} */
+            code: "amount_out_of_range";
+            message: string;
+            field_errors: components["schemas"]["FieldError"][];
+        };
+        ErrorMissingPrice: {
+            /** @enum {string} */
+            code: "missing_price";
+            message: string;
+        };
+        ErrorSourceRateLimited: {
+            /** @enum {string} */
+            code: "source_rate_limited";
+            message: string;
+        };
+        ErrorInternalError: {
+            /** @enum {string} */
+            code: "internal_error";
+            message: string;
+        };
+        ErrorSourceIdentityMismatch: {
+            /** @enum {string} */
+            code: "source_identity_mismatch";
+            message: string;
+        };
+        ErrorSourceInvalidResponse: {
+            /** @enum {string} */
+            code: "source_invalid_response";
+            message: string;
+        };
+        ErrorSourceUnavailable: {
+            /** @enum {string} */
+            code: "source_unavailable";
+            message: string;
+        };
+        ErrorMethodNotAllowed: {
+            /** @enum {string} */
+            code: "method_not_allowed";
+            message: string;
         };
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        CarId: string;
+        ItemId: string;
+        Field: "year" | "city" | "mileage_km" | "owner_count" | "body_type" | "trim" | "sunroof" | "steering_side" | "fuel_type" | "engine_volume_l" | "power_hp" | "transmission" | "drive_type";
+        PartId: "front-bumper" | "hood" | "front-left-fender" | "front-right-fender" | "rear-left-door" | "front-right-door" | "rear-right-door" | "rear-left-fender" | "rear-right-fender" | "roof" | "trunk-lid" | "rear-bumper" | "front-left-door";
+        /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+        OperationKey: string;
+        Revision: number;
+        /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+        Confirm: string;
+    };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description Ответ не сохраняется HTTP-кэшем. */
+        NoStore: "no-store";
+        /** @description Сессия отсутствует или недействительна. */
+        BearerChallenge: "Bearer";
+        /** @description Остаток cooldown, целые секунды, округление вверх. */
+        RetryAfterSeconds: number;
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    post_api_session: {
+    createSession: {
         parameters: {
             query?: never;
             header?: never;
@@ -560,39 +1053,97 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description Успех */
             201: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Session"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description validation_error */
             422: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };
     };
-    post_api_cars_import: {
+    listCars: {
         parameters: {
             query?: never;
             header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"][];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    importCar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -602,742 +1153,1748 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ListingData"];
-                };
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description parse_error при нераспознанном объявлении, некорректной цене либо неподдерживаемой валюте. */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    get_api_cars: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Car"][];
-                };
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    post_api_cars: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CarInput"];
-            };
-        };
-        responses: {
-            /** @description Success */
+            /** @description Успех */
             201: {
                 headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Car"];
-                };
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description validation_error при некорректной структуре или денежном литерале. amount_out_of_range при выходе за денежный диапазон. */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    get_api_cars_car_id: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                car_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["CarDetail"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request | invalid_url | unsupported_source */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"] | components["schemas"]["ErrorInvalidUrl"] | components["schemas"]["ErrorUnsupportedSource"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description source_forbidden */
+            403: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorSourceForbidden"];
+                };
+            };
+            /** @description listing_unavailable */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorListingUnavailable"];
                 };
             };
-            /** @description Error */
-            422: {
+            /** @description duplicate_listing | idempotency_conflict | operation_in_progress | replay_invalidated */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorDuplicateListing"] | components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"];
+                };
+            };
+            /** @description validation_error | missing_price */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorMissingPrice"];
+                };
+            };
+            /** @description source_rate_limited */
+            429: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "Retry-After": components["headers"]["RetryAfterSeconds"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorSourceRateLimited"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+            /** @description source_identity_mismatch | source_invalid_response */
+            502: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorSourceIdentityMismatch"] | components["schemas"]["ErrorSourceInvalidResponse"];
+                };
+            };
+            /** @description source_unavailable */
+            503: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorSourceUnavailable"];
                 };
             };
         };
     };
-    delete_api_cars_car_id: {
+    getCar: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                car_id: string;
+                car_id: components["parameters"]["CarId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    deleteCar: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успех */
             204: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description not_found */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description Error */
-            422: {
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };
     };
-    patch_api_cars_car_id: {
+    putOverride: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
             path: {
-                car_id: string;
+                car_id: components["parameters"]["CarId"];
+                field: components["parameters"]["Field"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CarPatch"];
+                "application/json": components["schemas"]["OverrideInput"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Успех */
             200: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Car"];
+                    "application/json": components["schemas"]["CarDetail"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description not_found */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description validation_error при некорректной структуре или денежном литерале. amount_out_of_range при выходе за денежный диапазон. */
-            422: {
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };
     };
-    post_api_cars_car_id_expenses: {
+    deleteOverride: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
             path: {
-                car_id: string;
+                car_id: components["parameters"]["CarId"];
+                field: components["parameters"]["Field"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    putReport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExpenseInput"];
+                "application/json": components["schemas"]["ReportInput"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    deleteReport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    putNegotiation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NegotiationInput"];
+            };
+        };
+        responses: {
+            /** @description Полный CarDetail с сохранённой ценой и пересчитанной экономикой */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error или amount_out_of_range. Для negotiated_price причины required, invalid_integer, invalid_negative, out_of_range либо invalid_value (цена выше listing.price в пределах L). */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    deleteNegotiation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Полный CarDetail с negotiated_price=null, seller_discount=null и purchase_price=listing.price */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error (включая недопустимое тело запроса) */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    putLegal: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalCheckInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    putUsage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsageCheckInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    putAccidentStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    putTechnicalStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    createAccident: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccidentInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
             201: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Expense"];
+                    "application/json": components["schemas"]["CarDetail"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description not_found */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description validation_error при некорректной структуре или денежном литерале. amount_out_of_range при выходе за денежный диапазон поля или суммы группы. */
-            422: {
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };
     };
-    delete_api_cars_car_id_expenses_item_id: {
+    updateAccident: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
             path: {
-                car_id: string;
-                item_id: string;
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccidentInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    deleteAccident: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    patch_api_cars_car_id_expenses_item_id: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                car_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ExpensePatch"];
-            };
-        };
-        responses: {
-            /** @description Success */
+            /** @description Успех */
             200: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Expense"];
+                    "application/json": components["schemas"]["CarDetail"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description not_found */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description validation_error при некорректной структуре или денежном литерале. amount_out_of_range при выходе за денежный диапазон поля или суммы группы. */
-            422: {
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };
     };
-    post_api_cars_car_id_benefits: {
+    createDefect: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
             path: {
-                car_id: string;
+                car_id: components["parameters"]["CarId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BenefitInput"];
+                "application/json": components["schemas"]["DefectInput"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Успех */
             201: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Benefit"];
+                    "application/json": components["schemas"]["CarDetail"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description not_found */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description validation_error при некорректной структуре или денежном литерале. amount_out_of_range при выходе за денежный диапазон поля или суммы группы. */
-            422: {
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };
     };
-    delete_api_cars_car_id_benefits_item_id: {
+    updateDefect: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
             path: {
-                car_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    patch_api_cars_car_id_benefits_item_id: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                car_id: string;
-                item_id: string;
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["BenefitPatch"];
+                "application/json": components["schemas"]["DefectInput"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Успех */
             200: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Benefit"];
+                    "application/json": components["schemas"]["CarDetail"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description not_found */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description validation_error при некорректной структуре или денежном литерале. amount_out_of_range при выходе за денежный диапазон поля или суммы группы. */
-            422: {
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };
     };
-    post_api_cars_car_id_notes: {
+    deleteDefect: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
             path: {
-                car_id: string;
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    createNote: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
             };
             cookie?: never;
         };
@@ -1347,287 +2904,1272 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Успех */
             201: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Note"];
+                    "application/json": components["schemas"]["CarDetail"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description not_found */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description Error */
-            422: {
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };
     };
-    delete_api_cars_car_id_notes_item_id: {
+    updateNote: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
             path: {
-                car_id: string;
-                item_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    patch_api_cars_car_id_notes_item_id: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                car_id: string;
-                item_id: string;
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NotePatch"];
+                "application/json": components["schemas"]["NoteInput"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Успех */
             200: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Note"];
+                    "application/json": components["schemas"]["CarDetail"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description not_found */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description Error */
-            422: {
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };
     };
-    get_api_cars_car_id_summary: {
+    deleteNote: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
             path: {
-                car_id: string;
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description Успех */
             200: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Summary"];
+                    "application/json": components["schemas"]["CarDetail"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description not_found */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description Error */
-            422: {
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };
     };
-    post_api_comparison: {
+    putBodyPart: {
         parameters: {
             query?: never;
-            header?: never;
-            path?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+                part_id: components["parameters"]["PartId"];
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ComparisonRequest"];
+                "application/json": components["schemas"]["BodyPartInput"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Успех */
             200: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Comparison"];
+                    "application/json": components["schemas"]["CarDetail"];
                 };
             };
-            /** @description Error */
+            /** @description invalid_request */
             400: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
                 };
             };
-            /** @description Error */
+            /** @description unauthorized */
             401: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
                 };
             };
-            /** @description Error */
+            /** @description not_found */
             404: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description Error */
-            422: {
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
+            409: {
                 headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    createExpense: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualExpenseInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            201: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error | amount_out_of_range */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    updateExpense: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualExpenseInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error | amount_out_of_range */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    deleteExpense: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    setExpenseAmount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkedAmountInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error | amount_out_of_range */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    setExpenseInclusion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InclusionInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error | amount_out_of_range */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    createBenefit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualBenefitInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            201: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error | amount_out_of_range */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    updateBenefit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualBenefitInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error | amount_out_of_range */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    deleteBenefit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    setBenefitAmount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkedAmountInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error | amount_out_of_range */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
+    setBenefitInclusion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
+                "Idempotency-Key": components["parameters"]["OperationKey"];
+                "X-Car-Revision": components["parameters"]["Revision"];
+            };
+            path: {
+                car_id: components["parameters"]["CarId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InclusionInput"];
+            };
+        };
+        responses: {
+            /** @description Успех */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CarDetail"];
+                };
+            };
+            /** @description invalid_request */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": components["headers"]["BearerChallenge"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description not_found */
+            404: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorNotFound"];
+                };
+            };
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            409: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                };
+            };
+            /** @description validation_error | amount_out_of_range */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"] | components["schemas"]["ErrorAmountOutOfRange"];
+                };
+            };
+            /** @description internal_error */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
                 };
             };
         };

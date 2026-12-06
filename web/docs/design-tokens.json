@@ -37,6 +37,29 @@
       "panelGray": { "$type": "color", "$value": "#F5F5F5" },
       "warningSoft": { "$type": "color", "$value": "#FFF9D6" }
     },
+    "bodyDiagram": {
+      "unchecked": {
+        "fill": { "$type": "color", "$value": "#E2E6EB" },
+        "stroke": { "$type": "color", "$value": "#87939F" }
+      },
+      "original": {
+        "fill": { "$type": "color", "$value": "#9CDA82" },
+        "stroke": { "$type": "color", "$value": "#36833B" }
+      },
+      "painted": {
+        "fill": { "$type": "color", "$value": "#FFD35C" },
+        "stroke": { "$type": "color", "$value": "#B77B0B" }
+      },
+      "replaced": {
+        "fill": { "$type": "color", "$value": "#83B9F5" },
+        "stroke": { "$type": "color", "$value": "#2469B5" }
+      },
+      "repair": {
+        "fill": { "$type": "color", "$value": "#F58B91" },
+        "stroke": { "$type": "color", "$value": "#C52D3C" }
+      },
+      "selection": { "$type": "color", "$value": "#0754A8" }
+    },
     "semantic": {
       "background": {
         "page": { "$type": "color", "$value": "{color.palette.pageGray}" },
@@ -97,7 +120,7 @@
   },
   "typography": {
     "family": {
-      "ui": { "$type": "fontFamily", "$value": "system-ui, Arial, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif" }
+      "ui": { "$type": "fontFamily", "$value": "Roboto, Arial, 'Segoe UI', system-ui, 'Helvetica Neue', sans-serif" }
     },
     "weight": {
       "regular": { "$type": "fontWeight", "$value": 400 },

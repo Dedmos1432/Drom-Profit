@@ -16,7 +16,6 @@ const sessionSchema = z.object({
 const SessionContext = createContext<{
   api: ReturnType<typeof createApiClient>;
   config: AppConfig;
-  selectionKey: string;
 } | null>(null);
 
 export function useSession() {
@@ -113,7 +112,7 @@ export function SessionBoundary({ config }: { config: AppConfig }) {
     );
 
   return (
-    <SessionContext.Provider value={{ api, config, selectionKey: session.data.selectionKey }}>
+    <SessionContext.Provider value={{ api, config }}>
       <Outlet />
     </SessionContext.Provider>
   );

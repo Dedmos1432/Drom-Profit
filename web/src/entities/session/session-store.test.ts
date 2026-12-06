@@ -23,14 +23,13 @@ describe('anonymous session', () => {
     const [first, second] = await Promise.all([store.load(), store.load()]);
     expect(first.token).toBe('fixture-token');
     expect(first).toEqual(second);
-    storage.setItem(first.selectionKey, '["a", "b"]');
     expect(await createSessionStore(storage, key, issue).load()).toEqual(first);
     expect(issue).toHaveBeenCalledOnce();
 
     store.clear();
-    const replacement = await store.load();
-    expect(replacement.selectionKey).not.toBe(first.selectionKey);
-    expect(storage.getItem(first.selectionKey)).toBeNull();
+    expect(storage.getItem(key)).toBeNull();
+    await store.load();
+    expect(issue).toHaveBeenCalledTimes(2);
   });
 
   it('isolates mock, real and seeded sessions', () => {

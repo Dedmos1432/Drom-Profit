@@ -1,110 +1,136 @@
 from contextlib import asynccontextmanager
+import logging
 from os import environ
-from pathlib import Path
 
-import yaml
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import URL, text
+from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
-from .api import car_items, cars, sessions
-from .db import make_engine
+from . import store
+from .domain import DomainError
+from .db import make_engine, session_for
 from .errors import APIError
-from .money import MONEY_INPUT_FIELDS, MONEY_RANGE_MESSAGE
-from .schemas import Error
-from .services.listing_import import ListingImporter, make_parser_importer
+from .http_support import safe_field
+from .redis_connection import RedisSettings
+from .routes import router
+from .services.demo_adapter import DemoParser, ImportAdapter
+from .services.listing_cache import ListingCache
+from .services.listings.live_adapter import LiveImportAdapter
 
 
-BACKEND = Path(__file__).resolve().parents[1]
-SHARED = BACKEND.parent / "shared"
-
-
-def error_response(status: int, code: str, message: str, headers=None) -> JSONResponse:
-    return JSONResponse(
-        status_code=status, content=Error(code=code, message=message).model_dump(), headers=headers
-    )
-
-
-def create_app(db_url: str | URL | None = None, importer: ListingImporter | None = None) -> FastAPI:
-    contract = yaml.safe_load((SHARED / "openapi.yaml").read_text("utf-8"))
-    if importer is None:
-        importer = make_parser_importer()
-
+def create_app(db_url=None, importer=None) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(app: FastAPI):
+    async def lifespan(app):
+        client = None
+        cache = None
+        try:
+            settings = RedisSettings.from_env()
+            if settings is not None:
+                client = settings.connect()
+                cache = ListingCache(client, settings)
+        except ValueError:
+            logging.getLogger("uvicorn.error.listing_cache").warning("listing_cache outcome=configuration_fault")
+        mode = environ.get("DROM_LISTINGS_SOURCE", "demo")
+        app.state.parser = ImportAdapter(importer or (DemoParser() if mode == "demo" else None), mode, cache)
+        if mode == "drom" and importer is None:
+            try:
+                app.state.parser = LiveImportAdapter.from_env(cache)
+            except ValueError:
+                logging.getLogger("uvicorn.error.listing_egress").warning("listing_egress outcome=configuration_fault")
         engine = make_engine(db_url)
         app.state.engine = engine
-        app.state.snapshot_engine = engine.execution_options(
-            isolation_level="REPEATABLE READ", postgresql_readonly=True,
+        app.state.read_engine = engine.execution_options(
+            isolation_level="REPEATABLE READ", postgresql_readonly=True
         )
 
         def check_schema():
-            with engine.connect() as connection:
-                connection.execute(text("SELECT id FROM sessions LIMIT 0"))
+            with engine.connect() as conn:
+                conn.execute(text("SELECT revision, negotiated_price FROM cars LIMIT 0"))
+            with session_for(engine) as db:
+                store.prune_expired(db)
 
         try:
             await run_in_threadpool(check_schema)
             yield
         finally:
+            if client is not None:
+                await run_in_threadpool(client.close)
             await run_in_threadpool(engine.dispose)
 
-    app = FastAPI(
-        title=contract["info"]["title"], version=contract["info"]["version"], lifespan=lifespan
-    )
-    app.openapi = lambda: contract
-    app.state.import_listing = importer
-    origins = [
-        origin.strip()
-        for origin in environ.get("DROM_CORS_ORIGINS", "").split(",")
-        if origin.strip()
-    ]
+    app = FastAPI(title="Drom Profit", version="2.0.0", lifespan=lifespan)
+    origins = [v.strip() for v in environ.get("DROM_CORS_ORIGINS", "").split(",") if v.strip()]
     if "*" in origins:
         raise ValueError("DROM_CORS_ORIGINS требует список точных origins")
-    if origins:
-        app.add_middleware(
-            CORSMiddleware,
-            allow_origins=origins,
-            allow_methods=["GET", "POST", "PATCH", "DELETE"],
-            allow_headers=["Authorization", "Content-Type"],
-        )
+    exposed_headers = ["Retry-After", "WWW-Authenticate", "Cache-Control"]
+    app.add_middleware(CORSMiddleware, allow_origins=origins,
+                       allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+                       allow_headers=["Authorization", "Content-Type", "Idempotency-Key",
+                                      "X-Car-Revision", "X-Confirmation-Token"],
+                       expose_headers=exposed_headers)
 
-    @app.exception_handler(HTTPException)
-    async def handle_http_error(_request: Request, error: HTTPException) -> JSONResponse:
-        code = error.code if isinstance(error, APIError) else f"http_{error.status_code}"
-        return error_response(error.status_code, code, error.detail, error.headers)
-
-    @app.exception_handler(RequestValidationError)
-    async def handle_validation_error(
-        _request: Request, _error: RequestValidationError
-    ) -> JSONResponse:
-        errors = _error.errors()
-        if errors and all(
-            entry["type"] in {"greater_than_equal", "less_than_equal"}
-            and len(entry["loc"]) == 2
-            and entry["loc"][0] == "body"
-            and entry["loc"][1] in MONEY_INPUT_FIELDS
-            for entry in errors
-        ):
-            return error_response(422, "amount_out_of_range", MONEY_RANGE_MESSAGE)
-        return error_response(422, "validation_error", "Проверьте поля запроса")
-
-    @app.exception_handler(Exception)
-    async def handle_server_error(request: Request, _error: Exception) -> JSONResponse:
-        response = error_response(500, "internal_error", "Внутренняя ошибка сервера")
-        # Starlette renders unhandled exceptions outside the CORS middleware.
-        if origins:
-            response.headers.add_vary_header("Origin")
-            origin = request.headers.get("origin")
-            if origin in origins:
-                response.headers["Access-Control-Allow-Origin"] = origin
+    @app.middleware("http")
+    async def no_store(request, call_next):
+        try:
+            response = await call_next(request)
+        except Exception as exc:
+            # Starlette re-raises errors handled by its top-level 500 handler.
+            # Keep DB diagnostics and provider details out of the server log.
+            logging.getLogger("uvicorn.error").error("request_failed exception_type=%s", type(exc).__name__)
+            headers = {"Vary": "Origin"}
+            if request.headers.get("origin") in origins:
+                headers["Access-Control-Allow-Origin"] = request.headers["origin"]
+                headers["Access-Control-Expose-Headers"] = ", ".join(exposed_headers)
+            response = JSONResponse({"code": "internal_error", "message": "Внутренняя ошибка сервера"}, 500, headers)
+        response.headers["Cache-Control"] = "no-store"
         return response
 
-    for router in (sessions.router, cars.router, car_items.router):
-        app.include_router(router, prefix="/api")
+    @app.exception_handler(DomainError)
+    async def domain_error(_request, exc):
+        body = {"code": exc.code, "message": exc.message}
+        if exc.field_errors:
+            body["field_errors"] = exc.field_errors
+        return JSONResponse(body, exc.status)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_request, exc):
+        if isinstance(exc, APIError):
+            body = {"code": exc.code, "message": exc.detail, **exc.extra}
+        else:
+            body = {"code": {404: "not_found", 405: "method_not_allowed"}.get(exc.status_code, "invalid_request"),
+                    "message": "Ресурс недоступен"}
+        return JSONResponse(body, exc.status_code, headers=exc.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_request, exc):
+        errors = []
+        negotiation = getattr(_request.scope.get("route"), "operation_id", None) == "putNegotiation"
+        code = "validation_error"
+        for error in exc.errors():
+            loc = error["loc"]
+            field = str(loc[1] if len(loc) > 1 else loc[0])
+            reason = {"missing": "required", "string_pattern_mismatch": "invalid_format",
+                      "int_type": "invalid_integer", "literal_error": "invalid_value",
+                      "greater_than_equal": "out_of_range", "less_than_equal": "out_of_range",
+                      "string_too_long": "out_of_range", "string_too_short": "invalid_value"}.get(error["type"], "invalid_type")
+            if field == "amount" and reason == "out_of_range":
+                code = "amount_out_of_range"
+                if error["type"] == "greater_than_equal":
+                    reason = "invalid_negative"
+            if negotiation:
+                if field == "negotiated_price" and error["type"] == "greater_than_equal" and error["input"] < 0:
+                    reason = "invalid_negative"
+                if field == "negotiated_price" and error["type"] == "less_than_equal":
+                    code = "amount_out_of_range"
+                if error["type"] == "extra_forbidden":
+                    reason = "invalid_value"
+            errors.append({"field": safe_field(field), "reason": reason, "message": "Проверьте поле"})
+        return JSONResponse({"code": code, "message": "Проверьте поля запроса", "field_errors": errors}, 422)
+
+    app.include_router(router)
     return app
 
 

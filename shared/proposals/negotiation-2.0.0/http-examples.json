@@ -1,0 +1,526 @@
+[
+  {
+    "name": "save_A",
+    "request": {
+      "method": "PUT",
+      "path": "/api/cars/c5abd3b5-c8c9-59a4-b36b-c6e8214b0648/negotiation",
+      "headers": {
+        "Authorization": "Bearer demo-token",
+        "Idempotency-Key": "00000000-0000-4000-8000-000000000001",
+        "X-Car-Revision": "7",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "negotiated_price": 850000
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "id": "c5abd3b5-c8c9-59a4-b36b-c6e8214b0648",
+        "revision": 8,
+        "created_at": "2026-12-01T10:00:00Z",
+        "listing": {
+          "source": "drom",
+          "listing_id": "990000007",
+          "listing_url": "https://auto.drom.ru/demo/990000007.html",
+          "fetched_at": "2026-12-01T10:00:00Z",
+          "brand": "Тест",
+          "model": "Отрицательный итог",
+          "price": 900000,
+          "image_url": null,
+          "image_urls": [],
+          "market_valuation": null,
+          "description_status": "absent",
+          "description": null,
+          "characteristics": {
+            "year": 2018,
+            "city": "Владивосток",
+            "mileage_km": null,
+            "owner_count": null,
+            "body_type": null,
+            "trim": null,
+            "sunroof": null,
+            "steering_side": null,
+            "fuel_type": null,
+            "engine_volume_l": null,
+            "power_hp": null,
+            "transmission": null,
+            "drive_type": null
+          }
+        },
+        "effective_characteristics": {
+          "year": 2018,
+          "city": "Владивосток",
+          "mileage_km": null,
+          "owner_count": null,
+          "body_type": null,
+          "trim": null,
+          "sunroof": null,
+          "steering_side": null,
+          "fuel_type": null,
+          "engine_volume_l": null,
+          "power_hp": null,
+          "transmission": null,
+          "drive_type": null
+        },
+        "overrides": [],
+        "report_url": null,
+        "accident_status": "unchecked",
+        "accidents": [],
+        "legal": {
+          "status": "unchecked",
+          "categories": [],
+          "comment": null
+        },
+        "usage": {
+          "status": "unchecked",
+          "categories": [],
+          "comment": null
+        },
+        "technical_status": "unchecked",
+        "defects": [],
+        "body_parts": [
+          {
+            "part_id": "front-bumper",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "hood",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "front-left-fender",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "front-right-fender",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "rear-left-door",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "front-right-door",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "rear-right-door",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "rear-left-fender",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "rear-right-fender",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "roof",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "trunk-lid",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "rear-bumper",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "front-left-door",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          }
+        ],
+        "body_summary": {
+          "checked_count": 0,
+          "normal_count": 0,
+          "painted_count": 0,
+          "replaced_count": 0,
+          "repair_count": 0,
+          "all_clear": false
+        },
+        "expenses": [
+          {
+            "id": "154a7641-240b-5d2e-a456-b6a80fea8b58",
+            "title": "Расход",
+            "amount": 170000,
+            "included": true,
+            "origin": "manual",
+            "technical_defect_id": null,
+            "body_part_id": null,
+            "source_comment": null
+          }
+        ],
+        "benefits": [
+          {
+            "id": "adb660c1-3de2-51fb-b50b-f22f0a3054ab",
+            "title": "Преимущество",
+            "amount": 20000,
+            "included": true,
+            "origin": "manual",
+            "source_key": null
+          }
+        ],
+        "notes": [],
+        "has_user_records": true,
+        "economy": {
+          "listing_price": 900000,
+          "expenses_total": 170000,
+          "acquisition_cost": 1020000,
+          "benefits_total": 20000,
+          "comparison_total": 1000000,
+          "unpriced_expense_count": 0,
+          "included_expense_count": 1,
+          "included_benefit_count": 1,
+          "expense_count": 1,
+          "benefit_count": 1,
+          "green_tag_amount": 20000,
+          "red_tag_amount": 170000,
+          "purchase_price": 850000,
+          "target_purchase_price": 750000,
+          "target_price_gap": 100000,
+          "is_provisional": false
+        },
+        "negotiation": {
+          "negotiated_price": 850000,
+          "seller_discount": 50000
+        }
+      }
+    }
+  },
+  {
+    "name": "clear_A",
+    "request": {
+      "method": "DELETE",
+      "path": "/api/cars/c5abd3b5-c8c9-59a4-b36b-c6e8214b0648/negotiation",
+      "headers": {
+        "Authorization": "Bearer demo-token",
+        "Idempotency-Key": "00000000-0000-4000-8000-000000000002",
+        "X-Car-Revision": "8"
+      }
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "id": "c5abd3b5-c8c9-59a4-b36b-c6e8214b0648",
+        "revision": 9,
+        "created_at": "2026-12-01T10:00:00Z",
+        "listing": {
+          "source": "drom",
+          "listing_id": "990000007",
+          "listing_url": "https://auto.drom.ru/demo/990000007.html",
+          "fetched_at": "2026-12-01T10:00:00Z",
+          "brand": "Тест",
+          "model": "Отрицательный итог",
+          "price": 900000,
+          "image_url": null,
+          "image_urls": [],
+          "market_valuation": null,
+          "description_status": "absent",
+          "description": null,
+          "characteristics": {
+            "year": 2018,
+            "city": "Владивосток",
+            "mileage_km": null,
+            "owner_count": null,
+            "body_type": null,
+            "trim": null,
+            "sunroof": null,
+            "steering_side": null,
+            "fuel_type": null,
+            "engine_volume_l": null,
+            "power_hp": null,
+            "transmission": null,
+            "drive_type": null
+          }
+        },
+        "effective_characteristics": {
+          "year": 2018,
+          "city": "Владивосток",
+          "mileage_km": null,
+          "owner_count": null,
+          "body_type": null,
+          "trim": null,
+          "sunroof": null,
+          "steering_side": null,
+          "fuel_type": null,
+          "engine_volume_l": null,
+          "power_hp": null,
+          "transmission": null,
+          "drive_type": null
+        },
+        "overrides": [],
+        "report_url": null,
+        "accident_status": "unchecked",
+        "accidents": [],
+        "legal": {
+          "status": "unchecked",
+          "categories": [],
+          "comment": null
+        },
+        "usage": {
+          "status": "unchecked",
+          "categories": [],
+          "comment": null
+        },
+        "technical_status": "unchecked",
+        "defects": [],
+        "body_parts": [
+          {
+            "part_id": "front-bumper",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "hood",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "front-left-fender",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "front-right-fender",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "rear-left-door",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "front-right-door",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "rear-right-door",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "rear-left-fender",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "rear-right-fender",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "roof",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "trunk-lid",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "rear-bumper",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          },
+          {
+            "part_id": "front-left-door",
+            "status": "unchecked",
+            "repair_required": false,
+            "paint_thickness_um": null,
+            "comment": null
+          }
+        ],
+        "body_summary": {
+          "checked_count": 0,
+          "normal_count": 0,
+          "painted_count": 0,
+          "replaced_count": 0,
+          "repair_count": 0,
+          "all_clear": false
+        },
+        "expenses": [
+          {
+            "id": "154a7641-240b-5d2e-a456-b6a80fea8b58",
+            "title": "Расход",
+            "amount": 170000,
+            "included": true,
+            "origin": "manual",
+            "technical_defect_id": null,
+            "body_part_id": null,
+            "source_comment": null
+          }
+        ],
+        "benefits": [
+          {
+            "id": "adb660c1-3de2-51fb-b50b-f22f0a3054ab",
+            "title": "Преимущество",
+            "amount": 20000,
+            "included": true,
+            "origin": "manual",
+            "source_key": null
+          }
+        ],
+        "notes": [],
+        "has_user_records": true,
+        "economy": {
+          "listing_price": 900000,
+          "expenses_total": 170000,
+          "acquisition_cost": 1070000,
+          "benefits_total": 20000,
+          "comparison_total": 1050000,
+          "unpriced_expense_count": 0,
+          "included_expense_count": 1,
+          "included_benefit_count": 1,
+          "expense_count": 1,
+          "benefit_count": 1,
+          "green_tag_amount": 20000,
+          "red_tag_amount": 170000,
+          "purchase_price": 900000,
+          "target_purchase_price": 750000,
+          "target_price_gap": 150000,
+          "is_provisional": false
+        },
+        "negotiation": {
+          "negotiated_price": null,
+          "seller_discount": null
+        }
+      }
+    }
+  },
+  {
+    "name": "stale_revision",
+    "request": {
+      "method": "PUT",
+      "path": "/api/cars/c5abd3b5-c8c9-59a4-b36b-c6e8214b0648/negotiation",
+      "headers": {
+        "Authorization": "Bearer demo-token",
+        "Idempotency-Key": "00000000-0000-4000-8000-000000000003",
+        "X-Car-Revision": "8",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "negotiated_price": 870000
+      }
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "code": "revision_conflict",
+        "message": "Обновите данные автомобиля",
+        "current_revision": 9
+      }
+    }
+  },
+  {
+    "name": "price_above_listing",
+    "request": {
+      "method": "PUT",
+      "path": "/api/cars/c5abd3b5-c8c9-59a4-b36b-c6e8214b0648/negotiation",
+      "headers": {
+        "Authorization": "Bearer demo-token",
+        "Idempotency-Key": "00000000-0000-4000-8000-000000000004",
+        "X-Car-Revision": "9",
+        "Content-Type": "application/json"
+      },
+      "body": {
+        "negotiated_price": 900001
+      }
+    },
+    "response": {
+      "status": 422,
+      "headers": {
+        "Cache-Control": "no-store"
+      },
+      "body": {
+        "code": "validation_error",
+        "message": "Проверьте цену",
+        "field_errors": [
+          {
+            "field": "negotiated_price",
+            "reason": "invalid_value",
+            "message": "Цена не должна превышать цену объявления"
+          }
+        ]
+      }
+    }
+  }
+]

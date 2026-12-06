@@ -3,12 +3,18 @@ services:
   backend:
     networks:
       database: {}
+      redis-private: {}
       listing-egress:
         gw_priority: 1
     environment:
       DROM_LISTINGS_ACCESS_APPROVED: ${DROM_LISTINGS_ACCESS_APPROVED:-}
       DROM_LISTINGS_HOSTS: ${DROM_LISTINGS_HOSTS:-}
       DROM_LISTINGS_REDIRECT_HOSTS: ${DROM_LISTINGS_REDIRECT_HOSTS:-}
+      DROM_LISTINGS_DESCRIPTION_ALLOWED: ${DROM_LISTINGS_DESCRIPTION_ALLOWED:-}
+      DROM_LISTINGS_PHOTO_HOSTS: ${DROM_LISTINGS_PHOTO_HOSTS:-}
+      DROM_LISTINGS_MAX_REDIRECTS: ${DROM_LISTINGS_MAX_REDIRECTS:-3}
+  api-loopback:
+    ports: !override ["127.0.0.1:${DROM_LISTING_SMOKE_PORT:-8001}:8000"]
   postgres-loopback:
     profiles: [host-db]
 

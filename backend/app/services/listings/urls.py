@@ -109,3 +109,28 @@ def validate_listing_url(url: object, allowed_hosts: HostAllowlist) -> ListingUr
     return ListingUrl(
         canonical=f"https://{host}{path}", host=host, path=path, listing_id=listing_id
     )
+
+
+_LIVE_PATH = re.compile(r"(?:/[A-Za-z0-9_-]+){2,3}/([1-9][0-9]{3,11})\.html")
+
+
+def validate_live_url(url: object, allowed_hosts: HostAllowlist) -> ListingUrl:
+    """Check a live listing URL before cache lookup, DNS or redirect handling."""
+    if not isinstance(url, str) or not url or len(url) > MAX_URL_LENGTH or (
+        not url.isascii() or any(not 0x21 <= ord(ch) <= 0x7e for ch in url) or "\\" in url
+    ):
+        raise ListingImportError("invalid_url")
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        if not host or parts.scheme not in {"http", "https"} or parts.netloc.lower() != host:
+            raise ValueError
+        _check_hostname(host)
+    except ValueError:
+        raise ListingImportError("invalid_url") from None
+    if host not in allowed_hosts:
+        raise ListingImportError("unsupported_source")
+    match = _LIVE_PATH.fullmatch(parts.path)
+    if parts.scheme != "https" or not match or parts.path.lower().startswith("/demo/"):
+        raise ListingImportError("invalid_url")
+    return ListingUrl(f"https://{host}{parts.path}", host, parts.path, match[1])

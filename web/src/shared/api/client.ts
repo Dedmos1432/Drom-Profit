@@ -1,15 +1,56 @@
-import { parseMoneyJson } from './money';
-import type { components } from './schema';
+import { z } from 'zod';
 
-type ContractError = components['schemas']['Error'];
 type ErrorKind = 'http' | 'network' | 'invalid_response';
 type ApiPath = `/api/${string}`;
 type RequestOptions = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
-  money?: boolean;
+  operation?: { key: string; revision?: number; token?: string };
 };
+
+const revision = z.int().positive();
+const contractError = z.object({
+  code: z.string(),
+  message: z.string(),
+  current_revision: revision.optional(),
+  confirmation: z
+    .object({
+      revision,
+      items: z.array(
+        z.object({
+          kind: z.enum([
+            'accident',
+            'defect',
+            'legal_category',
+            'usage_category',
+            'inspection',
+            'body_part',
+            'expense',
+            'benefit',
+            'car',
+          ]),
+          key: z.string().min(1),
+          title: z.string().min(1),
+          amount: z.int().min(0).max(1e12).nullable(),
+          included: z.boolean().nullable(),
+        }),
+      ),
+      before_total: z
+        .int()
+        .min(1 - 1e12)
+        .max(2e12),
+      after_total: z
+        .int()
+        .min(1 - 1e12)
+        .max(2e12)
+        .nullable(),
+      confirmation_token: z.string().min(1).max(2048),
+      expires_at: z.iso.datetime(),
+    })
+    .optional(),
+  field_errors: z.array(z.object({ field: z.string(), reason: z.string() })).optional(),
+});
 
 export class ApiError extends Error {
   constructor(
@@ -18,21 +59,12 @@ export class ApiError extends Error {
     message: string,
     public readonly status?: number,
     cause?: unknown,
+    public readonly details?: z.infer<typeof contractError>,
+    public readonly retryAfter?: number,
   ) {
     super(message, { cause });
     this.name = 'ApiError';
   }
-}
-
-function isContractError(value: unknown): value is ContractError {
-  return (
-    value !== null &&
-    typeof value === 'object' &&
-    'code' in value &&
-    typeof value.code === 'string' &&
-    'message' in value &&
-    typeof value.message === 'string'
-  );
 }
 
 type ApiClientOptions = {
@@ -54,12 +86,18 @@ export function createApiClient({
 }: ApiClientOptions) {
   async function request<Result>(
     path: ApiPath,
-    { method = 'GET', body, signal, money = false }: RequestOptions = {},
+    { method = 'GET', body, signal, operation }: RequestOptions = {},
   ): Promise<Result> {
     const headers = new Headers({ Accept: 'application/json' });
     const token = getToken?.();
     if (token) headers.set('Authorization', 'Bearer ' + token);
     if (body !== undefined) headers.set('Content-Type', 'application/json');
+    if (operation) {
+      headers.set('Idempotency-Key', operation.key);
+      if (operation.revision !== undefined)
+        headers.set('X-Car-Revision', String(operation.revision));
+      if (operation.token) headers.set('X-Confirmation-Token', operation.token);
+    }
 
     let response: Response;
     try {
@@ -80,12 +118,12 @@ export function createApiClient({
       );
     }
 
+    if (response.status === 401 && token) onUnauthorized?.();
     if (response.status === 204) return undefined as Result;
 
     let payload: unknown;
     try {
-      payload =
-        money && response.ok ? await parseMoneyJson(await response.text()) : await response.json();
+      payload = await response.json();
     } catch (cause) {
       if (signal?.aborted) throw cause;
       if (response.ok) {
@@ -100,12 +138,24 @@ export function createApiClient({
     }
 
     if (!response.ok) {
-      if (response.status === 401 && token) onUnauthorized?.();
-      const code = isContractError(payload) ? payload.code : 'http_' + response.status;
-      const message = isContractError(payload)
-        ? payload.message
-        : 'Сервер не смог выполнить запрос.';
-      throw new ApiError('http', code, message, response.status);
+      const parsed = contractError.safeParse(payload);
+      const data = parsed.data;
+      const invalidConflict =
+        (data?.code === 'confirmation_required' &&
+          (!data.confirmation || response.status !== 409)) ||
+        (data?.code === 'revision_conflict' && (!data.current_revision || response.status !== 409));
+      const details = invalidConflict ? undefined : data;
+      const retryHeader = response.headers.get('Retry-After') ?? '';
+      const seconds = /^[1-9]\d*$/.test(retryHeader) ? Number(retryHeader) : undefined;
+      throw new ApiError(
+        'http',
+        details?.code ?? 'http_' + response.status,
+        details?.message ?? 'Сервер не смог выполнить запрос.',
+        response.status,
+        undefined,
+        details,
+        Number.isSafeInteger(seconds) ? seconds : undefined,
+      );
     }
 
     return payload as Result;

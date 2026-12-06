@@ -1,0 +1,198 @@
+[
+  {
+    "schema": "BargainInput",
+    "body": {
+      "amount": 0
+    },
+    "expected_reason": null,
+    "price": 2300000
+  },
+  {
+    "schema": "BargainInput",
+    "body": {
+      "amount": -1
+    },
+    "expected_reason": "invalid_negative",
+    "price": 2300000
+  },
+  {
+    "schema": "BargainInput",
+    "body": {
+      "amount": 0.5
+    },
+    "expected_reason": "invalid_integer",
+    "price": 2300000
+  },
+  {
+    "schema": "BargainInput",
+    "body": {
+      "amount": "100"
+    },
+    "expected_reason": "invalid_integer",
+    "price": 2300000
+  },
+  {
+    "schema": "BargainInput",
+    "body": {
+      "amount": true
+    },
+    "expected_reason": "invalid_integer",
+    "price": 2300000
+  },
+  {
+    "schema": "BargainInput",
+    "body": {
+      "amount": 2300000
+    },
+    "expected_reason": "must_be_less_than_price",
+    "price": 2300000
+  },
+  {
+    "schema": "BargainInput",
+    "body": {
+      "amount": 2300100
+    },
+    "expected_reason": "must_be_less_than_price",
+    "price": 2300000
+  },
+  {
+    "schema": "BargainInput",
+    "body": {
+      "amount": 2299999
+    },
+    "expected_reason": null,
+    "price": 2300000
+  },
+  {
+    "schema": "ReportInput",
+    "body": {
+      "url": "https://report.example/one"
+    },
+    "expected_reason": null
+  },
+  {
+    "schema": "ReportInput",
+    "body": {
+      "url": "http://report.example/one"
+    },
+    "expected_reason": null
+  },
+  {
+    "schema": "ReportInput",
+    "body": {
+      "url": "https://user@report.example/one"
+    },
+    "expected_reason": "invalid_format"
+  },
+  {
+    "schema": "ReportInput",
+    "body": {
+      "url": "https://.invalid/one"
+    },
+    "expected_reason": "invalid_format"
+  },
+  {
+    "schema": "ReportInput",
+    "body": {
+      "url": "https:///one"
+    },
+    "expected_reason": "invalid_format"
+  },
+  {
+    "schema": "ReportInput",
+    "body": {
+      "url": "javascript:invalid"
+    },
+    "expected_reason": "invalid_format"
+  },
+  {
+    "schema": "BodyPartInput",
+    "body": {
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null
+    },
+    "expected_reason": null
+  },
+  {
+    "schema": "BodyPartInput",
+    "body": {
+      "status": "unchecked",
+      "repair_required": true,
+      "paint_thickness_um": null
+    },
+    "expected_reason": "incompatible_state"
+  },
+  {
+    "schema": "BodyPartInput",
+    "body": {
+      "status": "painted",
+      "repair_required": true,
+      "paint_thickness_um": 102.123
+    },
+    "expected_reason": null
+  },
+  {
+    "schema": "BodyPartInput",
+    "body": {
+      "status": "painted",
+      "repair_required": true,
+      "paint_thickness_um": 102.1234
+    },
+    "expected_reason": "out_of_range"
+  },
+  {
+    "schema": "LegalCheckInput",
+    "body": {
+      "status": "found",
+      "categories": [
+        "pledge",
+        "arrest"
+      ]
+    },
+    "expected_reason": null
+  },
+  {
+    "schema": "LegalCheckInput",
+    "body": {
+      "status": "found",
+      "categories": []
+    },
+    "expected_reason": "incompatible_state"
+  },
+  {
+    "schema": "LegalCheckInput",
+    "body": {
+      "status": "unchecked",
+      "categories": [],
+      "comment": "проверка"
+    },
+    "expected_reason": "incompatible_state"
+  },
+  {
+    "schema": "LinkedAmountInput",
+    "body": {
+      "amount": null
+    },
+    "expected_reason": null
+  },
+  {
+    "schema": "LinkedAmountInput",
+    "body": {
+      "amount": 0
+    },
+    "expected_reason": null
+  },
+  {
+    "schema": "LinkedAmountInput",
+    "body": {},
+    "expected_reason": "required"
+  },
+  {
+    "schema": "LinkedAmountInput",
+    "body": {
+      "amount": 1000000000001
+    },
+    "expected_reason": "out_of_range"
+  }
+]

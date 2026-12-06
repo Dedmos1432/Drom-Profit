@@ -1,5 +1,7 @@
 # Интеграционный бэклог Drom Profit
 
+> Исторический документ первоначального MVP и API 0.3.0. Для разработки обновлённого MVP см. [порядок интеграции](contract-workflow.md).
+
 Этап 8.2 объединяет Core Backend и стабилизированный Demo Parser в `integration/mvp`. Этап 8.3 подключает Web к Core. На 8.4 проверен локальный разбор шести сохранённых объявлений. Серверные проверки выполнены на Linux с отдельной PostgreSQL 17.6, веб-сценарии — в Chrome. [Единая инструкция запуска](INTEGRATION_RUNBOOK.md). Исходные бэклоги сохранены. [Parser](../backend/app/services/listings/BACKLOG.md) · [Web, ветка feat/web-init](https://github.com/Dedmos1432/Drom-Profit/blob/986d4d31727a96b5dd57ddfc2cc9e95f799c10ac/web/docs/BACKLOG.md)
 
 | ID | Задача | Приоритет | Статус | Проблема и текущий результат | Зависимости | Компоненты | Критерий готовности |

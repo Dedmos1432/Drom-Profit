@@ -5,6 +5,7 @@ import { Button, IconButton } from './Button';
 import type { ButtonVariant } from './Button';
 import { Alert } from './Feedback';
 import { Inline } from './Layout';
+import { classes } from '@/shared/lib/classes';
 import styles from './Modal.module.css';
 
 type ModalProps = {
@@ -15,6 +16,10 @@ type ModalProps = {
   children?: ReactNode;
   initialFocus?: RefObject<HTMLElement | null>;
   closeDisabled?: boolean;
+  className?: string;
+  contentClassName?: string;
+  leading?: ReactNode;
+  subtitle?: ReactNode;
 };
 
 export function Modal({
@@ -24,6 +29,10 @@ export function Modal({
   onClose,
   initialFocus,
   closeDisabled = false,
+  className,
+  contentClassName,
+  leading,
+  subtitle,
   children,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -50,7 +59,7 @@ export function Modal({
   return (
     <dialog
       ref={dialogRef}
-      className={styles.dialog}
+      className={classes(styles.dialog, className)}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => {
@@ -58,11 +67,17 @@ export function Modal({
         if (!closeDisabled) onClose();
       }}
     >
-      <div className={styles.content}>
+      <div className={classes(styles.content, contentClassName)}>
         <div className={styles.heading}>
-          <h2 id={titleId} ref={titleRef} tabIndex={-1}>
-            {title}
-          </h2>
+          <div className={styles.identity}>
+            {leading}
+            <div>
+              <h2 id={titleId} ref={titleRef} tabIndex={-1}>
+                {title}
+              </h2>
+              {subtitle}
+            </div>
+          </div>
           <IconButton
             icon={<X />}
             label="Закрыть диалог"
