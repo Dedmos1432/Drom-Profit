@@ -37,7 +37,7 @@
 }
 ```
 
-До согласования доступа используйте `access_approved: false`. Указывайте только точные согласованные имена хостов. Для штатного Compose сопоставьте `listing_hosts` с `DROM_LISTINGS_HOSTS`, а `photo_hosts` — с `DROM_LISTINGS_PHOTO_HOSTS`. В опубликованном примере указан `s31.auto.drom.ru`, ранее использовавшийся `s12.auto.drom.ru` также поддерживается. Если для конкретного стенда согласованы оба хоста, укажите `DROM_LISTINGS_PHOTO_HOSTS=s12.auto.drom.ru,s31.auto.drom.ru` и добавьте в существующий `img-src` точные origins `https://s12.auto.drom.ru https://s31.auto.drom.ru`. CSP действующего развёртывания задаётся при хостинге, в этой ветке нет общего правила `img-src` для Web.
+До согласования доступа используйте `access_approved: false`. Указывайте только точные согласованные имена хостов. Для штатного Compose сопоставьте `listing_hosts` с `DROM_LISTINGS_HOSTS`, а `photo_hosts` — с `DROM_LISTINGS_PHOTO_HOSTS`. Для галереи и JSON-LD доступны `s12.auto.drom.ru` и `s31.auto.drom.ru`, а `s.auto.drom.ru` используется только для резервного `og:image`. При допуске всех трёх хостов укажите `DROM_LISTINGS_PHOTO_HOSTS=s12.auto.drom.ru,s31.auto.drom.ru,s.auto.drom.ru` и добавьте те же точные HTTPS origins в существующий `img-src`. CSP действующего развёртывания задаётся при хостинге, в этой ветке нет общего правила `img-src` для Web.
 
 ## Первоначальный MVP · историческая справка
 

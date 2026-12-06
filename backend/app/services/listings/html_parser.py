@@ -31,6 +31,7 @@ _UNAVAILABLE_TITLES = ("объявление удалено", "объявлен�
                        "объявление снято с продажи")
 MAX_JSON_LD_BLOCKS = 20
 MAX_JSON_LD_LENGTH = 500_000
+OG_IMAGE_ONLY_HOST = "s.auto.drom.ru"
 
 
 class _Collector(HTMLParser):
@@ -275,11 +276,15 @@ def _offer_price(offer: dict[str, Any]) -> tuple[Any, bool]:
     return raw_price, False
 
 
-def _accepted_image(value: Any, page_url: str | None, *, allowed: HostAllowlist | None) -> str | None:
+def _accepted_image(
+    value: Any, page_url: str | None, *, allowed: HostAllowlist | None, og_fallback: bool = False,
+) -> str | None:
     url = https_url(value, page_url=page_url)
     if url is not None and allowed is not None:
         parts = urlsplit(url)
         if parts.hostname not in allowed or parts.query:
+            return None
+        if parts.hostname == OG_IMAGE_ONLY_HOST and not og_fallback:
             return None
     return url
 
@@ -297,12 +302,13 @@ def _image_urls(
             else:
                 yield image
 
-    def accepted(items):
+    def accepted(items, *, og_fallback=False):
         for item in items:
-            if url := _accepted_image(item, page_url, allowed=allowed):
+            if url := _accepted_image(item, page_url, allowed=allowed, og_fallback=og_fallback):
                 yield url
 
-    structured, metadata = accepted(candidates()), accepted(og_images)
+    structured = accepted(candidates())
+    metadata = accepted(og_images, og_fallback=True)
     if primary_only:
         first = next(structured, None) or next(metadata, None)
         return (first,) if first else ()

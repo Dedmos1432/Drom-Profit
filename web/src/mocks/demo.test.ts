@@ -61,7 +61,7 @@ describe('mock demo scenarios', () => {
     expect(comparison[0]?.report_url).toBeNull();
   });
   it('keeps exact approved HTTPS photo origins usable offline', () => {
-    for (const host of ['s12.auto.drom.ru', 's31.auto.drom.ru']) {
+    for (const host of ['s12.auto.drom.ru', 's31.auto.drom.ru', 's.auto.drom.ru']) {
       const fixtureUrl = 'https://' + host + '/synthetic.jpg';
       expect(imageSrc(fixtureUrl)).toBe(fixtureUrl);
       expect(imageSrc('http://' + host + '/synthetic.jpg')).toBeNull();

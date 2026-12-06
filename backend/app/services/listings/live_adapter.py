@@ -3,6 +3,7 @@
 from os import environ
 from urllib.parse import urlsplit
 
+from .html_parser import OG_IMAGE_ONLY_HOST
 from .http_worker import guarded_get_html
 from .live_parser import LiveParser, canonicalize_live
 from .safe_http import HttpLimits
@@ -11,7 +12,7 @@ from ..demo_adapter import CANONICAL_FAILURES, checked_snapshot, raise_failure
 from ..egress import EgressCoordinator, Policy
 
 
-_PHOTO_CDN_HOSTS = frozenset(("s12.auto.drom.ru", "s31.auto.drom.ru"))
+_PHOTO_CDN_HOSTS = frozenset(("s12.auto.drom.ru", "s31.auto.drom.ru", OG_IMAGE_ONLY_HOST))
 
 
 class LiveImportAdapter:

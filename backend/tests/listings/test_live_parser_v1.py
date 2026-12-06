@@ -353,3 +353,73 @@ def test_live_photo_uses_thumbnail_media_only_in_trusted_gallery(thumbnail, sele
     listing = module.fetch_normalized(module.canonicalize(HYBRID))["listing"]
     assert listing["image_url"] == f"https://photo.example.org/{selected}"
     assert listing["image_urls"] == [listing["image_url"]]
+
+
+PHOTO_CDN_HOSTS = HostAllowlist(("s12.auto.drom.ru", "s31.auto.drom.ru", "s.auto.drom.ru"))
+OG_FALLBACK = "https://s.auto.drom.ru/social.jpg"
+
+
+def cdn_photo_page(gallery_host, structured_host, *, thumbnail_count=6, og_url=OG_FALLBACK):
+    page = fixture("hybrid")
+    thumbnails = []
+    if gallery_host:
+        for index in range(thumbnail_count):
+            base = f"https://{gallery_host}/synthetic-{index}"
+            thumbnails.append(
+                f'<a data-ga-stats-name="gallery-thumbnail" href="{base}.jpg">'
+                f'<img src="{base}-small.jpg" srcset="{base}-small.jpg 1x, {base}-large.jpg 2x"></a>'
+            )
+    page = re.sub(
+        r'(<div data-ftid="bull-page_bull-gallery_thumbnails">).*?(</div>)',
+        lambda match: match[1] + "\n".join(thumbnails) + match[2], page, count=1, flags=re.DOTALL,
+    )
+    image = f'      "image": ["https://{structured_host}/structured.jpg"],\n' if structured_host else ""
+    page = page.replace('      "image": ["https://photo.example.org/search.jpg"],\n', image)
+    return page.replace("</head>", f'<meta property="og:image" content="{og_url}"></head>') if og_url else page
+
+
+@pytest.mark.parametrize(("gallery_host", "structured_host", "count", "expected"), [
+    ("s12.auto.drom.ru", "s12.auto.drom.ru", 10, "https://s12.auto.drom.ru/synthetic-0.jpg"),
+    ("s31.auto.drom.ru", "s31.auto.drom.ru", 10, "https://s31.auto.drom.ru/synthetic-0.jpg"),
+    ("s31.auto.drom.ru", "s31.auto.drom.ru", 6, "https://s31.auto.drom.ru/synthetic-0.jpg"),
+    ("outside.auto.drom.ru", "s31.auto.drom.ru", 6, "https://s31.auto.drom.ru/structured.jpg"),
+    ("s.auto.drom.ru", "s31.auto.drom.ru", 6, "https://s31.auto.drom.ru/structured.jpg"),
+    ("s31.auto.drom.ru.evil.test", "s.auto.drom.ru", 6, OG_FALLBACK),
+    ("s.auto.drom.ru", "s.auto.drom.ru", 6, OG_FALLBACK),
+])
+def test_configured_cdn_photo_priority(gallery_host, structured_host, count, expected):
+    target = validate_live_url(HYBRID, HOSTS)
+    page = cdn_photo_page(gallery_host, structured_host, thumbnail_count=count)
+    photo = html_parser.extract_listing_fields(page, target=target, strict=True, photo_hosts=PHOTO_CDN_HOSTS)
+    assert photo["image_url"] == expected
+    assert photo["image_urls"] == (expected,)
+
+
+@pytest.mark.parametrize("og_url", [
+    None,
+    "http://s.auto.drom.ru/social.jpg",
+    "https://user@s.auto.drom.ru/social.jpg",
+    "https://s.auto.drom.ru:443/social.jpg",
+    "https://s.auto.drom.ru/social.jpg?token=synthetic",
+    "https://s.auto.drom.ru.other.example/social.jpg",
+])
+def test_og_only_host_cannot_supply_thumbnail_or_structured_photo(og_url):
+    target = validate_live_url(HYBRID, HOSTS)
+    page = cdn_photo_page("s.auto.drom.ru", "s.auto.drom.ru", og_url=og_url)
+    photo = html_parser.extract_listing_fields(page, target=target, strict=True, photo_hosts=PHOTO_CDN_HOSTS)
+    assert photo["image_url"] is None
+    assert photo["image_urls"] == ()
+
+
+@pytest.mark.parametrize("verified_page", [True, False])
+def test_og_only_host_requires_configuration_and_verified_page(verified_page):
+    target = validate_live_url(HYBRID, HOSTS)
+    page = cdn_photo_page(None, None)
+    if verified_page:
+        allowed = HostAllowlist(("s12.auto.drom.ru", "s31.auto.drom.ru"))
+    else:
+        page = re.sub(r'\s*<(?:link rel="canonical"|meta property="og:url")[^>]*>', "", page)
+        allowed = PHOTO_CDN_HOSTS
+    photo = html_parser.extract_listing_fields(page, target=target, strict=True, photo_hosts=allowed)
+    assert photo["image_url"] is None
+    assert photo["image_urls"] == ()

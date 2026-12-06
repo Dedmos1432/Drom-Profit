@@ -17,7 +17,9 @@ from app.services.listings.live_adapter import LiveImportAdapter
 
 from core_http_helpers import command
 from test_listings_http_worker import worker
-from test_live_parser_v1 import HOSTS, HYBRID, fixture, parser, rated_hybrid
+from test_live_parser_v1 import (
+    HOSTS, HYBRID, OG_FALLBACK, PHOTO_CDN_HOSTS, cdn_photo_page, fixture, parser, rated_hybrid,
+)
 
 
 @pytest.fixture
@@ -359,3 +361,42 @@ def test_worker_death_leaves_durable_pending(monkeypatch, live_gate):
     current = state(live_gate)
     assert current["status"] == "pending" and current["pending"]["started"]
     assert live_gate.cache.get(target) is None
+
+
+@pytest.mark.parametrize(("gallery_host", "structured_host", "thumbnails", "og_url", "expected"), [
+    ("s12.auto.drom.ru", "s12.auto.drom.ru", 10, OG_FALLBACK, "https://s12.auto.drom.ru/synthetic-0.jpg"),
+    ("s31.auto.drom.ru", "s31.auto.drom.ru", 6, OG_FALLBACK, "https://s31.auto.drom.ru/synthetic-0.jpg"),
+    ("outside.auto.drom.ru", "s31.auto.drom.ru", 10, OG_FALLBACK, "https://s31.auto.drom.ru/structured.jpg"),
+    ("s.auto.drom.ru", "s.auto.drom.ru", 6, OG_FALLBACK, OG_FALLBACK),
+    ("s31.auto.drom.ru.other.example", "s.auto.drom.ru", 6, None, None),
+])
+def test_live_photo_cdn_survives_cache_and_saved_card(
+    monkeypatch, db_url, live_env, gallery_host, structured_host, thumbnails, og_url, expected,
+):
+    seed(live_env)
+    monkeypatch.setenv("DROM_LISTINGS_PHOTO_HOSTS", ",".join(PHOTO_CDN_HOSTS.entries))
+    page = cdn_photo_page(gallery_host, structured_host, thumbnail_count=thumbnails, og_url=og_url)
+    worker(monkeypatch, [(200, {"content-type": "text/html"})], page.encode())
+    with TestClient(create_app(db_url)) as client:
+        owner = "Bearer " + client.post("/api/session").json()["token"]
+        created = post_import(client, owner)
+        assert created.status_code == 201
+        car = created.json()
+        listing = car["listing"]
+        assert listing["image_url"] == expected
+        assert listing["image_urls"] == ([expected] if expected else [])
+        assert client.get("/api/cars/" + car["id"], headers={"Authorization": owner}).json() == car
+
+        adapter = client.app.state.parser
+        cache = adapter.coordinator.cache
+        target = adapter.canonicalize(HYBRID)
+        assert cache.get(target) == listing
+        saved = cache.client.get(cache.key(target))
+        gate_before_hit = state(live_env)
+
+        worker(monkeypatch, [(-1, {})])
+        cached = post_import(client)
+        assert cached.status_code == 201
+        assert cached.json()["listing"] == listing
+        assert cache.client.get(cache.key(target)) == saved
+        assert state(live_env) == gate_before_hit
