@@ -8,7 +8,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import ru.dedmos.dromprofit.domain.next.CarDetail
 import ru.dedmos.dromprofit.presentation.screens.next.records.formSpec
+import ru.dedmos.dromprofit.presentation.screens.next.records.negotiatedPriceCommand
+import ru.dedmos.dromprofit.presentation.screens.next.records.negotiationPrices
 import ru.dedmos.dromprofit.presentation.screens.next.records.nextCharacteristic
+import ru.dedmos.dromprofit.presentation.screens.next.records.readNegotiatedPrice
 
 class NextRecordFormsTest {
     @Test
@@ -65,12 +68,52 @@ class NextRecordFormsTest {
     }
 
     @Test
-    fun bargainAllowsZeroAndRequiresPriceToStayPositive() {
-        val form = requireNotNull(formSpec(car(), "bargain", "edit"))
-        assertEquals(mapOf("amount" to 0L), form.command(mapOf("amount" to "")).body)
-        assertEquals(mapOf("amount" to 999999L), form.command(mapOf("amount" to "999999")).body)
-        assertThrows(IllegalArgumentException::class.java) { form.command(mapOf("amount" to "1000000")) }
-        assertThrows(IllegalArgumentException::class.java) { form.command(mapOf("amount" to "-1")) }
+    fun negotiatedPriceConvertsToTheServerDiscountAndCanBeCleared() {
+        val car = car()
+        val command = car.negotiatedPriceCommand(850_000L)
+        assertEquals("PUT", command.method)
+        assertEquals("api/cars/car-1/bargain", command.path)
+        assertEquals("car-1", command.carId)
+        assertEquals(mapOf("amount" to 150_000L), command.body)
+        assertEquals(mapOf("amount" to 0L), car.negotiatedPriceCommand(null).body)
+        assertEquals(mapOf("amount" to 0L), car.negotiatedPriceCommand(1_000_000L).body)
+        assertEquals(mapOf("amount" to 999_999L), car.negotiatedPriceCommand(1L).body)
+        assertThrows(IllegalArgumentException::class.java) { car.negotiatedPriceCommand(1_000_001L) }
+        assertThrows(IllegalArgumentException::class.java) { car.negotiatedPriceCommand(0L) }
+        assertEquals(850_000L, readNegotiatedPrice("850\u202f000"))
+        assertNull(readNegotiatedPrice("850 000,50"))
+        assertNull(readNegotiatedPrice("-1"))
+    }
+
+    @Test
+    fun targetAndDifferenceUseTheIncludedServerTotalsFromTheWebExample() {
+        val prices = car("economy" to mapOf(
+            "listing_price" to 900_000L, "bargain" to 50_000L, "price_after_bargain" to 850_000L,
+            "expenses_total" to 170_000L, "benefits_total" to 20_000L, "unpriced_expense_count" to 3L,
+        )).negotiationPrices()
+        assertEquals(850_000L, prices.agreedPrice)
+        assertEquals(750_000L, prices.targetPrice)
+        assertEquals(100_000L, prices.difference)
+        assertEquals(3L, prices.unpricedExpenses)
+        assertEquals(0L, prices.differenceAt(750_000L))
+        assertEquals(-10_000L, prices.differenceAt(740_000L))
+    }
+
+    @Test
+    fun absentBargainUsesListingAndNonPositiveTargetHasNoDifference() {
+        val economy = mapOf(
+            "listing_price" to 900_000L, "bargain" to 0L, "price_after_bargain" to 900_000L,
+            "expenses_total" to 170_000L, "benefits_total" to 20_000L,
+        )
+        val withoutBargain = car("economy" to economy).negotiationPrices()
+        assertNull(withoutBargain.agreedPrice)
+        assertEquals(150_000L, withoutBargain.difference)
+        val nonPositive = car("economy" to (economy + ("expenses_total" to 920_000L))).negotiationPrices()
+        assertEquals(0L, nonPositive.targetPrice)
+        assertNull(nonPositive.difference)
+        val missingTotals = car().negotiationPrices()
+        assertNull(missingTotals.targetPrice)
+        assertNull(missingTotals.difference)
     }
 
     @Test

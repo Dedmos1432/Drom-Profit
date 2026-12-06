@@ -6,7 +6,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 val recordSectionNames = linkedMapOf(
-    "all" to "Все записи", "overrides" to "Уточнения", "expenses" to "Расходы",
+    "all" to "Все записи", "overrides" to "Уточнения", "bargain" to "Цена и торг", "expenses" to "Расходы",
     "benefits" to "Преимущества", "body" to "Состояние кузова", "technical" to "Тех. состояние",
     "accidents" to "ДТП", "legal" to "Юридическая информация", "usage" to "История эксплуатации",
     "notes" to "Текстовые заметки",
@@ -147,10 +147,9 @@ internal fun recordSource(record: RecordData): String? {
 
 internal fun overviewRows(car: CarDetail, section: String): List<RecordRow> {
     val records = recordRows(car, section)
-    if (section == "benefits" && (car.economy.long("bargain") ?: 0) > 0) {
-        return listOf(RecordRow("bargain", "Торг с продавцом",
-            "Цена с учётом торга ${nextMoney(car.economy.value("price_after_bargain"))}",
-            -(car.economy.long("bargain") ?: 0), money = true)) + records
+    if (section == "bargain") {
+        val price = car.negotiationPrices().agreedPrice ?: return emptyList()
+        return listOf(RecordRow("edit", "Цена после переговоров", amount = price, money = true))
     }
     val status = when (section) {
         "technical" -> car.technicalStatus

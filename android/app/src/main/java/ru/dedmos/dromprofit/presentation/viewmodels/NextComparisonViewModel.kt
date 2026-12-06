@@ -25,11 +25,12 @@ internal data class NextComparisonState(
     val url: String = "",
     val importing: Boolean = false,
     val importError: String? = null,
-    val announcement: String? = null,
+    val importedCarId: String? = null,
     val dialog: NextDialog? = null,
     val pending: Boolean = false,
     val writeError: String? = null,
     val confirmation: ConfirmationPlan? = null,
+    val confirmationCommand: WriteCommand? = null,
 )
 
 @HiltViewModel
@@ -73,17 +74,19 @@ internal class NextComparisonViewModel @Inject constructor(
 
     fun importCar() {
         val value = current.value
-        if (value.importing || value.loading || value.pending || value.url.isBlank()) return
+        if (value.importing || value.loading || value.pending || value.url.isBlank() ||
+            (value.cars.isEmpty() && value.loadError != null)
+        ) return
         val command = WriteCommand("POST", "api/cars/import", mapOf("url" to value.url.trim()))
         val attempt = importAttempt?.takeIf { it.command == command } ?: WriteAttempt(command)
-        current.update { it.copy(importing = true, importError = null, announcement = null) }
+        current.update { it.copy(importing = true, importError = null, importedCarId = null) }
         viewModelScope.launch {
             try {
                 checkReplay(attempt)
-                val car = useCases.execute(attempt)
-                if (car != null) replace(car)
+                val car = checkNotNull(useCases.execute(attempt))
+                replace(car)
                 importAttempt = null
-                current.update { it.copy(url = "", announcement = "Автомобиль добавлен в сравнение") }
+                current.update { it.copy(url = "", importedCarId = car.id) }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -130,6 +133,15 @@ internal class NextComparisonViewModel @Inject constructor(
     fun cancelConfirmation() {
         if (current.value.pending) return
         clearWrite()
+        current.update { state ->
+            if (state.dialog?.target == "remove") state.copy(dialog = null) else state
+        }
+    }
+
+    fun consumeImport(carId: String) {
+        current.update { state ->
+            if (state.importedCarId == carId) state.copy(importedCarId = null) else state
+        }
     }
 
     fun restart() {
@@ -176,12 +188,14 @@ internal class NextComparisonViewModel @Inject constructor(
                 if (problem?.confirmation != null) {
                     confirmationAttempt = attempt
                     retryAttempt = null
-                    current.update { it.copy(confirmation = problem.confirmation) }
+                    current.update {
+                        it.copy(confirmation = problem.confirmation, confirmationCommand = attempt.command)
+                    }
                 } else {
                     retryAttempt = attempt.takeIf { uncertain(error) }
                     if (problem?.code in listOf("revision_conflict", "replay_invalidated", "replay_expired")) {
                         confirmationAttempt = null
-                        current.update { it.copy(confirmation = null) }
+                        current.update { it.copy(confirmation = null, confirmationCommand = null) }
                         try {
                             val cars = useCases.load()
                             current.update { it.copy(cars = merge(cars, it.cars)) }
@@ -214,7 +228,7 @@ internal class NextComparisonViewModel @Inject constructor(
         retryAttempt = null
         confirmationAttempt = null
         completion = null
-        current.update { it.copy(writeError = null, confirmation = null) }
+        current.update { it.copy(writeError = null, confirmation = null, confirmationCommand = null) }
     }
 
     private fun checkReplay(attempt: WriteAttempt) {
@@ -235,9 +249,12 @@ internal class NextComparisonViewModel @Inject constructor(
     private fun importMessage(error: Exception): String {
         val problem = error as? ComparisonApiException
         val text = when (problem?.code) {
-            "invalid_url", "unsupported_source" -> "Укажите корректную ссылку на объявление Дрома."
+            "invalid_url" -> "Укажите корректную ссылку на объявление."
+            "unsupported_source" -> "Укажите ссылку на объявление Дрома."
             "duplicate_listing" -> "Этот автомобиль уже добавлен в сравнение."
             "missing_price" -> "Не удалось получить цену автомобиля из объявления."
+            "listing_unavailable", "source_forbidden", "source_invalid_response", "source_identity_mismatch" ->
+                "Не удалось получить данные объявления. Проверьте ссылку."
             "source_rate_limited" -> "Источник временно ограничил загрузку объявлений."
             else -> message(error)
         }

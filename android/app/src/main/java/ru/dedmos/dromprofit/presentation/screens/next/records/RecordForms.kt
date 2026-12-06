@@ -50,13 +50,6 @@ internal fun formSpec(car: CarDetail, section: String, item: String): RecordForm
             require(parsed?.scheme in listOf("http", "https") && parsed?.host != null && parsed.rawUserInfo == null && !url.contains(Regex("[\\s\\\\]"))) { "Укажите корректную HTTP(S)-ссылку." }
             command("PUT", "report", mapOf("url" to url))
         })
-    if (section == "bargain" || section == "benefits" && item == "bargain") return RecordFormSpec(
-        "Торг с продавцом", mapOf("amount" to car.economy.long("bargain")?.toString().orEmpty()),
-        { listOf(RecordControl("amount", "Сумма торга, ₽", "number")) }, { draft ->
-            val amount = money(draft) ?: 0L
-            require(amount < (car.economy.long("listing_price") ?: 0L)) { "Сумма торга должна быть меньше цены объявления." }
-            command("PUT", "bargain", mapOf("amount" to amount))
-        }, "Цена объявления ${nextMoney(car.economy.value("listing_price"))}")
     if (section == "overrides" && item in characteristicNames) {
         val saved = car.overrides.find { it.text("field") == item }
         val original = car.listing.record("characteristics").value(item)
