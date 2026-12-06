@@ -1,6 +1,5 @@
 import { delay, http, HttpResponse } from 'msw';
 import type { ZodType } from 'zod';
-import partialFixture from '../../../shared/fixtures/import-clean-partial.json';
 import snapshotsFixture from '../../../shared/fixtures/import-snapshots.json';
 import { apiUrl } from '@/shared/api/client';
 import { MONEY_INPUT_FIELDS, parseMoneyJson } from '@/shared/api/money';
@@ -9,9 +8,8 @@ import type { Car, Command, Confirmation, Schema } from '@/entities/comparison/c
 import { inputs, isField, overrideInput } from '@/entities/comparison/validation';
 import { losses, partNames, project } from './aggregate';
 import { change } from './commands';
-import { demoCars } from './demo';
+import { cleanDemoCar, demoCars } from './demo';
 
-const cleanCar = partialFixture as Car;
 const snapshots = snapshotsFixture as Schema['ListingSnapshot'][];
 const replayMs = 24 * 60 * 60 * 1000;
 const confirmationMs = 5 * 60 * 1000;
@@ -54,7 +52,7 @@ const errors = {
   confirmation_required: [409, 'Нужно подтвердить изменение.'],
   idempotency_conflict: [409, 'Ключ уже использован для другого запроса.'],
   operation_in_progress: [409, 'Операция ещё выполняется.'],
-  replay_invalidated: [409, 'Автомобиль удалён.'],
+  replay_invalidated: [409, 'Ранее сохранённый результат запроса недоступен.'],
   validation_error: [422, 'Исправьте данные.'],
   amount_out_of_range: [422, 'Недопустимая сумма.'],
   missing_price: [422, 'В объявлении нет цены.'],
@@ -122,7 +120,7 @@ function canonical(value: unknown): string {
 const forms: Record<string, ZodType> = {
   import: inputs.import,
   report: inputs.report,
-  bargain: inputs.bargain,
+  negotiation: inputs.negotiation,
   legal: inputs.legal,
   usage: inputs.usage,
   'accident-status': inputs.status,
@@ -147,7 +145,7 @@ function routeSpec(section: string, item?: string, action?: string) {
   if (collections.includes(section))
     return { methods: action ? ['PUT'] : item ? ['PUT', 'DELETE'] : ['POST'] };
   if (Object.hasOwn(forms, section) && section !== 'import' && !item)
-    return { methods: section === 'report' ? ['PUT', 'DELETE'] : ['PUT'] };
+    return { methods: ['report', 'negotiation'].includes(section) ? ['PUT', 'DELETE'] : ['PUT'] };
 }
 
 function replayResponse(entry: Replay) {
@@ -163,7 +161,7 @@ export function mvpHandlers(
   locks?: LockManager,
   importDelay = 350,
 ) {
-  const prefix = 'drom-profit.mock.1.0.' + config.scenario + '.';
+  const prefix = 'drom-profit.mock.2.0.' + config.scenario + '.';
   const pending = new Map<string, string>();
   const retriedLists = new Set<string>();
   const load = (token: string): Store | null =>
@@ -231,6 +229,8 @@ export function mvpHandlers(
     if (section === 'overrides' && !field) return invalid('field');
     if (section === 'body' && (!item || !Object.hasOwn(partNames, item))) return invalid('part_id');
     let body: unknown;
+    if (section === 'negotiation' && request.method === 'DELETE' && (await request.text()))
+      return invalid('body');
     if (request.method !== 'DELETE') {
       try {
         const strictInts =
@@ -260,13 +260,19 @@ export function mvpHandlers(
         ) {
           return invalid('amount', 'out_of_range', 'amount_out_of_range');
         }
-        const reason =
-          section === 'bargain' && typeof body === 'object' && body && 'amount' in body
-            ? typeof body.amount === 'number' && body.amount < 0
-              ? 'invalid_negative'
-              : 'invalid_integer'
-            : 'invalid_value';
-        return invalid(String(input.error.issues[0]?.path[0] ?? 'body'), reason);
+        const issue = input.error.issues[0];
+        if (section === 'negotiation') {
+          if (!body || typeof body !== 'object' || Array.isArray(body))
+            return invalid('body', 'invalid_type');
+          if (issue?.code === 'unrecognized_keys') return invalid(issue.keys[0] ?? 'body');
+          const price = (body as { negotiated_price?: unknown }).negotiated_price;
+          if (price === undefined) return invalid('negotiated_price', 'required');
+          if (typeof price !== 'number') return invalid('negotiated_price', 'invalid_integer');
+          if (price > 1e12)
+            return invalid('negotiated_price', 'out_of_range', 'amount_out_of_range');
+          return invalid('negotiated_price', price < 0 ? 'invalid_negative' : 'out_of_range');
+        }
+        return invalid(String(issue?.path[0] ?? 'body'));
       }
       body = input.data;
     }
@@ -321,7 +327,7 @@ export function mvpHandlers(
         const snapshot = snapshots.find((value) => value.listing_id === importedId);
         if (!snapshot) return failure('listing_unavailable');
         const car = {
-          ...structuredClone(cleanCar),
+          ...structuredClone(cleanDemoCar),
           listing: snapshot,
           id: crypto.randomUUID(),
           created_at: new Date().toISOString(),
@@ -358,8 +364,7 @@ export function mvpHandlers(
         } as Command;
         const code = change(next, cmd);
         if (code === 'not_found') return failure(code);
-        if (code === 'amount_out_of_range')
-          return invalid('amount', 'must_be_less_than_price', code);
+        if (code && section === 'negotiation') return invalid('negotiated_price');
         if (code) return invalid('status', 'incompatible_state');
         if (!project(next)) return invalid('amount', 'out_of_range', 'amount_out_of_range');
       }

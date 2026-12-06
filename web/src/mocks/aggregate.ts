@@ -118,30 +118,11 @@ export function project(car: Car) {
   car.expenses = stableOrder(previousExpenses, car.expenses);
   car.benefits = stableOrder(previousBenefits, car.benefits);
 
-  const includedExpenses = car.expenses.filter((v) => v.included);
-  const includedBenefits = car.benefits.filter((v) => v.included);
-  const sum = (items: { amount: number | null }[]) =>
-    items.reduce((total, item) => total + (item.amount ?? 0), 0);
-  const e = sum(includedExpenses);
-  const b = sum(includedBenefits);
-  const bargain = car.economy.bargain;
-  const after = listing.price - bargain;
-  car.economy = {
-    listing_price: listing.price,
-    bargain,
-    price_after_bargain: after,
-    expenses_total: e,
-    acquisition_cost: after + e,
-    benefits_total: b,
-    comparison_total: after + e - b,
-    unpriced_expense_count: includedExpenses.filter((item) => item.amount === null).length,
-    included_expense_count: includedExpenses.length,
-    included_benefit_count: includedBenefits.length,
-    expense_count: car.expenses.length,
-    benefit_count: car.benefits.length,
-    green_tag_amount: bargain + b,
-    red_tag_amount: e,
-  };
+  car.economy = mockEconomy(car);
+  car.negotiation.seller_discount =
+    car.negotiation.negotiated_price === null
+      ? null
+      : listing.price - car.negotiation.negotiated_price;
   car.has_user_records = !!(
     overrides.length ||
     defects.length ||
@@ -155,9 +136,47 @@ export function project(car: Car) {
     car.technical_status !== 'unchecked' ||
     car.expenses.length ||
     car.benefits.length ||
-    bargain
+    car.negotiation.negotiated_price !== null
   );
   return sum(car.expenses) <= 1e12 && sum(car.benefits) <= 1e12;
+}
+
+function sum(items: { amount: number | null }[]) {
+  return items.reduce((total, item) => total + (item.amount ?? 0), 0);
+}
+
+export function mockEconomy({
+  listing,
+  expenses,
+  benefits,
+  negotiation,
+}: Omit<Car, 'economy'>): Car['economy'] {
+  const includedExpenses = expenses.filter((item) => item.included);
+  const includedBenefits = benefits.filter((item) => item.included);
+  const expenseTotal = sum(includedExpenses);
+  const benefitTotal = sum(includedBenefits);
+  const purchasePrice = negotiation.negotiated_price ?? listing.price;
+  const targetPrice = listing.price - expenseTotal + benefitTotal;
+  const unpriced = includedExpenses.filter((item) => item.amount === null).length;
+
+  return {
+    listing_price: listing.price,
+    purchase_price: purchasePrice,
+    expenses_total: expenseTotal,
+    acquisition_cost: purchasePrice + expenseTotal,
+    benefits_total: benefitTotal,
+    comparison_total: purchasePrice + expenseTotal - benefitTotal,
+    target_purchase_price: targetPrice,
+    target_price_gap: purchasePrice - targetPrice,
+    is_provisional: unpriced > 0,
+    unpriced_expense_count: unpriced,
+    included_expense_count: includedExpenses.length,
+    included_benefit_count: includedBenefits.length,
+    expense_count: expenses.length,
+    benefit_count: benefits.length,
+    green_tag_amount: benefitTotal,
+    red_tag_amount: expenseTotal,
+  };
 }
 
 export function losses(before: Car, after: Car | undefined, route: string) {

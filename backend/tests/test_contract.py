@@ -1,4 +1,4 @@
-"""Runtime conformance to the frozen API 1.0.0 contract."""
+"""Runtime conformance to the API 2.0.0 contract."""
 
 import json
 from uuid import uuid4
@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from contract_http_helpers import CONTRACT, OPERATIONS, ROOT, resolve, schema, validate_response
+from contract_http_helpers import CONTRACT, CONTRACT_V1, OPERATIONS, ROOT, resolve, schema, validate_response
 from core_http_helpers import command, command_headers, import_car
 from test_redis_egress import settings
 
@@ -67,12 +67,12 @@ def test_contract_vectors():
     for case in vectors:
         args = (case["operation"], case["status"], case["headers"], case["body"])
         if case["accepted"]:
-            validate_response(*args)
+            validate_response(*args, contract=CONTRACT_V1)
         else:
             from jsonschema.exceptions import ValidationError
 
             with pytest.raises((AssertionError, KeyError, ValidationError)):
-                validate_response(*args)
+                validate_response(*args, contract=CONTRACT_V1)
 
 
 def test_all_protected_operations_require_bearer(client):
@@ -103,9 +103,9 @@ def test_bad_command_headers_do_not_write(client, headers, header, value):
         del request_headers[header]
     else:
         request_headers[header] = value
-    response = client.put(path + "/bargain", headers=request_headers, json={"amount": 1})
+    response = client.put(path + "/negotiation", headers=request_headers, json={"negotiated_price": 1})
     assert response.status_code == 422
-    validate_response("putBargain", response.status_code, response.headers, response.json())
+    validate_response("putNegotiation", response.status_code, response.headers, response.json())
     assert response.json()["field_errors"][0]["field"] == header
     assert client.get(path, headers=headers).json() == car
 
@@ -118,11 +118,11 @@ def test_bad_json_unknown_fields_and_obsolete_routes(client, headers):
         reply = client.post("/api/cars/import", headers=owner | malformed, content="{")
         assert reply.status_code == status
         validate_response("importCar", status, reply.headers, reply.json())
-    reply = command(client, headers, car, "PUT", "/bargain", {"amount": 1, "session_id": "unexpected"})
+    reply = command(client, headers, car, "PUT", "/negotiation", {"negotiated_price": 1, "session_id": "unexpected"})
     assert reply.status_code == 422
-    validate_response("putBargain", reply.status_code, reply.headers, reply.json())
+    validate_response("putNegotiation", reply.status_code, reply.headers, reply.json())
     for method, url, status in (("POST", "/api/cars", 405), ("PATCH", path, 405),
-                                ("GET", path + "/summary", 404), ("POST", "/api/comparison", 404)):
+                                ("GET", path + "/summary", 404), ("PUT", path + "/bargain", 404), ("POST", "/api/comparison", 404)):
         response = client.request(method, url, headers=headers)
         assert response.status_code == status
         assert response.headers["Cache-Control"] == "no-store"
@@ -232,9 +232,9 @@ def test_hostile_json_literals_keep_safe_validation_errors(client, headers):
     path = "/api/cars/" + car["id"]
     for suffix, operation, content in (
         ("/overrides/engine_volume_l", "putOverride", '{"value":1e999999999}'),
-        ("/bargain", "putBargain", r'{"amount":1,"\ud800":"unexpected"}'),
-        ("/bargain", "putBargain", '{"amount":1.0}'),
-        ("/bargain", "putBargain", '{"amount":1e0}'),
+        ("/negotiation", "putNegotiation", r'{"negotiated_price":1,"\ud800":"unexpected"}'),
+        ("/negotiation", "putNegotiation", '{"negotiated_price":1.0}'),
+        ("/negotiation", "putNegotiation", '{"negotiated_price":1e0}'),
     ):
         reply = client.put(path + suffix, content=content, headers={
             **command_headers(headers, car["revision"]), "Content-Type": "application/json",

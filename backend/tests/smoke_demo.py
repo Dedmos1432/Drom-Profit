@@ -27,8 +27,8 @@ def request(method, path, headers=None, body=None):
 
 def main():
     status, contract = request("GET", "/openapi.json")
-    assert status == 200 and contract["info"]["version"] == "1.0.0"
-    assert sum(map(len, contract["paths"].values())) == 34
+    assert status == 200 and contract["info"]["version"] == "2.0.0"
+    assert sum(map(len, contract["paths"].values())) == 35
     status, session = request("POST", "/api/session")
     assert status == 201 and session["token_type"] == "bearer"
     owner = {"Authorization": f"Bearer {session['token']}"}
@@ -40,8 +40,8 @@ def main():
     assert request("POST", "/api/cars/import", import_headers, listing) == (201, car)
     path = "/api/cars/" + car["id"]
     headers = owner | {"Idempotency-Key": str(uuid4()), "X-Car-Revision": str(car["revision"])}
-    status, updated = request("PUT", path + "/bargain", headers, {"amount": 1000})
-    assert status == 200 and updated["revision"] == 2 and updated["economy"]["bargain"] == 1000
+    status, updated = request("PUT", path + "/negotiation", headers, {"negotiated_price": car["listing"]["price"] - 1000})
+    assert status == 200 and updated["revision"] == 2 and updated["negotiation"]["seller_discount"] == 1000
     assert request("GET", path, owner) == (200, updated)
     headers = headers | {"Idempotency-Key": str(uuid4()), "X-Car-Revision": str(updated["revision"])}
     status, conflict = request("DELETE", path, headers)

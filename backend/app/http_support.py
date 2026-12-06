@@ -52,7 +52,7 @@ def safe_field(name):
     return name[:200] if name and not re.search(r"[\x00\ud800-\udfff]", name) else "body"
 
 
-async def prepare_body(request, accepts_body):
+async def prepare_body(request, accepts_body, *, negotiation=False):
     raw = await request.body()
     if raw:
         try:
@@ -61,6 +61,8 @@ async def prepare_body(request, accepts_body):
             raise APIError(400, "invalid_request", "Некорректный JSON") from None
         if not accepts_body:
             raise invalid_field("body", "invalid_value")
+        if negotiation and not isinstance(data, dict):
+            raise invalid_field("body", "invalid_type")
         if isinstance(data, dict):
             for key in ("paint_thickness_um", "value"):
                 number = data.get(key)
@@ -72,6 +74,8 @@ async def prepare_body(request, accepts_body):
                     if number and (scale > 3 or number.copy_abs() > 10**9):
                         raise invalid_field(key, "out_of_range")
             for key, value in data.items():
+                if negotiation and key == "negotiated_price":
+                    continue
                 if isinstance(value, str) and ("\x00" in value or re.search(r"[\ud800-\udfff]", value)):
                     raise invalid_field(safe_field(key), "invalid_format")
         request._json = data
@@ -85,7 +89,10 @@ class ExactJSONRoute(APIRoute):
             if request.method == "GET":
                 return await handler(request)
             try:
-                await prepare_body(request, self.body_field is not None)
+                if self.operation_id == "deleteNegotiation" and await request.body():
+                    raise invalid_field("body", "invalid_value")
+                await prepare_body(request, self.body_field is not None,
+                                   negotiation=self.operation_id == "putNegotiation")
             except APIError:
                 if any(dependency.call is session_owner for dependency in self.dependant.dependencies):
                     token = await bearer(request)

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { demoCars } from '@/mocks/demo';
 import { mvpHandlers } from '@/mocks/mvp-handlers';
 import { App } from './App';
 
@@ -25,29 +26,52 @@ async function add(id: number) {
   await userEvent.click(screen.getByRole('button', { name: 'Добавить' }));
 }
 
+function comparisonRow(table: ReturnType<typeof within>, label: string) {
+  return table.getByRole('rowheader', { name: label }).closest('tr')!;
+}
+
+function comparisonDisclosure(table: ReturnType<typeof within>, label: string) {
+  const header = table.getByRole('rowheader', { name: label });
+  return within(header).getByRole('button', { name: label });
+}
+
 it('starts empty, imports two cars, preserves independent disclosures and namespaces all SVGs', async () => {
   render(<App config={config} />);
   expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
   const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
   const intro = screen.getByText(/^Добавляйте автомобили по ссылке/);
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
   await add(990000001);
   expect(await screen.findByRole('link', { name: 'Toyota Camry' })).toBeVisible();
+  const viewport = screen.getByRole('region', { name: 'Таблица сравнения' }).parentElement!;
+  const fill = () => viewport.style.getPropertyValue('--car-fill');
+  expect(fill()).toBe('0.5');
+  expect(screen.getAllByRole('columnheader')).toHaveLength(2);
   expect(intro).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
   await waitFor(() => expect(field).toHaveFocus());
-  await add(990000003);
-  expect(await screen.findByRole('link', { name: 'Kia Optima' })).toBeVisible();
+  await add(990000002);
+  const secondLink = await screen.findByRole('link', { name: 'Mazda 6' });
+  expect(secondLink).toBeVisible();
+  expect(secondLink.closest('th')).not.toHaveTextContent(/₽|Рыночная оценка/);
+  expect(fill()).toBe('1');
+  expect(viewport.style.getPropertyValue('--car-count')).toBe('2');
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
   expect(field).toHaveValue('');
-  const notes = screen.getByRole('button', { name: 'Заметки' });
-  const economy = screen.getByRole('button', { name: 'Итоговая стоимость' });
-  const features = screen.getByRole('button', { name: 'Дополнительные характеристики' });
+  const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
+  const notes = comparisonDisclosure(table, 'Заметки');
+  const economy = comparisonDisclosure(table, 'Итоговая стоимость');
+  const features = comparisonDisclosure(table, 'Дополнительные характеристики');
   for (const control of [notes, economy, features]) {
     control.focus();
     await userEvent.keyboard('[Space]');
     expect(control).toHaveAttribute('aria-expanded', 'true');
   }
+  expect(comparisonRow(table, 'Цена объявления')).toHaveTextContent(/2\s300\s000 ₽.*1\s450\s000 ₽/);
+  expect(comparisonRow(table, 'Рыночная оценка Дрома')).toHaveTextContent(
+    /Нет данных.*1\s460\s000 ₽/,
+  );
   expect(screen.getAllByText('Нет заметок')).toHaveLength(2);
   await userEvent.click(notes);
   expect(notes).toHaveAttribute('aria-expanded', 'false');
@@ -80,6 +104,70 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
   expect(screen.getAllByRole('columnheader')).toHaveLength(3);
 });
 
+it('switches the visual header when the photo boundary crosses the viewport', async () => {
+  let notify!: IntersectionObserverCallback;
+  const observe = vi.fn();
+  const disconnect = vi.fn();
+  const observer = { observe, disconnect } as unknown as IntersectionObserver;
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(callback: IntersectionObserverCallback) {
+        notify = callback;
+        return observer;
+      }
+    },
+  );
+
+  try {
+    const app = render(<App config={config} />);
+    await screen.findByText('Добавьте первый автомобиль');
+    await add(990000001);
+
+    const region = await screen.findByRole('region', { name: 'Таблица сравнения' });
+    const viewport = region.parentElement!;
+    const compactHeader = region.previousElementSibling!;
+    const fullLink = screen.getByRole('link', { name: 'Toyota Camry' });
+    const fullHeader = fullLink.closest('th')!;
+    const changePhotoPosition = (bottom: number) =>
+      act(() =>
+        notify([{ boundingClientRect: { bottom } } as IntersectionObserverEntry], observer),
+      );
+
+    expect(observe).toHaveBeenCalledWith(compactHeader.previousElementSibling);
+    expect(viewport).toHaveAttribute('data-compact', 'false');
+    expect(compactHeader).toHaveAttribute('inert');
+    expect(fullHeader).not.toHaveTextContent(/₽|Рыночная оценка/);
+    const card = within(fullHeader);
+    expect(card.getByRole('img', { name: 'Нет фотографии' })).toBeVisible();
+    expect(card.getByRole('button', { name: 'Удалить Toyota Camry' })).toBeVisible();
+    expect(card.getByRole('button', { name: '2018' })).toBeVisible();
+    expect(card.getByRole('button', { name: 'Владивосток' })).toBeVisible();
+
+    changePhotoPosition(-1);
+    expect(viewport).toHaveAttribute('data-compact', 'true');
+    expect(compactHeader).toHaveAttribute('aria-hidden', 'false');
+    expect(compactHeader).not.toHaveAttribute('inert');
+    expect(compactHeader).toHaveTextContent(/^Toyota Camry$/);
+    expect(compactHeader.querySelector('img, [data-photo-placeholder], button')).toBeNull();
+    const compactLink = within(compactHeader as HTMLElement).getByRole('link', {
+      name: 'Toyota Camry',
+    });
+    expect(compactLink).toHaveAttribute('href', fullLink.getAttribute('href'));
+    expect(compactLink).toHaveAttribute('target', '_blank');
+    expect(compactLink).toHaveAttribute('rel', 'noopener noreferrer');
+
+    changePhotoPosition(1);
+    expect(viewport).toHaveAttribute('data-compact', 'false');
+    expect(compactHeader).toHaveAttribute('inert');
+    expect(screen.getByRole('link', { name: 'Toyota Camry' }).closest('th')).toBe(fullHeader);
+    app.unmount();
+    expect(disconnect).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 function renderDemo() {
   const demo = { ...config, scenario: 'seeded' } as const;
   server.use(...mvpHandlers(demo, localStorage, undefined, 0));
@@ -88,22 +176,27 @@ function renderDemo() {
 
 async function openDemoRecords(name = 'Toyota Camry') {
   renderDemo();
-  const buttons = await screen.findAllByRole('button', { name: 'Все записи' });
+  const buttons = await screen.findAllByText('Все записи', { selector: 'button' });
   fireEvent.click(buttons[name === 'Mazda 6' ? 1 : 0]!);
   return screen.findByRole('dialog', { name });
 }
 
-it('enables a changed bargain and updates the total after saving through MSW', async () => {
+it('saves the negotiated purchase price and updates the total through MSW', async () => {
   const widget = await openDemoRecords();
   const editor = within(widget);
   const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
-  await userEvent.click(editor.getByRole('button', { name: 'Преимущества' }));
-  const input = editor.getByRole('textbox', { name: 'Сумма торга, ₽' });
+  await userEvent.click(
+    within(editor.getByRole('navigation', { name: 'Разделы записей' })).getByRole('button', {
+      name: 'Цена и торг',
+    }),
+  );
+  const input = editor.getByRole('textbox', { name: 'Цена после переговоров, ₽' });
   const save = editor.getByRole('button', { name: 'Сохранить' });
   expect(save).toBeDisabled();
   expect(editor.getByRole('button', { name: 'Отмена' })).toBeDisabled();
-  fireEvent.change(input, { target: { value: '20000' } });
-  expect(editor.getByText(/Цена с учётом торга: 2\s280\s000/)).toBeVisible();
+  fireEvent.change(input, { target: { value: '2280000' } });
+  expect(editor.getByText(/Скидка продавца 20\s000 ₽ \(по черновику\)/)).toBeVisible();
+  expect(editor.getByText('По сохранённой цене')).toBeVisible();
   expect(save).toBeEnabled();
   expect(editor.getByRole('button', { name: 'Отмена' })).toBeEnabled();
   expect(table.getByText(/2\s237\s000/)).toBeVisible();
@@ -111,28 +204,75 @@ it('enables a changed bargain and updates the total after saving through MSW', a
   expect(await table.findByText(/2\s267\s000/)).toBeVisible();
 });
 
+it.each([
+  { expanded: false, key: '{Enter}' },
+  { expanded: true, key: '[Space]' },
+])(
+  'opens the selected car from its total without changing disclosure ($key)',
+  async ({ expanded, key }) => {
+    renderDemo();
+    const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
+    const disclosure = comparisonDisclosure(table, 'Итоговая стоимость');
+    if (expanded) fireEvent.click(disclosure);
+    const total = within(comparisonRow(table, 'Итоговая стоимость')).getByRole('button', {
+      name: /^Итоговая стоимость · Mazda 6 ·/,
+    });
+    total.focus();
+    await userEvent.keyboard(key);
+    const dialog = within(await screen.findByRole('dialog', { name: 'Mazda 6' }));
+    expect(dialog.getByRole('heading', { name: 'Цена и торг' })).toBeVisible();
+    expect(dialog.getByRole('textbox', { name: 'Цена после переговоров, ₽' })).toHaveFocus();
+    await userEvent.click(dialog.getByRole('button', { name: 'Закрыть диалог' }));
+    expect(disclosure).toHaveAttribute('aria-expanded', String(expanded));
+    expect(!!table.queryByRole('rowheader', { name: /^Целевая стоимость/ })).toBe(expanded);
+  },
+);
+
+it.each([
+  [/Mazda 6 · 890\s000/, '10 000 ₽ ниже целевой стоимости', 'below', false],
+  [/Toyota Camry · 1\s000\s000/, '100 000 ₽ выше целевой стоимости', 'above', false],
+  [/Toyota RAV4 · 1\s000\s000/, '100 000 ₽ выше целевой стоимости', 'above', true],
+  [/Mazda 6 · 900\s000/, 'Совпадает с целевой стоимостью', 'neutral', false],
+  [/Toyota Camry · 220\s000/, 'Нет положительной целевой стоимости', 'neutral', false],
+] as const)('shows the offer status for %s', async (name, message, direction, provisional) => {
+  const demo = { ...config, scenario: 'economy' } as const;
+  server.use(...mvpHandlers(demo, localStorage, undefined, 0));
+  render(<App config={demo} />);
+  const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
+  fireEvent.click(table.getByRole('button', { name }));
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(
+    dialog.getByRole('heading', {
+      name: provisional ? 'Предварительная оценка предложения' : 'Оценка предложения',
+    }),
+  ).toBeVisible();
+  expect(dialog.getByText(message)).toHaveAttribute('data-direction', direction);
+  if (message === 'Нет положительной целевой стоимости')
+    expect(dialog.getByText('Целевая стоимость').parentElement).toHaveTextContent('—');
+});
+
 it('keeps the disclosure state and updates the expense summary and comparison total after a save', async () => {
   const widget = await openDemoRecords();
   const editor = within(widget);
   const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
-  fireEvent.click(editor.getByRole('button', { name: 'Уточнения 4 записи' }));
-  const expenseGroup = editor.getByRole('button', { name: /^Расходы 4 записи 37\s000 ₽$/ });
+  const groupButton = (name: string | RegExp) =>
+    within(editor.getByRole('heading', { level: 3, name })).getByRole('button');
+  fireEvent.click(groupButton('Уточнения 4 записи'));
+  const expenseGroup = groupButton(/^Расходы 4 записи 37\s000 ₽$/);
   const expensePanel = within(
     document.getElementById(expenseGroup.getAttribute('aria-controls')!)!,
   );
   fireEvent.click(expensePanel.getByRole('button', { name: 'Износ сайлентблоков' }));
-  const estimate = editor.getByRole('textbox', { name: /Предполагаемая стоимость/ });
+  const estimate = editor.getByLabelText(/Предполагаемая стоимость/);
   expect(estimate).toHaveValue('12000');
   fireEvent.change(estimate, { target: { value: '15000' } });
-  fireEvent.click(editor.getByRole('button', { name: 'Сохранить расход' }));
+  fireEvent.click(editor.getByText('Сохранить расход', { selector: 'button' }));
   expect(await table.findByText(/2\s240\s000/)).toBeVisible();
   expect(editor.getByText(/^40\s000 ₽$/)).toBeVisible();
-  fireEvent.click(editor.getByRole('button', { name: 'Все записи' }));
-  expect(editor.getByRole('button', { name: /^Расходы 4 записи 40\s000 ₽$/ })).toBeVisible();
-  expect(editor.getByRole('button', { name: 'Уточнения 4 записи' })).toHaveAttribute(
-    'aria-expanded',
-    'false',
-  );
+  const navigation = within(editor.getByRole('navigation', { name: 'Разделы записей' }));
+  fireEvent.click(navigation.getByRole('button', { name: 'Все записи' }));
+  expect(groupButton(/^Расходы 4 записи 40\s000 ₽$/)).toBeVisible();
+  expect(groupButton('Уточнения 4 записи')).toHaveAttribute('aria-expanded', 'false');
 });
 
 it('keeps sources reachable without adding links to compact expense cards', async () => {
@@ -148,10 +288,11 @@ it('opens saved categories in navigation order and operates the disclosures from
   const widget = await openDemoRecords();
   const editor = within(widget);
   const groups = editor.getAllByRole('button', { expanded: true });
-  expect(groups.map((group) => group.textContent?.replace(/\s+/g, ' '))).toEqual([
+  expect(groups.map((group) => group.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
     'Уточнения 4 записи',
+    'Цена и торг',
     'Расходы 4 записи 37 000 ₽',
-    'Преимущества 4 преимущества · Торг 50 000 ₽',
+    'Преимущества 4 преимущества 50 000 ₽',
     'Состояние кузова Проверено 6 из 13 деталей',
     'Тех. состояние 2 недостатка',
     'ДТП 2 происшествия',
@@ -170,10 +311,10 @@ it('opens saved categories in navigation order and operates the disclosures from
   const toggle = editor.getByRole('button', { name: 'Свернуть всё' });
   toggle.focus();
   await userEvent.keyboard('{Enter}');
-  expect(editor.getAllByRole('button', { expanded: false })).toHaveLength(9);
+  expect(editor.getAllByRole('button', { expanded: false })).toHaveLength(groups.length);
   expect(toggle).toHaveAccessibleName('Развернуть всё');
   await userEvent.keyboard('[Space]');
-  expect(editor.getAllByRole('button', { expanded: true })).toHaveLength(9);
+  expect(editor.getAllByRole('button', { expanded: true })).toHaveLength(groups.length);
   expect(controlled).toBeVisible();
 });
 
@@ -309,6 +450,9 @@ it('requests one confirmation for removing a car and focuses the import after de
   await screen.findByText('Добавьте первый автомобиль');
   const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
   await add(990000001);
+  await screen.findByRole('link', { name: 'Toyota Camry' });
+  await add(990000002);
+  await screen.findByRole('link', { name: 'Mazda 6' });
   const remove = await screen.findByRole('button', { name: 'Удалить Toyota Camry' });
   await userEvent.click(remove);
   const dialog = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
@@ -320,6 +464,15 @@ it('requests one confirmation for removing a car and focuses the import after de
   await userEvent.click(remove);
   const opened = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
   await userEvent.click(within(opened).getByRole('button', { name: 'Удалить' }));
+  await waitFor(() => expect(screen.queryByRole('link', { name: 'Toyota Camry' })).toBeNull());
+  const viewport = screen.getByRole('region', { name: 'Таблица сравнения' }).parentElement!;
+  expect(viewport.style.getPropertyValue('--car-fill')).toBe('0.5');
+  expect(viewport.style.getPropertyValue('--car-count')).toBe('1');
+  expect(screen.getByRole('link', { name: 'Mazda 6' })).toBeVisible();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Удалить Mazda 6' }));
+  const last = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
+  await userEvent.click(within(last).getByRole('button', { name: 'Удалить' }));
   expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
   expect(screen.getByText(/^Добавляйте автомобили по ссылке/)).toBeVisible();
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
@@ -400,3 +553,111 @@ it('reports a rejected cached session and creates another only after an explicit
   await userEvent.click(screen.getByRole('button', { name: 'Начать новую сессию' }));
   expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
 });
+
+it('opens provisional negotiation from the table, saves zero discount and removes the overview entry', async () => {
+  renderDemo();
+  const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
+  fireEvent.click(comparisonDisclosure(table, 'Итоговая стоимость'));
+  const row = within(comparisonRow(table, 'Цена после переговоров'));
+  fireEvent.click(row.getByRole('button', { name: /2\s250\s000/ }));
+  const widget = await screen.findByRole('dialog', { name: 'Toyota Camry' });
+  const modal = within(widget);
+  const input = modal.getByLabelText('Цена после переговоров, ₽');
+  await waitFor(() => expect(input).toHaveFocus(), { container: widget });
+  expect(modal.getByText('Предварительная целевая стоимость')).toBeVisible();
+  expect(modal.getByRole('heading', { name: 'Предварительная оценка предложения' })).toBeVisible();
+  expect(modal.getByRole('button', { name: '1 расход без суммы' })).toBeVisible();
+  fireEvent.change(input, { target: { value: '2300001' } });
+  expect(modal.getByText('Цена не должна превышать цену объявления')).toBeVisible();
+  const save = modal.getByRole('button', { name: 'Сохранить' });
+  expect(save).toBeDisabled();
+  fireEvent.change(input, { target: { value: '2300000' } });
+  expect(save).toBeEnabled();
+  fireEvent.click(save);
+  expect(await row.findByRole('button', { name: /2\s300\s000/ })).toBeVisible();
+
+  const nav = within(modal.getByRole('navigation'));
+  fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
+  expect(
+    modal.getByRole('button', { name: /Цена после переговоров Скидка продавца 0 ₽/ }),
+  ).toBeVisible();
+  fireEvent.click(nav.getByRole('button', { name: 'Преимущества' }));
+  expect(modal.queryByText('Торг с продавцом')).not.toBeInTheDocument();
+  fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
+  fireEvent.click(
+    modal.getByRole('button', { name: /Цена после переговоров Скидка продавца 0 ₽/ }),
+  );
+  fireEvent.click(modal.getByRole('button', { name: 'Удалить указанную цену' }));
+  await waitFor(
+    () => expect(modal.queryByRole('button', { name: 'Удалить указанную цену' })).toBeNull(),
+    { container: widget },
+  );
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
+  expect(modal.queryByRole('heading', { name: 'Цена и торг' })).toBeNull();
+  expect(modal.getByRole('heading', { name: /^Преимущества/ })).toBeVisible();
+});
+
+it.each(['revision_conflict', 'replay_invalidated'])(
+  'refreshes on %s and keeps the draft until an explicit new save',
+  async (code) => {
+    const modal = within(await openDemoRecords());
+    fireEvent.click(
+      within(modal.getByRole('navigation')).getByRole('button', { name: 'Цена и торг' }),
+    );
+    const input = modal.getByLabelText('Цена после переговоров, ₽');
+    const current = demoCars('seeded');
+    const original = current[0]!;
+    const newest = {
+      ...original,
+      revision: original.revision + 1,
+      negotiation: { negotiated_price: 2260000, seller_discount: 40000 },
+      economy: { ...original.economy, purchase_price: 2260000, target_price_gap: -53000 },
+    };
+    let refreshes = 0;
+    const attempts: Array<[string | null, string | null, unknown]> = [];
+    server.use(
+      http.get(config.baseUrl + '/api/cars', () => {
+        refreshes++;
+        return HttpResponse.json([newest, ...current.slice(1)]);
+      }),
+      http.put(config.baseUrl + '/api/cars/:id/negotiation', async ({ request }) => {
+        attempts.push([
+          request.headers.get('Idempotency-Key'),
+          request.headers.get('X-Car-Revision'),
+          await request.json(),
+        ]);
+        if (attempts.length === 1)
+          return HttpResponse.json(
+            { code, message: 'Conflict', current_revision: newest.revision },
+            { status: 409 },
+          );
+        return HttpResponse.json({
+          ...newest,
+          revision: newest.revision + 1,
+          negotiation: { negotiated_price: 2280000, seller_discount: 20000 },
+        });
+      }),
+    );
+    fireEvent.change(input, { target: { value: '2280000' } });
+    fireEvent.click(modal.getByRole('button', { name: 'Сохранить' }));
+    expect(
+      await modal.findByText(
+        code === 'replay_invalidated'
+          ? /Результат предыдущего запроса недоступен/
+          : /Данные изменились/,
+      ),
+    ).toBeVisible();
+    expect(input).toHaveValue('2280000');
+    expect(modal.getByText(/Скидка продавца 20\s000 ₽ \(по черновику\)/)).toBeVisible();
+    expect(modal.getByText('По сохранённой цене').parentElement).toHaveTextContent(
+      /53\s000 ₽ ниже целевой стоимости/,
+    );
+    expect(attempts).toHaveLength(1);
+    expect(refreshes).toBeGreaterThan(0);
+    fireEvent.click(modal.getByRole('button', { name: 'Сохранить' }));
+    await waitFor(() => expect(attempts).toHaveLength(2));
+    expect(attempts[1]![0]).not.toBe(attempts[0]![0]);
+    expect(attempts[1]!.slice(1)).toEqual([String(newest.revision), { negotiated_price: 2280000 }]);
+  },
+);

@@ -1,0 +1,131 @@
+{
+  "economy": [
+    {
+      "name": "A",
+      "input": {"listing_price": 900000, "negotiated_price": 850000, "market_valuation": null, "expenses": [{"amount": 170000, "included": true}], "benefits": [{"amount": 20000, "included": true}]},
+      "expected": {"expenses_total": 170000, "benefits_total": 20000, "unpriced_expense_count": 0, "purchase_price": 850000, "seller_discount": 50000, "acquisition_cost": 1020000, "comparison_total": 1000000, "target_purchase_price": 750000, "target_price_gap": 100000, "red_tag_amount": 170000, "green_tag_amount": 20000, "is_provisional": false, "assessment": "above", "assessment_basis": "seller"}
+    },
+    {
+      "name": "B",
+      "input": {"listing_price": 900000, "negotiated_price": 870000, "market_valuation": 920000, "expenses": [{"amount": 30000, "included": true}], "benefits": [{"amount": 10000, "included": true}]},
+      "expected": {"expenses_total": 30000, "benefits_total": 10000, "unpriced_expense_count": 0, "purchase_price": 870000, "seller_discount": 30000, "acquisition_cost": 900000, "comparison_total": 890000, "target_purchase_price": 880000, "target_price_gap": -10000, "red_tag_amount": 30000, "green_tag_amount": 10000, "is_provisional": false, "assessment": "below", "assessment_basis": "seller"}
+    },
+    {
+      "name": "no_negotiation_above",
+      "input": {"listing_price": 900000, "negotiated_price": null, "market_valuation": null, "expenses": [{"amount": 20000, "included": true}], "benefits": []},
+      "expected": {"expenses_total": 20000, "benefits_total": 0, "unpriced_expense_count": 0, "purchase_price": 900000, "seller_discount": null, "acquisition_cost": 920000, "comparison_total": 920000, "target_purchase_price": 880000, "target_price_gap": 20000, "red_tag_amount": 20000, "green_tag_amount": 0, "is_provisional": false, "assessment": "above", "assessment_basis": "listing"}
+    },
+    {
+      "name": "no_negotiation_below",
+      "input": {"listing_price": 900000, "negotiated_price": null, "market_valuation": null, "expenses": [], "benefits": [{"amount": 10000, "included": true}]},
+      "expected": {"expenses_total": 0, "benefits_total": 10000, "unpriced_expense_count": 0, "purchase_price": 900000, "seller_discount": null, "acquisition_cost": 900000, "comparison_total": 890000, "target_purchase_price": 910000, "target_price_gap": -10000, "red_tag_amount": 0, "green_tag_amount": 10000, "is_provisional": false, "assessment": "below", "assessment_basis": "listing"}
+    },
+    {
+      "name": "no_negotiation_equal_and_empty_lists",
+      "input": {"listing_price": 900000, "negotiated_price": null, "market_valuation": null, "expenses": [], "benefits": []},
+      "expected": {"expenses_total": 0, "benefits_total": 0, "unpriced_expense_count": 0, "purchase_price": 900000, "seller_discount": null, "acquisition_cost": 900000, "comparison_total": 900000, "target_purchase_price": 900000, "target_price_gap": 0, "red_tag_amount": 0, "green_tag_amount": 0, "is_provisional": false, "assessment": "equal", "assessment_basis": "listing"}
+    },
+    {
+      "name": "negotiated_without_discount",
+      "input": {"listing_price": 900000, "negotiated_price": 900000, "market_valuation": null, "expenses": [], "benefits": []},
+      "expected": {"expenses_total": 0, "benefits_total": 0, "unpriced_expense_count": 0, "purchase_price": 900000, "seller_discount": 0, "acquisition_cost": 900000, "comparison_total": 900000, "target_purchase_price": 900000, "target_price_gap": 0, "red_tag_amount": 0, "green_tag_amount": 0, "is_provisional": false, "assessment": "equal", "assessment_basis": "seller"}
+    },
+    {
+      "name": "negotiated_equal_to_target",
+      "input": {"listing_price": 900000, "negotiated_price": 880000, "market_valuation": null, "expenses": [{"amount": 30000, "included": true}], "benefits": [{"amount": 10000, "included": true}]},
+      "expected": {"expenses_total": 30000, "benefits_total": 10000, "unpriced_expense_count": 0, "purchase_price": 880000, "seller_discount": 20000, "acquisition_cost": 910000, "comparison_total": 900000, "target_purchase_price": 880000, "target_price_gap": 0, "red_tag_amount": 30000, "green_tag_amount": 10000, "is_provisional": false, "assessment": "equal", "assessment_basis": "seller"}
+    },
+    {
+      "name": "one_unpriced_expense_and_valid_negotiation",
+      "input": {"listing_price": 900000, "negotiated_price": 850000, "market_valuation": null, "expenses": [{"amount": 170000, "included": true}, {"amount": null, "included": true}], "benefits": [{"amount": 20000, "included": true}]},
+      "expected": {"expenses_total": 170000, "benefits_total": 20000, "unpriced_expense_count": 1, "purchase_price": 850000, "seller_discount": 50000, "acquisition_cost": 1020000, "comparison_total": 1000000, "target_purchase_price": 750000, "target_price_gap": 100000, "red_tag_amount": 170000, "green_tag_amount": 20000, "is_provisional": true, "assessment": "above", "assessment_basis": "seller"}
+    },
+    {
+      "name": "two_unpriced_expenses",
+      "input": {"listing_price": 900000, "negotiated_price": null, "market_valuation": null, "expenses": [{"amount": null, "included": true}, {"amount": null, "included": true}, {"amount": null, "included": false}], "benefits": []},
+      "expected": {"expenses_total": 0, "benefits_total": 0, "unpriced_expense_count": 2, "purchase_price": 900000, "seller_discount": null, "acquisition_cost": 900000, "comparison_total": 900000, "target_purchase_price": 900000, "target_price_gap": 0, "red_tag_amount": 0, "green_tag_amount": 0, "is_provisional": true, "assessment": "equal", "assessment_basis": "listing"}
+    },
+    {
+      "name": "zero_vs_null_and_exclusions",
+      "input": {"listing_price": 900000, "negotiated_price": null, "market_valuation": null, "expenses": [{"amount": 0, "included": true}, {"amount": 50000, "included": false}, {"amount": null, "included": false}], "benefits": [{"amount": 0, "included": true}, {"amount": null, "included": true}, {"amount": 40000, "included": false}]},
+      "expected": {"expenses_total": 0, "benefits_total": 0, "unpriced_expense_count": 0, "purchase_price": 900000, "seller_discount": null, "acquisition_cost": 900000, "comparison_total": 900000, "target_purchase_price": 900000, "target_price_gap": 0, "red_tag_amount": 0, "green_tag_amount": 0, "is_provisional": false, "assessment": "equal", "assessment_basis": "listing"}
+    },
+    {
+      "name": "excluded_only",
+      "input": {"listing_price": 900000, "negotiated_price": null, "market_valuation": null, "expenses": [{"amount": null, "included": false}], "benefits": [{"amount": 40000, "included": false}]},
+      "expected": {"expenses_total": 0, "benefits_total": 0, "unpriced_expense_count": 0, "purchase_price": 900000, "seller_discount": null, "acquisition_cost": 900000, "comparison_total": 900000, "target_purchase_price": 900000, "target_price_gap": 0, "red_tag_amount": 0, "green_tag_amount": 0, "is_provisional": false, "assessment": "equal", "assessment_basis": "listing"}
+    },
+    {
+      "name": "zero_target_with_provisional_assessment",
+      "input": {"listing_price": 100000, "negotiated_price": null, "market_valuation": null, "expenses": [{"amount": 100000, "included": true}, {"amount": null, "included": true}], "benefits": []},
+      "expected": {"expenses_total": 100000, "benefits_total": 0, "unpriced_expense_count": 1, "purchase_price": 100000, "seller_discount": null, "acquisition_cost": 200000, "comparison_total": 200000, "target_purchase_price": 0, "target_price_gap": 100000, "red_tag_amount": 100000, "green_tag_amount": 0, "is_provisional": true, "assessment": "unavailable", "assessment_basis": "listing"}
+    },
+    {
+      "name": "negative_target",
+      "input": {"listing_price": 100000, "negotiated_price": 50000, "market_valuation": null, "expenses": [{"amount": 170000, "included": true}], "benefits": []},
+      "expected": {"expenses_total": 170000, "benefits_total": 0, "unpriced_expense_count": 0, "purchase_price": 50000, "seller_discount": 50000, "acquisition_cost": 220000, "comparison_total": 220000, "target_purchase_price": -70000, "target_price_gap": 120000, "red_tag_amount": 170000, "green_tag_amount": 0, "is_provisional": false, "assessment": "unavailable", "assessment_basis": "seller"}
+    },
+    {
+      "name": "negative_comparison",
+      "input": {"listing_price": 300000, "negotiated_price": null, "market_valuation": null, "expenses": [{"amount": 25000, "included": true}], "benefits": [{"amount": 375000, "included": true}]},
+      "expected": {"expenses_total": 25000, "benefits_total": 375000, "unpriced_expense_count": 0, "purchase_price": 300000, "seller_discount": null, "acquisition_cost": 325000, "comparison_total": -50000, "target_purchase_price": 650000, "target_price_gap": -350000, "red_tag_amount": 25000, "green_tag_amount": 375000, "is_provisional": false, "assessment": "below", "assessment_basis": "listing"}
+    },
+    {
+      "name": "valuation_does_not_change_A",
+      "input": {"listing_price": 900000, "negotiated_price": 850000, "market_valuation": 920000, "expenses": [{"amount": 170000, "included": true}], "benefits": [{"amount": 20000, "included": true}]},
+      "expected": {"expenses_total": 170000, "benefits_total": 20000, "unpriced_expense_count": 0, "purchase_price": 850000, "seller_discount": 50000, "acquisition_cost": 1020000, "comparison_total": 1000000, "target_purchase_price": 750000, "target_price_gap": 100000, "red_tag_amount": 170000, "green_tag_amount": 20000, "is_provisional": false, "assessment": "above", "assessment_basis": "seller"}
+    },
+    {
+      "name": "lower_comparison_limit",
+      "input": {"listing_price": 1, "negotiated_price": null, "market_valuation": null, "expenses": [], "benefits": [{"amount": 1000000000000, "included": true}]},
+      "expected": {"expenses_total": 0, "benefits_total": 1000000000000, "unpriced_expense_count": 0, "purchase_price": 1, "seller_discount": null, "acquisition_cost": 1, "comparison_total": -999999999999, "target_purchase_price": 1000000000001, "target_price_gap": -1000000000000, "red_tag_amount": 0, "green_tag_amount": 1000000000000, "is_provisional": false, "assessment": "below", "assessment_basis": "listing"}
+    },
+    {
+      "name": "upper_comparison_and_gap_limits",
+      "input": {"listing_price": 1000000000000, "negotiated_price": 1000000000000, "market_valuation": null, "expenses": [{"amount": 1000000000000, "included": true}], "benefits": []},
+      "expected": {"expenses_total": 1000000000000, "benefits_total": 0, "unpriced_expense_count": 0, "purchase_price": 1000000000000, "seller_discount": 0, "acquisition_cost": 2000000000000, "comparison_total": 2000000000000, "target_purchase_price": 0, "target_price_gap": 1000000000000, "red_tag_amount": 1000000000000, "green_tag_amount": 0, "is_provisional": false, "assessment": "unavailable", "assessment_basis": "seller"}
+    },
+    {
+      "name": "upper_target_lower_gap_and_max_discount",
+      "input": {"listing_price": 1000000000000, "negotiated_price": 1, "market_valuation": null, "expenses": [], "benefits": [{"amount": 1000000000000, "included": true}]},
+      "expected": {"expenses_total": 0, "benefits_total": 1000000000000, "unpriced_expense_count": 0, "purchase_price": 1, "seller_discount": 999999999999, "acquisition_cost": 1, "comparison_total": -999999999999, "target_purchase_price": 2000000000000, "target_price_gap": -1999999999999, "red_tag_amount": 0, "green_tag_amount": 1000000000000, "is_provisional": false, "assessment": "below", "assessment_basis": "seller"}
+    },
+    {
+      "name": "lower_target_limit",
+      "input": {"listing_price": 1, "negotiated_price": 1, "market_valuation": null, "expenses": [{"amount": 1000000000000, "included": true}], "benefits": []},
+      "expected": {"expenses_total": 1000000000000, "benefits_total": 0, "unpriced_expense_count": 0, "purchase_price": 1, "seller_discount": 0, "acquisition_cost": 1000000000001, "comparison_total": 1000000000001, "target_purchase_price": -999999999999, "target_price_gap": 1000000000000, "red_tag_amount": 1000000000000, "green_tag_amount": 0, "is_provisional": false, "assessment": "unavailable", "assessment_basis": "seller"}
+    }
+  ],
+  "validation": [
+    {"name": "lower_bound", "listing_price": 900000, "raw_body": "{\"negotiated_price\":1}", "expected": {"status": 200}},
+    {"name": "equals_listing", "listing_price": 900000, "raw_body": "{\"negotiated_price\":900000}", "expected": {"status": 200}},
+    {"name": "upper_bound", "listing_price": 1000000000000, "raw_body": "{\"negotiated_price\":1000000000000}", "expected": {"status": 200}},
+    {"name": "zero", "listing_price": 900000, "raw_body": "{\"negotiated_price\":0}", "expected": {"status": 422, "code": "validation_error", "field": "negotiated_price", "reason": "out_of_range"}},
+    {"name": "negative", "listing_price": 900000, "raw_body": "{\"negotiated_price\":-1}", "expected": {"status": 422, "code": "validation_error", "field": "negotiated_price", "reason": "invalid_negative"}},
+    {"name": "above_listing", "listing_price": 900000, "raw_body": "{\"negotiated_price\":900001}", "expected": {"status": 422, "code": "validation_error", "field": "negotiated_price", "reason": "invalid_value"}},
+    {"name": "above_wire_cap", "listing_price": 900000, "raw_body": "{\"negotiated_price\":1000000000001}", "expected": {"status": 422, "code": "amount_out_of_range", "field": "negotiated_price", "reason": "out_of_range"}},
+    {"name": "null_field", "listing_price": 900000, "raw_body": "{\"negotiated_price\":null}", "expected": {"status": 422, "code": "validation_error", "field": "negotiated_price", "reason": "invalid_integer"}},
+    {"name": "numeric_string", "listing_price": 900000, "raw_body": "{\"negotiated_price\":\"850000\"}", "expected": {"status": 422, "code": "validation_error", "field": "negotiated_price", "reason": "invalid_integer"}},
+    {"name": "boolean", "listing_price": 900000, "raw_body": "{\"negotiated_price\":true}", "expected": {"status": 422, "code": "validation_error", "field": "negotiated_price", "reason": "invalid_integer"}},
+    {"name": "fractional", "listing_price": 900000, "raw_body": "{\"negotiated_price\":850000.1}", "expected": {"status": 422, "code": "validation_error", "field": "negotiated_price", "reason": "invalid_integer"}},
+    {"name": "integral_decimal", "listing_price": 900000, "raw_body": "{\"negotiated_price\":850000.0}", "expected": {"status": 422, "code": "validation_error", "field": "negotiated_price", "reason": "invalid_integer"}},
+    {"name": "integral_exponential", "listing_price": 900000, "raw_body": "{\"negotiated_price\":85e4}", "expected": {"status": 422, "code": "validation_error", "field": "negotiated_price", "reason": "invalid_integer"}},
+    {"name": "missing_field", "listing_price": 900000, "raw_body": "{}", "expected": {"status": 422, "code": "validation_error", "field": "negotiated_price", "reason": "required"}},
+    {"name": "extra_field", "listing_price": 900000, "raw_body": "{\"negotiated_price\":850000,\"amount\":50000}", "expected": {"status": 422, "code": "validation_error", "field": "amount", "reason": "invalid_value"}},
+    {"name": "null_body", "listing_price": 900000, "raw_body": "null", "expected": {"status": 422, "code": "validation_error", "field": "body", "reason": "invalid_type"}},
+    {"name": "broken_json", "listing_price": 900000, "raw_body": "{\"negotiated_price\":", "expected": {"status": 400, "code": "invalid_request"}}
+  ],
+  "migration": [
+    {"name": "Camry", "p": 2300000, "bargain": 50000, "e": 37000, "b": 50000, "s": 2250000, "a": 2287000, "c": 2237000},
+    {"name": "Mazda", "p": 1450000, "bargain": 0, "e": 5000, "b": 15000, "s": null, "a": 1455000, "c": 1440000},
+    {"name": "Kia", "p": 1820000, "bargain": 0, "e": 0, "b": 0, "s": null, "a": 1820000, "c": 1820000},
+    {"name": "Honda", "p": 1350000, "bargain": 0, "e": 17000, "b": 12000, "s": null, "a": 1367000, "c": 1355000},
+    {"name": "RAV4", "p": 1850000, "bargain": 0, "e": 17000, "b": 28000, "s": null, "a": 1867000, "c": 1839000},
+    {"name": "Nissan", "p": 1550000, "bargain": 0, "e": 21000, "b": 10000, "s": null, "a": 1571000, "c": 1561000},
+    {"name": "invalid_null", "p": 900000, "bargain": null, "reject": true},
+    {"name": "invalid_negative", "p": 900000, "bargain": -1, "reject": true},
+    {"name": "invalid_equal_price", "p": 900000, "bargain": 900000, "reject": true},
+    {"name": "invalid_greater_than_price", "p": 900000, "bargain": 900001, "reject": true},
+    {"name": "invalid_listing_price", "p": 0, "bargain": 0, "reject": true}
+  ]
+}

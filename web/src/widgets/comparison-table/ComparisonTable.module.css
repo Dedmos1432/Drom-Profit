@@ -1,15 +1,93 @@
+.comparison {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  --photo-height: 96px;
+  --header-padding: 12px;
+  --parameter-width: 219px;
+  --car-min-width: 230px;
+  --table-frame-width: calc(var(--parameter-width) + 2px);
+  --table-width: max(
+    calc(var(--table-frame-width) + var(--car-min-width) * var(--car-count)),
+    calc(var(--table-frame-width) + (100% - var(--table-frame-width)) * var(--car-fill))
+  );
+}
+
 .scroll {
-  overflow: auto;
+  grid-area: 1 / 1;
+  overflow-x: auto;
   scrollbar-width: thin;
-  overscroll-behavior: contain;
-  flex: 1 1 auto;
-  min-block-size: 200px;
+  overscroll-behavior-inline: contain;
+}
+
+.photoEnd {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: calc(var(--header-padding) + var(--photo-height));
+  inline-size: 1px;
+  block-size: 1px;
+  pointer-events: none;
+}
+
+/* Place the sticky header over the table without changing its layout or scroll height. */
+.compact {
+  grid-area: 1 / 1;
+  align-self: start;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  visibility: hidden;
+}
+
+.comparison[data-compact='true'] .compact {
+  visibility: visible;
+}
+
+.comparison[data-compact='true'] .vehicleHead {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.comparison[data-compact='true'] .vehicleHead .name {
+  visibility: hidden;
+}
+
+.compactScroll {
+  overflow: hidden;
+}
+
+.compactGrid {
+  display: grid;
+  grid-template-columns: var(--parameter-width) repeat(var(--car-count), minmax(0, 1fr));
+  inline-size: var(--table-width);
+  min-block-size: 40px;
   border: 1px solid var(--dp-color-semantic-border-divider);
-  border-radius: var(--dp-radius-panel);
+  background: var(--dp-color-semantic-background-surface);
+}
+
+.compactGrid > :not(:last-child) {
+  border-inline-end: 1px solid var(--dp-color-semantic-border-divider);
+}
+
+.corner {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  background: var(--dp-color-semantic-background-page);
+}
+
+.compactCar {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  padding-inline: 12px;
+  overflow-wrap: anywhere;
 }
 
 .table {
-  width: 100%;
+  width: var(--table-width);
+  border: 1px solid var(--dp-color-semantic-border-divider);
+  border-radius: var(--dp-radius-panel);
   border-spacing: 0;
   table-layout: fixed;
   background: var(--dp-color-semantic-background-surface);
@@ -17,7 +95,7 @@
 }
 
 .labels {
-  width: 219px;
+  width: var(--parameter-width);
 }
 
 .table :is(th, td) {
@@ -35,6 +113,19 @@
   border-block-end: 0;
 }
 
+.table thead tr:first-child > :first-child {
+  border-start-start-radius: var(--dp-radius-panel);
+}
+.table thead tr:first-child > :last-child {
+  border-start-end-radius: var(--dp-radius-panel);
+}
+.table tbody tr:last-child > :first-child {
+  border-end-start-radius: var(--dp-radius-panel);
+}
+.table tbody tr:last-child > :last-child {
+  border-end-end-radius: var(--dp-radius-panel);
+}
+
 .table th {
   text-align: start;
   font-weight: 500;
@@ -50,16 +141,12 @@
   vertical-align: top;
 }
 .table thead th {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 2;
   vertical-align: top;
   background: var(--dp-color-semantic-background-surface);
-  padding-block: 12px;
+  padding-block: var(--header-padding);
 }
 
 .table thead th:first-child {
-  z-index: 3;
   background: var(--dp-color-semantic-background-page);
 }
 
@@ -72,15 +159,17 @@
 
 .vehicleHead .photo {
   width: 168px;
-  height: 96px;
+  height: var(--photo-height);
   border-radius: var(--dp-radius-image);
 }
 .name {
   grid-column: 1 / -1;
-  margin-block-start: 4px;
   font-size: 18px;
   font-weight: 700;
   color: var(--dp-color-palette-blue-strong);
+}
+.vehicleHead .name {
+  margin-block-start: 4px;
 }
 .name:not(:hover),
 .inline a:not(:hover) {
@@ -221,20 +310,23 @@
   font-weight: 700;
 }
 .total {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 12px;
-  row-gap: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  column-gap: 8px;
   align-items: start;
 }
-.total > div:first-child {
-  flex: 0 1 min-content;
-  max-width: 100%;
+.total > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.total strong {
+.totalAction {
   font-size: 18px;
+  font-weight: 700;
   line-height: 24px;
-  white-space: nowrap;
+}
+.totalAction:focus-visible {
+  border-radius: var(--dp-radius-mark);
+  text-decoration: underline;
 }
 .inline,
 .tags {
@@ -244,10 +336,43 @@
   gap: 4px;
 }
 .tagStack {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  grid-template-rows: minmax(25px, auto) auto;
+  justify-items: start;
   gap: 4px;
+  max-width: 106px;
+}
+.greenAmount {
+  grid-row: 2;
+}
+.tagStack .badge {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.economicValue {
+  display: grid;
+  row-gap: 2px;
+  text-align: left;
+  color: var(--dp-color-semantic-text-primary);
+}
+.secondary {
+  color: var(--dp-color-semantic-text-secondary);
+}
+.table .targetRow > th,
+.table .targetRow > td {
+  background: var(--dp-color-palette-blue-soft);
+}
+.table .targetRow > th {
+  font-weight: 700;
+}
+.table tr[data-price-detail]:not(.targetRow) > * {
+  background: var(--dp-color-semantic-background-surface);
+}
+.table tr[data-comparison-block='economy'] > th:has(.disclose:is(:hover, :focus-visible)) {
+  background: var(--dp-color-semantic-action-secondary-hover);
+}
+.table tr[data-comparison-block='economy'] > td {
+  vertical-align: top;
 }
 .body {
   display: flex;

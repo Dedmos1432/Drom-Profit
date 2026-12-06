@@ -11,6 +11,7 @@ import {
   Plus,
   Shield,
   ThumbsUp,
+  Tag,
   Trash2,
   TriangleAlert,
   Wrench,
@@ -33,6 +34,7 @@ import { Alert, Button, IconButton, Select } from '@/shared/ui';
 import { BodyDiagram } from './BodyDiagram';
 import diagramStyles from './BodyDiagram.module.css';
 import { deleteRecord, formFor, selectedPart, statusLabels } from './forms';
+import { NegotiationPanel } from './NegotiationPanel';
 import { RecordForm } from './RecordForm';
 import { CarModal, useLeave } from './RecordDialogs';
 import { overviewRows, overviewSummary, rows } from './record-rows';
@@ -42,6 +44,7 @@ import styles from './Records.module.css';
 const sectionGroups = [
   [
     ['overrides', ArrowRightLeft],
+    ['negotiation', Tag],
     ['expenses', Calculator],
     ['benefits', ThumbsUp],
   ],
@@ -60,7 +63,7 @@ const nav = [[['all', Layers]], ...sectionGroups] as const;
 const overviewSections = sectionGroups.flat();
 const explanations: Partial<Record<Section, string>> = {
   expenses: 'Оцените необходимые вложения в автомобиль',
-  benefits: 'Учитывайте условия покупки и дополнительную ценность автомобиля для себя',
+  benefits: 'Оцените дополнительную ценность автомобиля для себя',
   body: 'Отметьте состояние отдельных деталей автомобиля',
   notes: 'Сохраните важную информацию об автомобиле в свободной форме',
 };
@@ -91,7 +94,6 @@ const emptyMessages: Partial<Record<Section, [string, string, string]>> = {
 function defaults(car: Car, target: Entry): Entry {
   if (target.item) return target;
   if (target.section === 'body') return { ...target, item: selectedPart(car, undefined).part_id };
-  if (target.section === 'benefits') return { ...target, item: 'bargain' };
   if (['legal', 'usage', 'technical', 'accidents'].includes(target.section))
     return { ...target, item: 'status' };
   return target;
@@ -240,7 +242,9 @@ function RecordsOverview({
         {groups.map(({ name, Icon, records }) => {
           const expanded = !collapsed.has(name);
           const panelId = id + '-' + name;
-          const { caption, amount } = overviewSummary(car, name);
+          const summary =
+            name === 'negotiation' && expanded ? { caption: '' } : overviewSummary(car, name);
+          const { caption, amount } = summary;
           return (
             <section key={name} className={styles.overviewGroup}>
               <h3>
@@ -275,15 +279,30 @@ function RecordsOverview({
               </h3>
               <div id={panelId} className={styles.overviewPanel} hidden={!expanded}>
                 {expanded &&
-                  records.map((record) => (
-                    <Card
-                      key={record.entry.item}
-                      record={record}
-                      busy={busy}
-                      onOpen={onOpen}
-                      overview
-                    />
-                  ))}
+                  records.map((record) =>
+                    name === 'negotiation' ? (
+                      <button
+                        className={styles.negotiationRecord}
+                        key={record.entry.item}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => onOpen(record.entry)}
+                      >
+                        <span>
+                          {record.title} {record.detail && <small>{record.detail}</small>}
+                        </span>{' '}
+                        {record.amount != null && <strong>{rubles(record.amount)}</strong>}
+                      </button>
+                    ) : (
+                      <Card
+                        key={record.entry.item}
+                        record={record}
+                        busy={busy}
+                        onOpen={onOpen}
+                        overview
+                      />
+                    ),
+                  )}
               </div>
             </section>
           );
@@ -353,7 +372,7 @@ export function RecordsDialog({
     section === 'body' ||
     section === 'legal' ||
     section === 'usage' ||
-    item === 'bargain' ||
+    section === 'negotiation' ||
     item === 'status';
   useLayoutEffect(() => {
     if (surface.current) surface.current.scrollTop = 0;
@@ -372,12 +391,14 @@ export function RecordsDialog({
       flow.clear();
       baseRevision.current = car.revision;
       returnToPartSelect.current = focusPartSelect;
+      setDirty(false);
       setTarget(destination);
     });
   }
 
   function cancel() {
     flow.clear();
+    setDirty(false);
     if (persistentForm) {
       returnToPartSelect.current = section === 'body';
       setVersion((previous) => previous + 1);
@@ -389,9 +410,14 @@ export function RecordsDialog({
     );
   }
 
-  function save(command: Command) {
-    deleting.current = false;
-    if (flow.error?.code === 'revision_conflict') baseRevision.current = car.revision;
+  function save(command: Command, removing = false) {
+    deleting.current = removing;
+    if (
+      removing ||
+      flow.error?.code === 'revision_conflict' ||
+      flow.error?.code === 'replay_invalidated'
+    )
+      baseRevision.current = car.revision;
     void flow.submit(command, baseRevision.current, (result) => {
       baseRevision.current = result?.revision ?? car.revision;
       setDirty(false);
@@ -460,7 +486,7 @@ export function RecordsDialog({
       }
       focus={section !== 'body' || initial.item === item}
       focusField={categoryField}
-      reveal={section !== 'body' && item !== 'bargain' && item !== 'status'}
+      reveal={section !== 'body' && item !== 'status'}
     />
   );
   const empty = emptyMessages[section];
@@ -471,6 +497,10 @@ export function RecordsDialog({
         ? 'Техническое состояние'
         : sectionNames[section];
   const busy = flow.pending || !!flow.plan;
+  const priceError =
+    section === 'negotiation'
+      ? flow.error?.details?.field_errors?.find(({ field }) => field === 'negotiated_price')
+      : undefined;
 
   function editorFor(records: RecordRow[]) {
     return records.map((record) => {
@@ -531,7 +561,11 @@ export function RecordsDialog({
           })
         }
       >
-        <div className={styles.split}>
+        <div
+          className={[styles.split, section === 'negotiation' && styles.negotiationSplit]
+            .filter(Boolean)
+            .join(' ')}
+        >
           <nav className={styles.navigation} aria-label="Разделы записей">
             {nav.map((group) => (
               <div key={group[0][0]}>
@@ -558,7 +592,7 @@ export function RecordsDialog({
             <div className={styles.section}>
               {section !== 'all' && <h2>{title}</h2>}
               {explanations[section] && <p className={styles.muted}>{explanations[section]}</p>}
-              {flow.error && !flow.plan && (
+              {flow.error && !flow.plan && !priceError && (
                 <Alert role="alert" tone="error" title={saveError(flow.error, deleting.current)} />
               )}
 
@@ -707,27 +741,25 @@ export function RecordsDialog({
                 </>
               )}
 
+              {section === 'negotiation' && (
+                <NegotiationPanel
+                  key={version}
+                  car={car}
+                  busy={busy}
+                  focus={item}
+                  serverFieldError={priceError?.reason}
+                  onEdit={() => {
+                    if (priceError) flow.clear();
+                  }}
+                  onDirty={setDirty}
+                  onSave={save}
+                  onCancel={cancel}
+                  onOpen={move}
+                />
+              )}
+
               {(section === 'expenses' || section === 'benefits') && (
                 <>
-                  {section === 'benefits' && (
-                    <section className={styles.bargain}>
-                      <h3>Торг с продавцом</h3>
-                      {item === 'bargain' ? (
-                        form
-                      ) : (
-                        <div className={styles.summary}>
-                          <span>{rubles(car.economy.bargain)}</span>
-                          <Button
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => move({ section, item: 'bargain' })}
-                          >
-                            Указать торг
-                          </Button>
-                        </div>
-                      )}
-                    </section>
-                  )}
                   <Summary car={car} expense={section === 'expenses'} />
                   {sectionRows.some((record) => record.source) && (
                     <section className={styles.group}>

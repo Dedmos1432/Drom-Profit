@@ -120,6 +120,7 @@ const importErrors: Record<string, string> = {
   source_rate_limited: 'Источник временно ограничил загрузку объявлений',
 };
 export function importError(error: ApiError) {
+  if (error.code === 'replay_invalidated') return saveError(error);
   const message = importErrors[error.code] ?? 'Не удалось загрузить объявление. Попробуйте ещё раз';
   return error.retryAfter ? `${message}. Повторите через ${error.retryAfter} сек.` : message;
 }
@@ -127,6 +128,8 @@ export function importError(error: ApiError) {
 export function saveError(error: ApiError, deleting = false) {
   if (error.code === 'revision_conflict')
     return 'Данные изменились. Проверьте новые значения и повторите действие.';
+  if (error.code === 'replay_invalidated')
+    return 'Результат предыдущего запроса недоступен. Проверьте текущее состояние автомобиля перед новым действием.';
   if (error.code === 'operation_in_progress') return 'Запрос ещё выполняется. Повторите позже.';
   if (error.code === 'replay_expired') return 'Срок повтора истёк. Проверьте обновлённые данные.';
   if (error.code === 'amount_out_of_range') return 'Проверьте сумму. Превышен допустимый предел.';

@@ -1,6 +1,6 @@
 const [scenario] = process.argv.splice(2, 1);
-if (!['seeded', 'showcase', 'empty', 'negative'].includes(scenario)) {
-  throw new Error('Expected seeded, showcase, empty or negative');
+if (!['seeded', 'showcase', 'empty', 'negative', 'economy'].includes(scenario)) {
+  throw new Error('Expected seeded, showcase, empty, negative or economy');
 }
 
 process.env.VITE_API_MODE = 'mock';

@@ -1,4 +1,4 @@
-"""Owner-scoped aggregate storage and transaction ordering for Core 1.0."""
+"""Owner-scoped aggregate storage and transaction ordering for Core 2.0."""
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -12,7 +12,7 @@ from uuid import uuid4
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from . import domain, schema_v1 as s
+from . import domain, schema_v2 as s
 from .errors import APIError, not_found
 
 CHILDREN = {
@@ -87,7 +87,7 @@ def _read_many(db, sid, car_id=None, *, write=False):
         for row in rows:
             detail = result[row["id"]]
             detail["overrides"].sort(key=lambda entry: s.FIELDS.index(entry["field"]))
-            domain.refresh(detail, row["bargain"])
+            domain.refresh(detail, row["negotiated_price"])
     return list(result.values())
 
 
@@ -107,7 +107,7 @@ def get_car(db, sid, car_id):
 
 def _mutable_values(detail):
     values = {k: detail[k] for k in ("report_url", "revision", "accident_status", "technical_status")}
-    values["bargain"] = detail["economy"]["bargain"]
+    values["negotiated_price"] = detail["negotiation"]["negotiated_price"]
     for group in ("legal", "usage"):
         values.update({group + "_" + k: v for k, v in detail[group].items()})
     return values
@@ -171,7 +171,7 @@ def _live_replay(db, sid, key):
 def _conflict(code, **extra):
     messages = {"idempotency_conflict": "Ключ использован для другой команды",
                 "operation_in_progress": "Операция уже выполняется",
-                "duplicate_listing": "Объявление уже добавлено", "replay_invalidated": "Автомобиль удалён",
+                "duplicate_listing": "Объявление уже добавлено", "replay_invalidated": "Ранее сохранённый результат запроса недоступен",
                 "revision_conflict": "Автомобиль изменён", "confirmation_required": "Подтвердите изменения"}
     return APIError(409, code, messages[code], extra=extra)
 
@@ -252,7 +252,7 @@ def _confirm(db, sid, key, command, token, plan):
     now = _now(db)
 
     def signature(expires, original_key):
-        return hmac.new(secret, _canonical([command, plan, expires, original_key]).encode(), "sha256").hexdigest()
+        return hmac.new(secret, _canonical(["2.0.0", command, plan, expires, original_key]).encode(), "sha256").hexdigest()
 
     if token:
         fields = token.split(".")

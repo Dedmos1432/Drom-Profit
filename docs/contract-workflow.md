@@ -1,12 +1,16 @@
 # Drom Profit — фиксация контракта и рабочие ветки
 
-## Зафиксированная версия
+## API 2.0.0 для цены после переговоров
+
+Продуктовая спецификация 1.2 и API 2.0.0 утверждены для экономики. В ветке `feature/mvp-next-import` Backend и Web используют [актуальный OpenAPI](../shared/openapi.yaml), а [снимок 1.0.0](../shared/contracts/1.0.0/openapi.yaml) остаётся воспроизводимым. Публикация Backend и Web выполняется вместе после совместной проверки. Android в этом этапе не адаптируется. [Правила перехода](technical-specification.md#93-план-переноса-postgresql-и-переключения)
+
+## Зафиксированная версия G1
 
 База G0 — `origin/main` на `b75ea2e189cebd70136e8a3031b95155b95f6a99`. Исходный Android — `origin/review/android-integration` на `e0dee67fc1063b601cd888e9ef8cc3bf8baadc24`. Согласованный снимок OpenAPI 1.0.0, схем и векторов опубликован в `chore/mvp-contract` на `e0635f19701d6737cf28b90f22d3a06ea16591d7`. `integration/mvp-next` — основа разработки. Развёртывание обновлённого MVP требует реализации и приёмки.
 
-Актуальные источники — [продукт 1.1](product-specification.md), [техническая спецификация](technical-specification.md), [данные](data-model.md), [Parser–Core](parser-core.md), [Redis](redis-operations.md), [OpenAPI](../shared/openapi.yaml) и [синтетические fixtures](../shared/fixtures/README.md). [Закрытие REV-01–16](technical-review-resolution.md) описывает подготовку пакета. Для Web сверяйтесь с финальной Figma «Drom Profit — MVP Design (Copy)» и [закрытием A01–A20](../reference/Drom-Profit-Figma-Audit-Resolution.md). Ссылку на командную копию Figma закрепляет Web / Team Lead. [План реализации](implementation-plan.md)
+Источники с учётом обновления экономики — [продукт 1.2](product-specification.md), [техническая спецификация](technical-specification.md), [данные](data-model.md), [Parser–Core](parser-core.md), [Redis](redis-operations.md), [OpenAPI](../shared/openapi.yaml) и [синтетические fixtures](../shared/fixtures/README.md). [Закрытие REV-01–16](technical-review-resolution.md) описывает подготовку пакета. Для Web сверяйтесь с финальной Figma «Drom Profit — MVP Design (Copy)» и [закрытием A01–A20](../reference/Drom-Profit-Figma-Audit-Resolution.md). Ссылку на командную копию Figma закрепляет Web / Team Lead. [План реализации](implementation-plan.md)
 
-Прежние `docs/MVP.md`, `docs/architecture.md`, `docs/calculation-rules.md`, прежние интеграционный бэклог и runbook, аудиты и release/demo заметки описывают путь первоначального MVP. Документация текущего кода в `backend/`, `web/` и Android review содержит команды и свойства реализации API 0.3.0. Для запуска первоначального MVP используйте [снимок GitHub main](https://github.com/Dedmos1432/Drom-Profit/tree/b75ea2e189cebd70136e8a3031b95155b95f6a99).
+Прежние `docs/MVP.md`, `docs/architecture.md`, `docs/calculation-rules.md`, прежние интеграционный бэклог и runbook, аудиты и release/demo заметки описывают путь первоначального MVP. Актуальные инструкции в `backend/` и `web/` относятся к API 2.0.0. Android review относится к API 0.3.0. Для запуска первоначального MVP используйте [снимок GitHub main](https://github.com/Dedmos1432/Drom-Profit/tree/b75ea2e189cebd70136e8a3031b95155b95f6a99).
 
 ## Решение Team Lead по G1
 

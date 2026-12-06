@@ -4,7 +4,6 @@ import {
   characteristic,
   fieldNames,
   legalLabels,
-  rubles,
   usageLabels,
 } from '@/entities/comparison/presentation';
 import type { Entry } from '@/entities/comparison/presentation';
@@ -248,35 +247,6 @@ export function formFor(car: Car, target: Entry): FormSpec | undefined {
     };
   }
 
-  if (section === 'benefits' && item === 'bargain') {
-    const price = car.economy.listing_price;
-    function parse(draft: Draft) {
-      const result = amount(draft) ?? 0;
-      if (result >= price) invalid('amount', 'Сумма торга должна быть меньше цены объявления');
-      return result;
-    }
-    return {
-      title: 'Торг с продавцом',
-      defaults: { amount: car.economy.bargain ? String(car.economy.bargain) : '' },
-      inline: true,
-      requiresChange: true,
-      controls: () => [field('amount', 'Сумма торга, ₽', { kind: 'number' })],
-      summary: (draft) => {
-        try {
-          return 'Цена с учётом торга: ' + rubles(price - parse(draft));
-        } catch {
-          return undefined;
-        }
-      },
-      command: (draft) => ({
-        route: '/api/cars/{car_id}/bargain',
-        method: 'put',
-        params,
-        body: { amount: parse(draft) },
-      }),
-    };
-  }
-
   if (section === 'legal' || section === 'usage') {
     const inspection = car[section];
     const categories = section === 'legal' ? legalCategories : usageCategories;
@@ -495,7 +465,7 @@ export function deleteRecord(car: Car, target: Entry): Command | undefined {
       method: 'delete',
       params: { car_id: car.id, field: item },
     };
-  if (section === 'all' || section === 'body' || section === 'legal' || section === 'usage') return;
+  if (section === 'all' || section === 'body' || section === 'legal' || section === 'usage' || section === 'negotiation') return;
   const routes = {
     expenses: '/api/cars/{car_id}/expenses/{item_id}',
     benefits: '/api/cars/{car_id}/benefits/{item_id}',

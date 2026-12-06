@@ -1,4 +1,4 @@
-"""Run all public 1.0 operations through the same HTTP interface as Web."""
+"""Run all public 2.0 operations through the same HTTP interface as Web."""
 
 from uuid import uuid4
 
@@ -35,7 +35,8 @@ def test_complete_car_lifecycle(client):
     change("DELETE", "/overrides/year")
     change("PUT", "/legal", {"status": "found", "categories": ["pledge"]})
     change("PUT", "/usage", {"status": "found", "categories": ["taxi"]})
-    change("PUT", "/bargain", {"amount": 1100})
+    change("PUT", "/negotiation", {"negotiated_price": imported["listing"]["price"] - 1100})
+    change("DELETE", "/negotiation")
     change("PUT", "/body/hood", {"status": "painted", "paint_thickness_um": 0.125, "repair_required": True})
 
     cost = "/expenses/" + car["expenses"][0]["id"]

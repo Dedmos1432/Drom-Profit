@@ -23,14 +23,16 @@ import ssl
 import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
+from functools import partial
 
 from .errors import ListingImportError
-from .urls import HostAllowlist, ListingUrl, validate_listing_url
+from .retry_after import retry_after_seconds
+from .urls import HostAllowlist, ListingUrl, validate_listing_url, validate_live_url
 
-USER_AGENT = "DromProfit-ListingImport/0.1 (+internship project; preview only)"
+USER_AGENT = "DromProfit-ListingImport/1.0 (+internship project)"
 _REDIRECTS = {301, 302, 303, 307, 308}
 _GONE = {404, 410}
-_FORBIDDEN = {401, 403, 407, 429, 451}
+_FORBIDDEN = {401, 403, 407, 451}
 _HTML_TYPES = ("text/html", "application/xhtml+xml")
 
 
@@ -69,6 +71,13 @@ class RawResponse:
 
 Resolver = Callable[[str], list[str]]
 Transport = Callable[[str, str, str, dict[str, str], HttpLimits, float], RawResponse]
+BeforeSend = Callable[[], float]
+HopClosed = Callable[[int, int | None], None]
+
+
+class PermitExpired(ListingImportError):
+    def __init__(self):
+        super().__init__("source_unavailable", "Истекло окно начала HTTP")
 
 
 def system_resolver(host: str) -> list[str]:
@@ -92,6 +101,16 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
     def __init__(self, host: str, address: str, timeout: float, context: ssl.SSLContext):
         super().__init__(host, 443, timeout=timeout, context=context)
         self._address = address
+        self.before_send: BeforeSend | None = None
+
+    def send(self, data) -> None:
+        # http.client emits the bodyless GET in one send after preparing all headers.
+        if self.before_send is not None:
+            latest_start = self.before_send()
+            if time.monotonic() >= latest_start:
+                raise PermitExpired()
+            self.before_send = None
+        super().send(data)
 
     def connect(self) -> None:
         sock = socket.create_connection((self._address, 443), self.timeout)
@@ -110,12 +129,17 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
 
 def socket_transport(
     address: str, host: str, path: str, headers: dict[str, str], limits: HttpLimits,
-    deadline: float,
+    deadline: float, *, before_send: BeforeSend | None = None,
 ) -> RawResponse:
+    if before_send is None:
+        raise ListingImportError("source_unavailable", "Для HTTP требуется разрешение egress")
     context = ssl.create_default_context()
     timeout = max(0.1, min(limits.connect_timeout, deadline - time.monotonic()))
     connection = _PinnedHTTPSConnection(host, address, timeout, context)
     try:
+        # Pin and verify the TLS peer before asking for the short HTTP send window.
+        connection.connect()
+        connection.before_send = before_send
         connection.request("GET", path, headers=headers)
         if connection.sock is not None:
             connection.sock.settimeout(max(0.1, min(limits.read_timeout, deadline - time.monotonic())))
@@ -149,30 +173,40 @@ class SafeHttpClient:
         limits: HttpLimits = HttpLimits(),
         *,
         resolver: Resolver = system_resolver,
-        transport: Transport = socket_transport,
+        transport: Transport | None = None,
         user_agent: str = USER_AGENT,
         clock: Callable[[], float] = time.monotonic,
         redirect_hosts: tuple[str, ...] | None = None,
+        before_send: BeforeSend | None = None,
+        hop_closed: HopClosed | None = None,
+        strict: bool = False,
     ):
         self.allowed_hosts = allowed_hosts
         self._redirect_hosts = redirect_hosts
         self.limits = limits
         self._resolver = resolver
-        self._transport = transport
+        self._transport = transport if transport is not None else partial(
+            socket_transport, before_send=before_send
+        )
+        self._hop_closed = hop_closed
+        self._validate_url = validate_live_url if strict else validate_listing_url
+        self._strict = strict
         self._user_agent = user_agent
         self._clock = clock
 
-    def get_html(self, url: str) -> HttpResponse:
+    def get_html(self, url: str, *, deadline: float | None = None) -> HttpResponse:
         """Загружает HTML-страницу объявления или бросает ``ListingImportError``."""
-        requested = validate_listing_url(url, self.allowed_hosts)
+        requested = self._validate_url(url, self.allowed_hosts)
         target = requested
-        deadline = self._clock() + self.limits.total_timeout
+        if deadline is None:
+            deadline = self._clock() + self.limits.total_timeout
         for _hop in range(self.limits.max_redirects + 1):
             status, headers, body = self._request(target, deadline)
             if status in _REDIRECTS:
                 target = self._redirect_target(target, headers.get("location"))
                 if not requested.matches_listing(target):
-                    raise ListingImportError("parse_error", "перенаправление сменило объявление")
+                    code = "source_identity_mismatch" if self._strict else "parse_error"
+                    raise ListingImportError(code, "перенаправление сменило объявление")
                 continue
             if status in _GONE:
                 raise ListingImportError("listing_unavailable", f"HTTP {status}")
@@ -181,20 +215,24 @@ class SafeHttpClient:
             if status >= 500:
                 raise ListingImportError("source_unavailable", f"HTTP {status}")
             if status != 200:
-                raise ListingImportError("parse_error", f"неожиданный HTTP {status}")
+                raise ListingImportError(self._invalid_response, f"неожиданный HTTP {status}")
             return HttpResponse(url=target, status=status, headers=headers, body=body)
         raise ListingImportError("source_unavailable", "слишком много перенаправлений")
 
+    @property
+    def _invalid_response(self):
+        return "source_invalid_response" if self._strict else "parse_error"
+
     def _redirect_target(self, current: ListingUrl, location: str | None) -> ListingUrl:
         if not location:
-            raise ListingImportError("parse_error", "перенаправление без Location")
+            raise ListingImportError(self._invalid_response, "перенаправление без Location")
         if location.startswith("/") and not location.startswith("//"):
             location = f"https://{current.host}{location}"
         allowed = self.allowed_hosts if self._redirect_hosts is None else HostAllowlist(
             (current.host, *self._redirect_hosts)
         )
         try:
-            return validate_listing_url(location, allowed)
+            return self._validate_url(location, allowed)
         except ListingImportError:
             # Удаленные объявления обычно уводят на поиск того же сайта.
             try:
@@ -203,7 +241,9 @@ class SafeHttpClient:
                 )
             except Exception:
                 same_site = False
-            code = "listing_unavailable" if same_site else "source_unavailable"
+            code = "source_unavailable"
+            if same_site:
+                code = "source_identity_mismatch" if self._strict else "listing_unavailable"
             raise ListingImportError(code, "перенаправление вне страницы объявления") from None
 
     def _request(self, target: ListingUrl, deadline: float) -> tuple[int, dict[str, str], bytes]:
@@ -226,17 +266,31 @@ class SafeHttpClient:
             raise ListingImportError("source_unavailable", "таймаут") from None
         except (OSError, http.client.HTTPException) as error:
             raise ListingImportError("source_unavailable", type(error).__name__) from None
+        known = False
+        retry = None
         try:
-            if raw.status != 200:
-                return raw.status, raw.headers, b""
-            media_type = raw.headers.get("content-type", "").split(";")[0].strip().lower()
-            if media_type not in _HTML_TYPES:
-                raise ListingImportError("parse_error", "ответ источника не HTML")
-            if raw.headers.get("content-encoding", "identity").lower() not in ("", "identity"):
-                raise ListingImportError("parse_error", "неожиданное сжатие ответа")
-            return raw.status, raw.headers, self._read_body(raw, deadline)
+            if raw.status == 429:
+                retry = retry_after_seconds(raw.headers.get("retry-after"))
+                known = True
+                raise ListingImportError("source_rate_limited", retry_after_seconds=retry)
+            body = self._html_body(raw, deadline) if raw.status == 200 else b""
+            known = True
+            return raw.status, raw.headers, body
+        except ListingImportError as error:
+            known = known or error.code in {"parse_error", "source_invalid_response"}
+            raise
         finally:
             raw.close()
+            if known and self._hop_closed is not None:
+                self._hop_closed(raw.status, retry)
+
+    def _html_body(self, raw: RawResponse, deadline: float) -> bytes:
+        media_type = raw.headers.get("content-type", "").split(";")[0].strip().lower()
+        if media_type not in _HTML_TYPES:
+            raise ListingImportError(self._invalid_response, "ответ источника не HTML")
+        if raw.headers.get("content-encoding", "identity").lower() not in ("", "identity"):
+            raise ListingImportError(self._invalid_response, "неожиданное сжатие ответа")
+        return self._read_body(raw, deadline)
 
     def _resolve(self, host: str) -> str:
         try:
@@ -259,13 +313,13 @@ class SafeHttpClient:
                 or len(length.lstrip("0")) > len(str(limit))
                 or int(length.lstrip("0") or "0") > limit
             ):
-                raise ListingImportError("parse_error", "ответ превышает допустимый размер")
+                raise ListingImportError(self._invalid_response, "ответ превышает допустимый размер")
         body = bytearray()
         try:
             for chunk in _guarded(raw.chunks):
                 body += chunk
                 if len(body) > limit:
-                    raise ListingImportError("parse_error", "ответ превышает допустимый размер")
+                    raise ListingImportError(self._invalid_response, "ответ превышает допустимый размер")
                 if self._clock() > deadline:
                     raise ListingImportError("source_unavailable", "общий таймаут")
         except ListingImportError:

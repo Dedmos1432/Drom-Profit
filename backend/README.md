@@ -1,6 +1,6 @@
 # Backend
 
-Core Backend Drom Profit обслуживает анонимные выборки автомобилей, пользовательские записи и расчёт стоимости через REST API 1.0.0.
+Core Backend Drom Profit обслуживает анонимные выборки автомобилей, пользовательские записи и расчёт стоимости через REST API 2.0.0.
 
 ## Стек
 
@@ -11,7 +11,7 @@ Python 3.14.10, FastAPI, Pydantic 2, SQLAlchemy 2, Psycopg 3, PostgreSQL 17.6, A
 | Путь | Назначение |
 |---|---|
 | `app/main.py`, `app/routes.py`, `app/wire.py` | FastAPI, маршруты и HTTP DTO |
-| `app/domain.py`, `app/store.py`, `app/schema_v1.py` | Пользовательские записи, экономика, PostgreSQL и replay |
+| `app/domain.py`, `app/store.py`, `app/schema_v2.py` | Пользовательские записи, экономика, PostgreSQL и replay |
 | `app/services/` | `demo_adapter.py` — граница Parser–Core, `listing_cache.py` — кэш снимков, `egress.py` — координация запросов |
 | `migrations/`, `tests/` | Alembic и серверные проверки |
 
@@ -34,7 +34,7 @@ test_stack() { docker compose --env-file .local/core-test/compose.env -p drom-co
 
 | Переменная | Назначение |
 |---|---|
-| `DROM_LISTINGS_SOURCE` | `demo`. Импорт читает [шесть локальных снимков](../shared/fixtures/import-snapshots.json). |
+| `DROM_LISTINGS_SOURCE` | По умолчанию `demo` с [шестью синтетическими снимками](../shared/fixtures/import-snapshots.json). Явный режим `drom` использует [параметры live-стенда](app/services/listings/LIVE-STAND.md). |
 | `DROM_CORS_ORIGINS` | Точные origins Web через запятую, например `http://localhost:5173`. По умолчанию список пуст. |
 | `DROM_DB_POOL_SIZE`, `DROM_DB_MAX_OVERFLOW` | 10 постоянных и 5 дополнительных соединений на процесс по умолчанию. |
 | `DROM_DATABASE_URL`, `DROM_TEST_DATABASE_URL` | Compose задаёт отдельные DSN для API и pytest. При запуске Python вне Compose используются `postgresql+psycopg` и отдельная локальная тестовая БД `drom_profit_test`. |
@@ -53,7 +53,7 @@ dev build backend
 dev up -d --wait --wait-timeout 60 backend redis api-loopback
 dev exec -T backend python -m app.infra_health backend
 dev exec -T backend python -m app.infra_health redis
-curl -fsS http://127.0.0.1:8000/openapi.json >/dev/null
+curl -fsS --retry 5 --retry-all-errors --max-time 10 http://127.0.0.1:8000/openapi.json >/dev/null
 ```
 
 PostgreSQL и Redis доступны внутри сети Compose. На хост публикуется только API через `api-loopback`. Backend readiness проверяет HTTP и Alembic head. Redis readiness проверяет аутентифицированный `PING` и доступ к пространству кэша. При отказе Redis demo-импорт читает fixture, сохранённые данные и PostgreSQL replay доступны.
@@ -69,20 +69,26 @@ test_stack stop
 
 ## Миграции
 
-При запуске Compose сервис `migrate` выполняет `alembic upgrade head` и завершается с кодом 0. Текущая ревизия — `0004_core_v1`.
+При запуске Compose сервис `migrate` выполняет `alembic upgrade head` и завершается с кодом 0. Текущая ревизия — `0005_negotiation_v2`.
+
+Backend и Web используют API 2.0.0. Для проверки миграций используйте отдельный проект и синтетический снимок базы. Переход существующих demo/live баз требует согласованного окна, остановки Core 1.0 и проверенной копии PostgreSQL. [Порядок переключения](../docs/technical-specification.md#93-план-переноса-postgresql-и-переключения)
 
 ```bash
 dev exec -T backend python -m alembic current
 dev logs migrate backend
 ```
 
-Миграции 0001–0004 применяются последовательно на чистой БД. Переход с 0003 сохраняет сессии и останавливается при наличии legacy-карточек. Перенос действующей базы выполняется отдельно по согласованной схеме G2b. [Модель данных и миграционный план](../docs/data-model.md#миграционный-план)
+Миграции 0001–0005 применяются последовательно на чистой БД. Переход с 0003 сохраняет сессии и останавливается при наличии legacy-карточек. Перенос действующей базы выполняется отдельно по согласованной схеме G2b. [Модель данных и миграционный план](../docs/data-model.md#миграционный-план)
+
+### Репетиция восстановления 0004 → 0005
+
+В отдельном тестовом проекте подготовьте исходную БД на 0004_core_v1 с синтетическими записями. Для наполнения можно использовать seed_v1 из tests/test_negotiation_migration.py. Снимите pg_dump в custom-формате, восстановите pg_restore --exit-on-error в другую пустую БД и сравните таблицы исходника и восстановленной БД. Примените 0005 только к восстановленной копии. Проверьте сессию, карточки и связанные записи и сравните acquisition_cost и comparison_total через API. Downgrade Alembic для 0005 запрещён. Новое сохранённое состояние S = P потребует переноса данных при откате после запуска записей 2.0. [Тест миграции](tests/test_negotiation_migration.py)
 
 ## API
 
 Базовый адрес — `http://127.0.0.1:8000/api`. Создайте сессию через `POST /api/session` и передавайте `Authorization: Bearer <token>` в остальных операциях. Для `POST /api/cars/import` используйте URL из `import-snapshots.json`.
 
-Для команд изменения выборки передавайте UUID в `Idempotency-Key`. Для изменений существующей машины укажите `X-Car-Revision`. Если сервер вернул план подтверждения, отправьте `X-Confirmation-Token` с новым ключом. [OpenAPI 1.0.0](../shared/openapi.yaml)
+Для команд изменения выборки передавайте UUID в `Idempotency-Key`. Для изменений существующей машины укажите `X-Car-Revision`. Если сервер вернул план подтверждения, отправьте `X-Confirmation-Token` с новым ключом. [OpenAPI 2.0.0](../shared/openapi.yaml) · [Архив 1.0.0](../shared/contracts/1.0.0/openapi.yaml)
 
 [Swagger UI](http://127.0.0.1:8000/docs) и [сгенерированный OpenAPI JSON](http://127.0.0.1:8000/openapi.json) доступны без токена. Swagger UI загружает ресурсы с CDN.
 
@@ -92,7 +98,7 @@ dev logs migrate backend
 
 `ListingCache` хранит проверенные снимки, время получения и время кэширования. `EgressCoordinator` управляет flight и slot, разрешением на старт и сохранением cooldown до ответа `429`. Проверка `python -m app.infra_health egress` требует заданных scope и generation и записи Redis с совпадающей политикой. Откат AOF с прежней generation автоматически не определяется.
 
-Live-импорт отключён. Для его подключения нужны разрешение координатора на каждый HTTP hop, включая redirect, нормализация `Retry-After` и процедура восстановления состояния Redis. Compose предназначен для локального demo. Публичный стенд требует HTTPS и отдельного ограничения размера HTTP-тела.
+Штатный запуск FastAPI выбирает `LiveImportAdapter` в режиме `drom` с явным допуском и валидной конфигурацией. Cache miss требует готовой Redis authority и отдельного разрешения на каждый HTTP hop. При ошибке конфигурации или недоступном gate импорт возвращает 503, сохранённые данные доступны через PostgreSQL. [Отдельный Compose-проект, запуск Web и условия G3](app/services/listings/LIVE-STAND.md).
 
 <a name="тесты"></a>
 
@@ -114,7 +120,7 @@ test_stack run --rm --no-deps \
 ```bash
 test_stack run --rm --no-deps tests python -m pytest -q -p no:cacheprovider \
   tests/test_migrations.py tests/test_money_migration.py tests/test_core_schema.py \
-  tests/test_core_http.py
+  tests/test_core_http.py tests/test_negotiation_migration.py tests/test_negotiation_v2.py
 ```
 
 ### Redis на синтетическом транспорте
