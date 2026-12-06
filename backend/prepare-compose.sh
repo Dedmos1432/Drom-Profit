@@ -1,11 +1,11 @@
 #!/bin/sh
-# Generate independent credentials for one local Compose project.
+# Generate independent credentials for one Compose project.
 set -eu
 
 case "${1:-}" in
-    dev) redis_host=redis ;;
+    dev|prod) redis_host=redis ;;
     test) redis_host=redis-test ;;
-    *) echo "Usage: sh prepare-compose.sh {dev|test} DIRECTORY" >&2; exit 2 ;;
+    *) echo "Usage: sh prepare-compose.sh {dev|test|prod} DIRECTORY" >&2; exit 2 ;;
 esac
 test "$#" -eq 2
 umask 077
@@ -25,6 +25,12 @@ printf 'user default off resetpass -@all +select +multi +exec +set +del +pexpire
 printf 'redis://drom:%s@%s:6379/0\n' "$redis_password" "$redis_host" > "$directory/redis.url"
 # Compose mounts local secrets as files. The parent stays private on the host.
 chmod 0444 "$directory/redis.acl" "$directory/redis.url"
+if [ "$1" = prod ]; then
+    printf '%s\n' "$postgres_password" > "$directory/postgres.password"
+    chmod 0444 "$directory/postgres.password"
+    printf '%s\n' "$directory"
+    exit 0
+fi
 printf 'POSTGRES_PASSWORD=%s\nDROM_COMPOSE_REDIS_ACL_FILE=%s\nDROM_COMPOSE_REDIS_URL_FILE=%s\nDROM_LISTINGS_SOURCE=demo\n' \
     "$postgres_password" "$directory/redis.acl" "$directory/redis.url" > "$directory/compose.env"
 printf '%s\n' "$directory/compose.env"

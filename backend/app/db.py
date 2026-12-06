@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from os import environ
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -12,13 +13,23 @@ from .errors import APIError
 
 
 def database_url(value: str | URL | None = None) -> URL:
+    password_file = None
     if value is None:
         value = environ.get("DROM_DATABASE_URL")
+        password_file = environ.get("DROM_DATABASE_PASSWORD_FILE")
     if not value:
         raise ValueError("Задайте DROM_DATABASE_URL")
     url = make_url(value)
     if url.drivername != "postgresql+psycopg":
         raise ValueError("Требуется URL postgresql+psycopg")
+    if password_file:
+        try:
+            password = Path(password_file).read_text(encoding="utf-8").rstrip("\r\n")
+        except (OSError, UnicodeError):
+            raise ValueError("Не удалось прочитать DROM_DATABASE_PASSWORD_FILE") from None
+        if not password or url.password is not None:
+            raise ValueError("Требуется непустой файл пароля и URL без пароля")
+        url = url.set(password=password)
     return url
 
 

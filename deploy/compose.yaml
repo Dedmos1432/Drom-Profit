@@ -1,0 +1,150 @@
+name: drom-production
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-database-client: &database-client
+  DROM_DATABASE_URL: postgresql+psycopg://drom@postgres:5432/drom_profit
+  DROM_DATABASE_PASSWORD_FILE: /run/secrets/postgres_password
+
+x-app: &app
+  image: ${DROM_PROD_BACKEND_IMAGE:?Set DROM_PROD_BACKEND_IMAGE}
+  platform: linux/amd64
+  pull_policy: never
+  secrets: [postgres_password]
+  logging: *logging
+
+services:
+  nginx:
+    image: ${DROM_PROD_WEB_IMAGE:?Set DROM_PROD_WEB_IMAGE}
+    platform: linux/amd64
+    pull_policy: never
+    restart: unless-stopped
+    stop_signal: SIGQUIT
+    stop_grace_period: 50s
+    logging: *logging
+    networks: [edge, app]
+    ports:
+      - "127.0.0.1:${DROM_PROD_HTTP_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  backend:
+    <<: *app
+    restart: unless-stopped
+    stop_grace_period: 60s
+    networks: [app, database, cache]
+    secrets: [postgres_password, redis_url]
+    environment:
+      <<: *database-client
+      DROM_LISTINGS_SOURCE: demo
+      DROM_REDIS_URL_FILE: /run/secrets/redis_url
+      DROM_REDIS_NAMESPACE: demo
+      DROM_LISTING_CACHE_TTL_SECONDS: "1800"
+      DROM_LISTINGS_PHOTO_HOSTS: ${DROM_LISTINGS_PHOTO_HOSTS:-}
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--workers", "1", "--no-proxy-headers", "--no-access-log", "--timeout-graceful-shutdown", "45"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.infra_health", "backend"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+      start_period: 15s
+
+  migrate:
+    <<: *app
+    restart: "no"
+    networks: [database]
+    environment: *database-client
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
+    platform: linux/amd64
+    restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *logging
+    networks: [database]
+    environment:
+      POSTGRES_USER: drom
+      POSTGRES_DB: drom_profit
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          secret=$$(cat "$$POSTGRES_PASSWORD_FILE") && [ -n "$$secret" ] &&
+          PGPASSWORD="$$secret" psql -X -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Atqc 'SELECT 1'
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+
+  redis:
+    image: redis:7.4.8-bookworm@sha256:3e0669e42d4fe421c9dea0ba5fbc04d336b80b4f32a6c7d25bee3a1d089288a1
+    platform: linux/amd64
+    restart: unless-stopped
+    stop_grace_period: 60s
+    mem_limit: 192m
+    logging: *logging
+    networks: [cache]
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    configs:
+      - source: redis_config
+        target: /usr/local/etc/redis/redis.conf
+    secrets: [redis_acl, redis_url]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          url=$$(cat /run/secrets/redis_url) &&
+          rest=$${url#redis://drom:} &&
+          [ "$$(REDISCLI_AUTH="$${rest%%@*}" redis-cli --user drom --raw ping)" = PONG ]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+
+networks:
+  edge: {}
+  app:
+    internal: true
+  database:
+    internal: true
+  cache:
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+
+configs:
+  redis_config:
+    file: ../backend/redis.conf
+
+secrets:
+  postgres_password:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/postgres.password
+  redis_acl:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/redis.acl
+  redis_url:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/redis.url

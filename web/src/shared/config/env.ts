@@ -5,6 +5,10 @@ const apiBaseUrl = z.url({ protocol: /^https?$/ });
 const mockScenario = z.enum(['empty', 'seeded', 'showcase', 'negative', 'economy', 'list-error']);
 
 export function readConfig() {
+  if (import.meta.env.MODE === 'deployment') {
+    return { mode: 'real', baseUrl: '', scenario: 'empty' } as const;
+  }
+
   const mode = apiMode.parse(
     import.meta.env.VITE_API_MODE || (import.meta.env.DEV ? 'mock' : 'real'),
   );

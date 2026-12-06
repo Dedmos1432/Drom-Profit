@@ -11,7 +11,7 @@ const root = createRoot(element);
 
 async function start() {
   const config = readConfig();
-  if (config.mode === 'mock') {
+  if (import.meta.env.MODE !== 'deployment' && config.mode === 'mock') {
     const { startMockApi } = await import('@/mocks/browser');
     await startMockApi(config);
   }
