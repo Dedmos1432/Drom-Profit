@@ -54,7 +54,13 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 store.prune_expired(db)
 
         try:
-            await run_in_threadpool(check_schema)
+            try:
+                await run_in_threadpool(check_schema)
+            except Exception as error:
+                logging.getLogger("uvicorn.error").error(
+                    "startup_database_failed exception_type=%s", type(error).__name__
+                )
+                raise RuntimeError("Backend storage unavailable at startup") from None
             yield
         finally:
             if client is not None:

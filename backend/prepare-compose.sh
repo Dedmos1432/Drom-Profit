@@ -3,17 +3,44 @@
 set -eu
 
 case "${1:-}" in
-    dev|prod) redis_host=redis ;;
+    dev|prod|prod-roles) redis_host=redis ;;
     test) redis_host=redis-test ;;
-    *) echo "Usage: sh prepare-compose.sh {dev|test|prod} DIRECTORY" >&2; exit 2 ;;
+    *) echo "Usage: sh prepare-compose.sh {dev|test|prod|prod-roles} DIRECTORY" >&2; exit 2 ;;
 esac
 test "$#" -eq 2
 umask 077
-mkdir "$2"
+if [ "$1" != prod-roles ]; then
+    mkdir "$2"
+fi
 directory=$(cd "$2" && pwd -P)
 case "$directory" in
     *[!a-zA-Z0-9_./-]*) echo "Use a directory path without spaces or shell characters" >&2; exit 2 ;;
 esac
+create_role_passwords() {
+    for role in migration runtime backup; do
+        file="$directory/postgres.$role.password"
+        if [ -e "$file" ] || [ -L "$file" ]; then
+            echo "PostgreSQL role password file already exists" >&2
+            exit 2
+        fi
+    done
+    for role in migration runtime backup; do
+        file="$directory/postgres.$role.password"
+        password=$(openssl rand -hex 32)
+        (set -C; printf '%s\n' "$password" > "$file")
+        chmod 0444 "$file"
+    done
+}
+
+if [ "$1" = prod-roles ]; then
+    test -s "$directory/postgres.password"
+    test -s "$directory/redis.acl"
+    test -s "$directory/redis.url"
+    create_role_passwords
+    printf '%s\n' "$directory"
+    exit 0
+fi
+
 postgres_password=$(openssl rand -hex 32)
 redis_password=$(openssl rand -hex 32)
 redis_hash=$(printf '%s' "$redis_password" | openssl dgst -sha256 -r)
@@ -28,6 +55,7 @@ chmod 0444 "$directory/redis.acl" "$directory/redis.url"
 if [ "$1" = prod ]; then
     printf '%s\n' "$postgres_password" > "$directory/postgres.password"
     chmod 0444 "$directory/postgres.password"
+    create_role_passwords
     printf '%s\n' "$directory"
     exit 0
 fi

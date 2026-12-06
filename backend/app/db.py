@@ -12,6 +12,16 @@ from sqlalchemy.orm import Session
 from .errors import APIError
 
 
+def read_password_file(path: str | Path) -> str:
+    try:
+        password = Path(path).read_text(encoding="utf-8").rstrip("\r\n")
+    except (OSError, UnicodeError):
+        raise ValueError("Не удалось прочитать файл пароля PostgreSQL") from None
+    if not password:
+        raise ValueError("Файл пароля PostgreSQL пуст")
+    return password
+
+
 def database_url(value: str | URL | None = None) -> URL:
     password_file = None
     if value is None:
@@ -23,13 +33,9 @@ def database_url(value: str | URL | None = None) -> URL:
     if url.drivername != "postgresql+psycopg":
         raise ValueError("Требуется URL postgresql+psycopg")
     if password_file:
-        try:
-            password = Path(password_file).read_text(encoding="utf-8").rstrip("\r\n")
-        except (OSError, UnicodeError):
-            raise ValueError("Не удалось прочитать DROM_DATABASE_PASSWORD_FILE") from None
-        if not password or url.password is not None:
-            raise ValueError("Требуется непустой файл пароля и URL без пароля")
-        url = url.set(password=password)
+        if url.password is not None:
+            raise ValueError("Для файлового секрета требуется URL без пароля")
+        url = url.set(password=read_password_file(password_file))
     return url
 
 
