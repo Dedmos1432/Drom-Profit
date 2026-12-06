@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+import logging
 from os import environ
 from pathlib import Path
 from typing import Annotated
@@ -58,6 +59,7 @@ def session_for(engine: Engine) -> Iterator[Session]:
         with Session(engine, expire_on_commit=False) as session:
             yield session
     except PoolTimeout as error:
+        logging.getLogger("uvicorn.error").warning("db_pool_timeout")
         raise APIError(500, "internal_error", "Нет свободного соединения с базой данных") from error
     except DBAPIError as error:
         state = getattr(error.orig, "sqlstate", None)

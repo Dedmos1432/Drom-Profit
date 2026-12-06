@@ -17,6 +17,7 @@ ROLE_FILES = {
     MIGRATION: "postgres_migration",
     "drom_runtime": "postgres_runtime",
     "drom_backup": "postgres_backup",
+    "drom_observer": "postgres_observer",
 }
 ACCESS = (
     ("TABLES", "SELECT, INSERT, UPDATE, DELETE", "drom_runtime"),
@@ -87,13 +88,15 @@ def provision(connection):
         """
         SELECT 1 FROM pg_auth_members
         WHERE roleid IN (SELECT oid FROM pg_roles WHERE rolname = ANY(%s))
-           OR member IN (SELECT oid FROM pg_roles WHERE rolname = ANY(%s))
+           OR (member IN (SELECT oid FROM pg_roles WHERE rolname = ANY(%s))
+               AND NOT (member = COALESCE(to_regrole('drom_observer')::oid, 0) AND roleid = 'pg_read_all_stats'::regrole
+                        AND NOT admin_option AND inherit_option AND NOT set_option))
         LIMIT 1
         """,
         (names, names),
     ).first()
     if membership:
-        raise ValueError("Deployment roles must have no role memberships")
+        raise ValueError("Unexpected deployment role membership")
 
     driver = connection.connection.driver_connection
     current_roles = set(connection.exec_driver_sql(
@@ -112,12 +115,15 @@ def provision(connection):
         )
 
     relations = use_owned_schema(connection)
-    connection.exec_driver_sql("REVOKE ALL ON DATABASE drom_profit FROM PUBLIC, drom_migration, drom_runtime, drom_backup")
-    connection.exec_driver_sql("GRANT CONNECT ON DATABASE drom_profit TO drom_migration, drom_runtime, drom_backup")
-    connection.exec_driver_sql("REVOKE ALL ON SCHEMA public FROM PUBLIC, drom_runtime, drom_backup")
+    login_roles = ", ".join(ROLE_FILES)
+    connection.exec_driver_sql(f"REVOKE ALL ON DATABASE drom_profit FROM PUBLIC, {login_roles}")
+    connection.exec_driver_sql(f"GRANT CONNECT ON DATABASE drom_profit TO {login_roles}")
+    connection.exec_driver_sql("GRANT pg_read_all_stats TO drom_observer WITH INHERIT TRUE, SET FALSE")
+    connection.exec_driver_sql("GRANT EXECUTE ON FUNCTION pg_catalog.pg_ls_waldir() TO drom_observer")
+    connection.exec_driver_sql("REVOKE ALL ON SCHEMA public FROM PUBLIC, drom_runtime, drom_backup, drom_observer")
     connection.exec_driver_sql("GRANT USAGE ON SCHEMA public TO drom_runtime, drom_backup")
     for objects in ("TABLES", "SEQUENCES"):
-        connection.exec_driver_sql(f"REVOKE ALL ON ALL {objects} IN SCHEMA public FROM PUBLIC, drom_runtime, drom_backup")
+        connection.exec_driver_sql(f"REVOKE ALL ON ALL {objects} IN SCHEMA public FROM PUBLIC, drom_runtime, drom_backup, drom_observer")
     for objects, privileges, role in ACCESS:
         connection.exec_driver_sql(f"GRANT {privileges} ON ALL {objects} IN SCHEMA public TO {role}")
         connection.exec_driver_sql(

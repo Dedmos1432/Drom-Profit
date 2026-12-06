@@ -127,3 +127,16 @@ def test_parallel_slow_imports_leave_database_available(one_connection, db_url):
                 release.set()
             assert [item.result(timeout=5).status_code for item in pending] == [201] * count
         assert client.app.state.engine.pool.checkedout() == 0
+
+
+def test_readiness_requires_loopback_and_expected_alembic_head(client, monkeypatch):
+    assert client.get("/healthz").status_code == 404
+
+    app = client.app
+    probe = TestClient(app, client=("127.0.0.1", 50000))
+    assert probe.get("/healthz").status_code == 204
+    assert app.state.engine.pool.checkedout() == 0
+
+    monkeypatch.setattr(app.state, "alembic_head", "unexpected_test_head")
+    assert probe.get("/healthz").status_code == 503
+    assert app.state.engine.pool.checkedout() == 0

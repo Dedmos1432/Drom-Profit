@@ -10,7 +10,7 @@ from functools import wraps
 from redis.exceptions import RedisError, ResponseError
 
 from ..errors import APIError
-from ..redis_connection import CacheUnavailable
+from ..redis_connection import CacheUnavailable, cache_connection_ready, read_cache_value
 from .demo_adapter import checked_snapshot
 
 SCHEMA_VERSION = 1
@@ -68,14 +68,11 @@ class ListingCache:
                 **{name: target[name] for name in ("provider_mode", "source", "listing_id", "canonical_url")}}
 
     def _read(self, key):
-        # A Redis transaction reads bytes, TTL and server time without a concurrent replacement.
-        with self.client.pipeline() as pipe:
-            return pipe.getrange(key, 0, MAX_BYTES).pttl(key).time().execute(raise_on_error=False)
+        return read_cache_value(self.client, key, MAX_BYTES)
 
     @redis_operation
     def ready(self):
-        access = self._read(f"drom:listing:{self.settings.namespace}:health")
-        return not any(isinstance(result, RedisError) for result in access) and self.client.ping() is True
+        return cache_connection_ready(self.client, self.settings.namespace)
 
     @redis_operation
     def get(self, target):

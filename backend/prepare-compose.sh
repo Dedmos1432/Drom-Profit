@@ -3,15 +3,16 @@
 set -eu
 
 case "${1:-}" in
-    dev|prod|prod-roles) redis_host=redis ;;
+    dev|prod|prod-roles|prod-monitor) redis_host=redis ;;
     test) redis_host=redis-test ;;
-    *) echo "Usage: sh prepare-compose.sh {dev|test|prod|prod-roles} DIRECTORY" >&2; exit 2 ;;
+    *) echo "Usage: sh prepare-compose.sh {dev|test|prod|prod-roles|prod-monitor} DIRECTORY" >&2; exit 2 ;;
 esac
 test "$#" -eq 2
 umask 077
-if [ "$1" != prod-roles ]; then
-    mkdir "$2"
-fi
+case "$1" in
+    prod-roles|prod-monitor) ;;
+    *) mkdir "$2" ;;
+esac
 directory=$(cd "$2" && pwd -P)
 case "$directory" in
     *[!a-zA-Z0-9_./-]*) echo "Use a directory path without spaces or shell characters" >&2; exit 2 ;;
@@ -32,14 +33,48 @@ create_role_passwords() {
     done
 }
 
-if [ "$1" = prod-roles ]; then
-    test -s "$directory/postgres.password"
-    test -s "$directory/redis.acl"
-    test -s "$directory/redis.url"
-    create_role_passwords
-    printf '%s\n' "$directory"
-    exit 0
-fi
+create_observer_passwords() {
+    postgres_file="$directory/postgres.observer.password"
+    redis_file="$directory/redis.observer.password"
+    for file in "$postgres_file" "$redis_file"; do
+        if [ -e "$file" ] || [ -L "$file" ]; then
+            echo "Observer password file already exists" >&2
+            exit 2
+        fi
+    done
+    if grep -q '^user drom_observer ' "$directory/redis.acl"; then
+        echo "Redis observer already provisioned" >&2
+        exit 2
+    fi
+    observer_password=$(openssl rand -hex 32)
+    observer_hash=$(printf '%s' "$observer_password" | openssl dgst -sha256 -r)
+    observer_hash=${observer_hash%% *}
+    observer_postgres_password=$(openssl rand -hex 32)
+    acl_tmp=$(mktemp "$directory/redis.acl.XXXXXX")
+    trap 'rm -f "$acl_tmp"' EXIT
+    cat "$directory/redis.acl" > "$acl_tmp"
+    printf 'user drom_observer on #%s -@all +ping +info +get +pttl +time ~drom:egress:*:state ~drom:egress:*:slot\n' \
+        "$observer_hash" >> "$acl_tmp"
+    (set -C; printf '%s\n' "$observer_postgres_password" > "$postgres_file")
+    (set -C; printf '%s\n' "$observer_password" > "$redis_file")
+    chmod 0444 "$acl_tmp" "$postgres_file" "$redis_file"
+    mv -f "$acl_tmp" "$directory/redis.acl"
+    trap - EXIT
+}
+
+case "$1" in
+    prod-roles|prod-monitor)
+        test -s "$directory/postgres.password"
+        test -s "$directory/redis.acl"
+        test -s "$directory/redis.url"
+        if [ "$1" = prod-roles ]; then
+            create_role_passwords
+        fi
+        create_observer_passwords
+        printf '%s\n' "$directory"
+        exit 0
+        ;;
+esac
 
 postgres_password=$(openssl rand -hex 32)
 redis_password=$(openssl rand -hex 32)
@@ -56,6 +91,7 @@ if [ "$1" = prod ]; then
     printf '%s\n' "$postgres_password" > "$directory/postgres.password"
     chmod 0444 "$directory/postgres.password"
     create_role_passwords
+    create_observer_passwords
     printf '%s\n' "$directory"
     exit 0
 fi

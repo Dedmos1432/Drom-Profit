@@ -1,8 +1,11 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 import logging
 from os import environ
 
-from fastapi import FastAPI
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -48,14 +51,19 @@ def create_app(db_url=None, importer=None) -> FastAPI:
         )
 
         def check_schema():
+            config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+            expected_head = ScriptDirectory.from_config(config).get_current_head()
+            if expected_head is None:
+                raise RuntimeError("Alembic head is missing")
             with engine.connect() as conn:
                 conn.execute(text("SELECT revision, negotiated_price FROM cars LIMIT 0"))
             with session_for(engine) as db:
                 store.prune_expired(db)
+            return expected_head
 
         try:
             try:
-                await run_in_threadpool(check_schema)
+                app.state.alembic_head = await run_in_threadpool(check_schema)
             except Exception as error:
                 logging.getLogger("uvicorn.error").error(
                     "startup_database_failed exception_type=%s", type(error).__name__
@@ -135,6 +143,14 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                     reason = "invalid_value"
             errors.append({"field": safe_field(field), "reason": reason, "message": "Проверьте поле"})
         return JSONResponse({"code": code, "message": "Проверьте поля запроса", "field_errors": errors}, 422)
+
+    @app.get("/healthz", include_in_schema=False)
+    def readiness(request: Request):
+        if request.client is None or request.client.host not in ("127.0.0.1", "::1"):
+            return Response(status_code=404)
+        with request.app.state.engine.connect() as connection:
+            revisions = connection.execute(text("SELECT version_num FROM alembic_version")).scalars().all()
+        return Response(status_code=204 if revisions == [request.app.state.alembic_head] else 503)
 
     app.include_router(router)
     return app

@@ -8,11 +8,23 @@ from urllib.parse import urlsplit
 
 from redis import Redis
 from redis.backoff import NoBackoff
+from redis.exceptions import RedisError
 from redis.retry import Retry
 
 
 class CacheUnavailable(Exception):
     """Redis could not perform a required cache operation."""
+
+
+def read_cache_value(client, key, end):
+    # A Redis transaction reads bytes, TTL and server time without a concurrent replacement.
+    with client.pipeline() as pipe:
+        return pipe.getrange(key, 0, end).pttl(key).time().execute(raise_on_error=False)
+
+
+def cache_connection_ready(client, namespace):
+    access = read_cache_value(client, f"drom:listing:{namespace}:health", 0)
+    return not any(isinstance(result, RedisError) for result in access) and client.ping() is True
 
 
 def positive_env(name, default, maximum):
