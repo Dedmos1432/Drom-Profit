@@ -327,12 +327,73 @@ def persist(directory, state, report):
     temporary.replace(state_path)
 
 
+def backup_status(path, restore_path):
+    def load(file):
+        try:
+            with file.open("rb") as stream:
+                raw = stream.read(65537)
+            state = json.loads(raw) if len(raw) <= 65536 else {}
+            return state if isinstance(state, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def time_field(entry, key):
+        value = entry.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T[0-9:]{8}\+00:00", value):
+            return None
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            return None
+
+    state = load(path) if path else {}
+    restored = load(restore_path) if restore_path else state
+    now = datetime.now(timezone.utc)
+    result, signals = {}, []
+    for name in ("backup", "transfer", "restore_check"):
+        entry = (restored if name == "restore_check" else state).get(name, {})
+        if not isinstance(entry, dict):
+            entry = {}
+        status = entry.get("result")
+        last = time_field(entry, "last_success_at")
+        started = time_field(entry, "started_at")
+        elapsed = (now - last).total_seconds() if last else None
+        result[name] = {
+            "result": status if status in ("running", "ok", "failed") else "unknown",
+            "last_success_at": last.isoformat() if last else None,
+            "age_seconds": round(elapsed) if elapsed is not None and elapsed >= 0 else None,
+        }
+        if name == "transfer":
+            result[name]["mount_verified"] = entry.get("mount_verified") is True
+            if last is not None and not result[name]["mount_verified"]:
+                signals.append("transfer_mount_unverified")
+        if status == "failed":
+            signals.append(f"{name}_failed")
+        if status == "running" and (started is None or (now - started).total_seconds() >= 3600):
+            signals.append(f"{name}_possibly_partial")
+        if entry.get("error") == "disk_low":
+            signals.append(f"{name}_disk_low")
+        if name != "restore_check" and (elapsed is None or not 0 <= elapsed <= 26 * 3600):
+            signals.append(f"{name}_stale_or_missing")
+        if name == "restore_check" and last is None:
+            signals.append("restore_check_missing")
+    try:
+        result["partial_bundles"] = sum(bundle.is_dir() for bundle in (path.parent / "backups").glob(".partial-*")) if path else 0
+    except OSError:
+        result["partial_bundles"] = None
+    if result["partial_bundles"] and result["backup"]["result"] != "running":
+        signals.append("backup_unpublished_bundles")
+    return result, signals
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-p", "--project", required=True)
     parser.add_argument("--env-file", type=Path, required=True)
     parser.add_argument("-f", "--compose-file", type=Path, action="append", default=[])
     parser.add_argument("--state-dir", type=Path)
+    parser.add_argument("--backup-state", type=Path)
+    parser.add_argument("--restore-state", type=Path)
     parser.add_argument("--egress-scope")
     parser.add_argument("--egress-generation")
     parser.add_argument("--egress-policy")
@@ -366,6 +427,9 @@ def main():
     current = counters()
     report["host"] = host_metrics(starting, current, docker_root)
     report["signals"], state = assess(report, previous, current)
+    if args.backup_state:
+        report["backups"], signals = backup_status(args.backup_state, args.restore_state)
+        report["signals"].extend(signals)
     if args.state_dir:
         persist(args.state_dir, state, report)
     print(json.dumps(report, indent=2))

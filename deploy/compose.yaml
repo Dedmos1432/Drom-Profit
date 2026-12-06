@@ -141,7 +141,7 @@ services:
       POSTGRES_USER: drom
       POSTGRES_DB: drom_profit
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-    secrets: [postgres_password, postgres_observer]
+    secrets: [postgres_password, postgres_migration, postgres_backup, postgres_observer]
     volumes: [postgres_data:/var/lib/postgresql/data]
     healthcheck:
       test:
