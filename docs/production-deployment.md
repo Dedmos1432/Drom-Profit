@@ -63,7 +63,7 @@ test ! -e "$deploy_home/compose.env" &&
 | `DROM_PROD_WEB_IMAGE`, `DROM_PROD_BACKEND_IMAGE` | Два тега одной сборки, уже загруженные в Docker. |
 | `DROM_PROD_SECRETS_DIR` | Абсолютный путь к `postgres.password`, `postgres.migration.password`, `postgres.runtime.password`, `postgres.backup.password`, `postgres.observer.password`, `redis.observer.password`, `redis.acl` и `redis.url`. Compose монтирует файлы read-only. PostgreSQL использует `POSTGRES_PASSWORD_FILE`, Backend и Alembic — разные `DROM_DATABASE_PASSWORD_FILE`, Redis client — `DROM_REDIS_URL_FILE`. Пустой пароль PostgreSQL и отсутствующие обязательные файлы блокируют соответствующий сервис. |
 | `DROM_PROD_HTTP_PORT`, `DROM_PROD_HTTPS_PORT` | По умолчанию `8080` и `8443`. Публикация остаётся на `127.0.0.1`. |
-| `DROM_PROD_TLS_DIR` | Закрытый внешний каталог с `fullchain.pem` и `privkey.pem` для `drom-profit.ru`. |
+| `DROM_PROD_TLS_DIR` | Закрытый внешний каталог с `fullchain.pem` и `privkey.pem` для `drom-profit.ru`. Контейнер Nginx читает read-only mount `/etc/drom-tls`. |
 | `DROM_PROD_CSP_MODE`, `DROM_PROD_RATE_DRY_RUN`, `DROM_PROD_HSTS` | По умолчанию `enforce`, `off`, `off`. Report-Only/dry-run используются при закрытой проверке. HSTS включается после публичной проверки TLS и продления. |
 | `DROM_DB_POOL_SIZE`, `DROM_DB_MAX_OVERFLOW` | Production по умолчанию 3 и 1. Время ожидания пула и соединения 5 с, pre-ping включён. |
 | `DROM_PROD_PG_*` | Параметры PostgreSQL заданы в `compose.yaml`. Используйте проверенные значения D4 из `.env.example`. |
@@ -114,12 +114,14 @@ compose logs --tail 50 provision migrate backend nginx
 
 Используйте `backup.py` и общую `release.lock`. Перед изменением схемы дождитесь подтверждённой внешней копии и сохраните обе пары готовых образов. Проверяйте head и immutable image ID до отката приложения. При несовместимой схеме восстановите проверенную копию в отдельный пустой проект и проведите HTTPS smoke перед ручным переключением. [Операции D5](production-backup-recovery.md)
 
+Перед выпуском под Docker Engine 29 убедитесь, что оба готовых образа Nginx настроены на `/etc/drom-tls`. Образ, который читает `/run/drom-tls`, требует подготовки новым шаблоном при сохранении его статической Web-сборки. В Linux D6 этот путь перекрывался tmpfs. Проверяйте digest текущего и возвратного образов, `nginx -t` и HTTPS после каждого переключения. [Репетиция D6](production-load-acceptance-d6.md#резервирование-и-восстановление)
+
 ## Дальнейшие этапы
 
 - **D3.** Закрытая конфигурация HTTPS, Host, доверенный прокси, CSP, стартовые входящие лимиты, роли PostgreSQL и правила ротации. [Политика и протокол D3](production-security.md)
 - **D4.** Пул 3+1, облегчённая readiness, настройки PostgreSQL и технический мониторинг. [Сравнительные замеры D4](production-resources-d4.md)
 - **D5.** Потоковая зашифрованная копия, доставка, restore, контроль нехватки диска и процедура Redis authority и отката. [Приёмка D5](production-backup-recovery.md#закрытая-приёмка-и-ресурсы)
-- **D6.** Нагрузочные испытания с 1 vCPU и 1 ГБ RAM, проверка пиков и выбор тарифа.
+- **D6.** Нагрузочная приёмка полной Linux VM, пересечение резервирования с нагрузкой и выбор тарифа. [Протокол D6](production-load-acceptance-d6.md)
 - **D7.** VPS, firewall, DNS, выпуск и обновление сертификатов, рестарт хоста и согласование условий live для его IP.
 - **D8.** Публичная приёмка и развёртывание утверждённого релиза после закрытия блокеров.
 
