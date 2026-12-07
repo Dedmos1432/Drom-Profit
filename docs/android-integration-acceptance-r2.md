@@ -274,3 +274,45 @@ android/tools/requirements-contract.txt
 docs/android-integration-acceptance-r2.md
 docs/technical-review-remediation.md
 ```
+
+## Дополнение после R3-01
+
+Работа продолжена в `codex/android-r2-r1` поверх Android `df691c9a228401319ebb41994a3b63f43266c755`. Проверены Backend R1 `575d4f203efe96d44cbd9a0daf56ffa8f59b4110` и опубликованный R3-Fix `22182126169b00c3da35146241595dcb2f5d4515`. Результаты R3 и согласованная семантика взяты из [отчёта R3](https://github.com/Dedmos1432/Drom-Profit/blob/22182126169b00c3da35146241595dcb2f5d4515/docs/formal-verification-r3.md), [отчёта R3-Fix](https://github.com/Dedmos1432/Drom-Profit/blob/22182126169b00c3da35146241595dcb2f5d4515/docs/formal-verification-fixes-r3.md) и [трассировки](https://github.com/Dedmos1432/Drom-Profit/blob/22182126169b00c3da35146241595dcb2f5d4515/tools/formal-verification/traceability.md).
+
+SHA проверенного Android `f755fe9640ce38ca253817e1f329719fe938f6b5`. Список изменений доступен через `git show --name-only f755fe9`. Рабочие изменения сосредоточены в `NextOperationDialog.kt`, `ConfirmationLabels.kt` и `NextComparisonTable.kt`. Gradle подключает общие векторы к JVM-тестам, штатные тесты перечислены ниже.
+
+| Правила | Что проверено |
+| --- | --- |
+| R3-01, I10–I14 | Подписи «Залог» и «Такси» из R2 подтверждены на устройстве. Таблица и диалог используют общий словарь коротких названий. Тест полноты сверяет категории и детали кузова с enum OpenAPI, покрывает все виды потерь, пользовательский текст и родовые подписи известных видов с неизвестным ключом. Дефекты с одинаковым названием и разными ID остаются отдельными, расход привязан по ID источника. При удалении машины диалог показывает возвращённые сервером позиции. |
+| Совместимость R3-Fix | `legal.comment` и `usage.comment` приходят как элементы действующего вида `inspection`, с `amount=null` и `included=null`. Android показывает строку «Комментарий к проверке» только при её наличии в плане. На R1 такая строка отсутствует. Проверены очистка комментария при сохранении прежнего статуса и сохранность текста после отмены сброса. DTO и контракт подходят для обоих кандидатов. |
+| E02, E09, I11 | Пройдены отсутствующая, нулевая и положительная скидки и её удаление. В плане проверены неизвестная, нулевая, положительная и исключённая оценки расходов. Настоящий Backend возвращает также исключённое автоматическое преимущество с оценкой 0 ₽. |
+| E12–E16 | 19 общих векторов проходят через DTO и модель представления с точным `Long`. Проверены знаки отклонения, отрицательный итог, нулевая и отрицательная цель, большие числа до 2×10¹² ₽. В Compose для обоих неположительных случаев показано сообщение о недоступной цели, оценка отклонения отсутствует. |
+| R01–R05 | Старая revision и токен дают `revision_conflict`. Текущая revision и старый токен возвращают актуальный план. Просмотр плана и оба отказа сохраняют исходную карточку. Явное подтверждение удаляет нужные сведения, независимые заметка и расход сохраняются. Повтор подтверждённой команды возвращает сохранённый результат, изменённое тело с тем же ключом отклоняется. Изоляция сессий уже проверена в R2. |
+
+### Штатные тесты и запуск
+
+- JVM. `R2PresentationTest`, `NextConfirmationLossesTest`, `NegotiationVectorsTest`, `ComparisonApiContractTest`, `NextComparisonViewModelTest`. Векторы читаются напрямую из [общего файла переговоров](../shared/proposals/negotiation-2.0.0/vectors.json).
+- Compose на устройстве. `NextConfirmationAndPricesTest` и `NextComparisonRowsTest`. Используются production-компоненты с синтетическими входами.
+- Backend через Android. `R2BackendAcceptanceTest#r3ConfirmationPlansAndStaleTokens`. Используются production Retrofit/Gson и закрытый Nginx/PostgreSQL/Redis.
+- Экраны Android через тот же Backend. `R2UiAcceptanceTest#r3LocalizedPlansCancelAndRecoverFromStaleConfirmation`. После отмены данные сверяются чтением карточки, затем конкурирующая запись делает первоначальный план устаревшим. Пользователь видит конфликт, состояние формы сохраняется и требуется новое явное подтверждение.
+
+Сборка из `android` — `gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest`. Для сетевых прогонов используйте параметры CA, IP и URL из раздела «Воспроизведение». На отдельном эмуляторе с двумя APK из той же сборки:
+
+```powershell
+$runner = 'ru.dedmos.dromprofit.test/androidx.test.runner.AndroidJUnitRunner'
+adb -s emulator-5572 shell am instrument -w -e class 'ru.dedmos.dromprofit.presentation.NextConfirmationAndPricesTest,ru.dedmos.dromprofit.presentation.NextComparisonRowsTest' $runner
+adb -s emulator-5572 shell am instrument -w -e class 'ru.dedmos.dromprofit.data.next.R2BackendAcceptanceTest#r3ConfirmationPlansAndStaleTokens' -e r3Backend r1 $runner
+adb -s emulator-5572 shell am instrument -w -e class 'ru.dedmos.dromprofit.presentation.R2UiAcceptanceTest#r3LocalizedPlansCancelAndRecoverFromStaleConfirmation' -e r3Ui r1 $runner
+```
+
+Экранный прогон требует пустых данных приложения на выделенном эмуляторе. Для R3-Fix повторите с аргументом `fix` на соответствующем Backend. Стенд `drom-android-r3` использовал отдельные тома, CA закрытого R2-стенда и synthetic phase `r3android`. R3-Fix собран локально из проверенного образа R1 и единственного изменённого runtime-файла `backend/app/domain.py` из архива Git `2218212`. Переключение сделано через `DROM_PROD_BACKEND_IMAGE`, TLS и ограничения Nginx сохранены. Ожидание при edge 429 применяется только в тесте и сохраняет исходный `WriteAttempt`.
+
+| Прогон | Результат |
+| --- | --- |
+| JVM | 54 пройдены, 0 ошибок |
+| Сборка Android | Debug и instrumented APK собраны, lint — 0 ошибок, 24 предупреждения и 1 подсказка |
+| Compose | 5 пройдены, включая статусы таблицы, связанные потери и торг |
+| Сеть через Android | Целевой тест прошёл на обоих Backend. R1 — 4,473 с, R3-Fix — 4,879 с |
+| Сквозной экран Android | Целевой UI-сценарий прошёл на обоих Backend. R1 — 50,849 с, R3-Fix — 53,321 с |
+
+Журналы и скриншоты сохранены в `android/app/build/outputs/r3`. UI-проверка использует один эмулятор Android 17. Реальные запросы к Дрому отсутствовали. Формальная модель Z3, мутации, Web-приёмка и полный набор из 59 комбинаций Backend/MSW относятся к опубликованному R3-Fix. Объём Android-проверки приведён в таблицах выше.
