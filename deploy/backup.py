@@ -432,6 +432,15 @@ END
 $drom_head$;
 REVOKE INSERT, UPDATE, DELETE ON public.alembic_version FROM drom_runtime;
 REVOKE UPDATE, DELETE ON public.sessions FROM drom_runtime;
+DO $analytics_restore$
+BEGIN
+ IF to_regclass('public.product_analytics_events') IS NOT NULL THEN
+  REVOKE SELECT, UPDATE, DELETE ON public.product_analytics_events FROM drom_runtime;
+  GRANT SELECT ON public.product_analytics_events TO drom_analytics_reader;
+  GRANT SELECT, DELETE ON public.product_analytics_events TO drom_analytics_curator;
+ END IF;
+END
+$analytics_restore$;
 COMMIT;
 """
     with child(["age", "-d", "-i", str(identity)], stdin=encrypted, stdout=sp.PIPE) as age:
