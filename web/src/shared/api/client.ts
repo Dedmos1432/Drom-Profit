@@ -19,17 +19,7 @@ const contractError = z.object({
       revision,
       items: z.array(
         z.object({
-          kind: z.enum([
-            'accident',
-            'defect',
-            'legal_category',
-            'usage_category',
-            'inspection',
-            'body_part',
-            'expense',
-            'benefit',
-            'car',
-          ]),
+          kind: z.string().min(1).max(64),
           key: z.string().min(1),
           title: z.string().min(1),
           amount: z.int().min(0).max(1e12).nullable(),
@@ -51,6 +41,8 @@ const contractError = z.object({
     .optional(),
   field_errors: z.array(z.object({ field: z.string(), reason: z.string() })).optional(),
 });
+
+export type DisplayConfirmation = NonNullable<z.infer<typeof contractError>['confirmation']>;
 
 export class ApiError extends Error {
   constructor(

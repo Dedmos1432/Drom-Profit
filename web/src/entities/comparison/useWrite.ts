@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
+import type { DisplayConfirmation } from '@/shared/api/client';
 import { ApiError } from '@/shared/api/client';
 import { attempt } from './contract';
-import type { Attempt, Car, Command, Confirmation } from './contract';
+import type { Attempt, Car, Command } from './contract';
 
 const replayMs = 24 * 60 * 60 * 1000;
 const uncertain = (error: ApiError) =>
@@ -14,7 +15,7 @@ export function useWrite(
 ) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiError>();
-  const [plan, setPlan] = useState<Confirmation>();
+  const [plan, setPlan] = useState<DisplayConfirmation>();
   const active = useRef(false);
   const retry = useRef<Attempt | undefined>(undefined);
   const confirmation = useRef<{ request: Attempt; done: Completion } | undefined>(undefined);
@@ -114,14 +115,19 @@ const importErrors: Record<string, string> = {
   duplicate_listing: 'Этот автомобиль уже добавлен в сравнение',
   missing_price: 'Не удалось получить цену автомобиля из объявления',
   listing_unavailable: 'Не удалось получить данные объявления. Проверьте ссылку',
-  source_forbidden: 'Не удалось получить данные объявления. Проверьте ссылку',
+  source_forbidden: 'Импорт ограничен источником',
+  edge_rate_limited: 'Слишком много запросов',
   source_invalid_response: 'Не удалось получить данные объявления. Проверьте ссылку',
   source_identity_mismatch: 'Не удалось получить данные объявления. Проверьте ссылку',
   source_rate_limited: 'Источник временно ограничил загрузку объявлений',
 };
 export function importError(error: ApiError) {
   if (error.code === 'replay_invalidated') return saveError(error);
-  const message = importErrors[error.code] ?? 'Не удалось загрузить объявление. Попробуйте ещё раз';
+  const contextual = ['unsupported_source', 'listing_unavailable', 'source_unavailable'];
+  const message =
+    error.details && contextual.includes(error.code)
+      ? error.details.message
+      : (importErrors[error.code] ?? 'Не удалось загрузить объявление. Попробуйте ещё раз');
   return error.retryAfter ? `${message}. Повторите через ${error.retryAfter} сек.` : message;
 }
 
