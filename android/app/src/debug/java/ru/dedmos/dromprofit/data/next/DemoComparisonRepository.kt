@@ -88,6 +88,7 @@ internal class DemoComparisonRepository(
                 addProperty("created_at", Instant.now().toString())
                 add("listing", listing)
             }
+            decorateDemo(imported)
             projectDemo(imported)
             cars += imported
             val result = saveResult(requireNotNull(imported.text("id")), imported)
@@ -142,12 +143,19 @@ internal class DemoComparisonRepository(
             "negative" -> listOf(readAsset("negative-total.json").asJsonObject)
             else -> emptyList()
         }
-        initial.forEach { decorateDemo(it); projectDemo(it) }
+        val listings = readAsset("import-snapshots.json").asJsonArray.map { it.asJsonObject }
+            .associateBy { it.text("listing_id") }
+        initial.forEach {
+            val original = it.getAsJsonObject("listing")
+            listings[original.text("listing_id")]?.let { current -> it.add("listing", current.deepCopy()) }
+            decorateDemo(it)
+            projectDemo(it)
+        }
         return jsonObject(mapOf("cars" to initial, "replay" to emptyMap<String, Any?>(), "plans" to emptyMap<String, Any?>()))
             .also { save(it) }
     }
 
-    private fun readAsset(name: String) = assets.open("next/$name").bufferedReader().use { JsonParser.parseReader(it) }
+    private fun readAsset(name: String) = assets.open(name).bufferedReader().use { JsonParser.parseReader(it) }
     private suspend fun save(data: JsonObject) = snapshots.save(NextSnapshot(scope, data.toString()))
     private fun toCar(value: JsonObject) = NextJson.car(NextJson.record(value.toString()))
     private suspend fun <T> locked(block: suspend () -> T): T = withContext(Dispatchers.IO) { mutex.withLock { block() } }
@@ -158,8 +166,12 @@ internal class DemoComparisonRepository(
             throw demoError("invalid_url", "Укажите корректную ссылку на объявление.", 400)
         }
         if (uri.host != "auto.drom.ru") throw demoError("unsupported_source", "Укажите ссылку на объявление Дрома.", 400)
-        return Regex("/([0-9]+)\\.html$").find(uri.path.orEmpty())?.groupValues?.get(1)?.trimStart('0')
-            ?.takeIf(String::isNotBlank) ?: throw demoError("invalid_url", "Укажите корректную ссылку на объявление.", 400)
+        if (!uri.path.orEmpty().startsWith("/demo/")) {
+            throw demoError("unsupported_source", "Импорт реальных объявлений недоступен в демонстрационном режиме.", 400)
+        }
+        val id = Regex("^/demo/([1-9][0-9]{0,11})\\.html$").find(uri.path.orEmpty())?.groupValues?.get(1)
+            ?: throw demoError("invalid_url", "Укажите корректную ссылку на объявление.", 400)
+        return readAsset("demo-aliases.json").asJsonObject.get(id)?.asString ?: id
     }
 
     private companion object { const val ReplayWindow = 86_400_000L }

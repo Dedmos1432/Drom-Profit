@@ -25,6 +25,7 @@ import ru.dedmos.dromprofit.domain.next.CarDetail
 import ru.dedmos.dromprofit.domain.next.ConfirmationPlan
 import ru.dedmos.dromprofit.domain.next.RecordData
 import ru.dedmos.dromprofit.domain.next.WriteCommand
+import ru.dedmos.dromprofit.presentation.screens.next.records.confirmationTitle
 import ru.dedmos.dromprofit.presentation.screens.next.records.carTitle
 import ru.dedmos.dromprofit.presentation.screens.next.records.statusNames
 
@@ -117,11 +118,7 @@ internal fun NextOperationDialog(
 @Composable
 private fun LossEntry(item: RecordData, linked: Boolean = false, modifier: Modifier = Modifier) {
     val kind = item.text("kind")
-    val title = item.text("title") ?: when (kind) {
-        "expense" -> "Расход"
-        "benefit" -> "Преимущество"
-        else -> "Связанная запись"
-    }
+    val title = confirmationTitle(item)
     val amount = item.long("amount")?.let(::money) ?: when (kind) {
         "expense" -> "Без суммы"
         "benefit" -> "Без оценки"

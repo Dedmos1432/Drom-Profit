@@ -48,6 +48,9 @@ out/
 # Gradle files
 .gradle
 .gradle/
+.kotlin/
+__pycache__/
+*.pyc
 build/
 
 # Signing files
