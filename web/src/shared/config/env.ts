@@ -9,9 +9,7 @@ export function readConfig() {
     return { mode: 'real', baseUrl: '', scenario: 'empty' } as const;
   }
 
-  const mode = apiMode.parse(
-    import.meta.env.VITE_API_MODE || (import.meta.env.DEV ? 'mock' : 'real'),
-  );
+  const mode = import.meta.env.PROD ? 'real' : apiMode.parse(import.meta.env.VITE_API_MODE || 'mock');
   const baseUrl = apiBaseUrl.parse(
     import.meta.env.VITE_API_BASE_URL?.trim() ||
       (mode === 'mock' ? window.location.origin : 'http://localhost:8000'),

@@ -12,6 +12,14 @@ export default defineConfig({
   server: {
     fs: { allow: [fromProject('./'), fromProject('../shared/'), fromProject('../assets/body/')] },
   },
+  build: {
+    rollupOptions: {
+      input: {
+        main: fromProject('./index.html'),
+        showcase: fromProject('./demo-showcase.html'),
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

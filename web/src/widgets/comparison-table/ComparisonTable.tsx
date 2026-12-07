@@ -17,6 +17,7 @@ import {
   carPlace,
   characteristic,
   fieldNames,
+  isDemoListing,
   legalLabels,
   plural,
   rubles,
@@ -35,6 +36,17 @@ import { Button, IconButton } from '@/shared/ui';
 import { BodyDiagram } from '@/widgets/car-records/BodyDiagram';
 import { OutLink } from '@/widgets/car-records/RecordDialogs';
 import styles from './ComparisonTable.module.css';
+
+function ListingLink({ car }: { car: Car }) {
+  if (isDemoListing(car.listing.listing_url)) {
+    return (
+      <a className={styles.name} href={import.meta.env.BASE_URL + 'demo-showcase.html#' + car.listing.listing_id}>
+        {carName(car)}
+      </a>
+    );
+  }
+  return <OutLink href={car.listing.listing_url} className={styles.name}>{carName(car)}</OutLink>;
+}
 
 type Open = (car: Car, target: Entry | 'description' | 'report' | 'remove') => void;
 type Tone = 'neutral' | 'warning' | 'positive' | 'danger' | 'info';
@@ -298,9 +310,7 @@ function ComparisonViewport({
             <div ref={cornerRef} className={styles.corner} />
             {cars.map((car) => (
               <div key={car.id} className={styles.compactCar}>
-                <OutLink href={car.listing.listing_url} className={styles.name}>
-                  {carName(car)}
-                </OutLink>
+                <ListingLink car={car} />
               </div>
             ))}
           </div>
@@ -430,9 +440,10 @@ export function ComparisonTable({
                     className={styles.tool}
                     onClick={() => open(car, 'remove')}
                   />
-                  <OutLink href={car.listing.listing_url} className={styles.name}>
-                    {carName(car)}
-                  </OutLink>
+                  <ListingLink car={car} />
+                  {isDemoListing(car.listing.listing_url) && (
+                    <span className={styles.demoOrigin}>Демо</span>
+                  )}
                   <div className={styles.place}>
                     {carPlace(car) ? (
                       <>

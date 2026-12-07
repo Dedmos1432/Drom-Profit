@@ -8,6 +8,7 @@
 }
 
 .brand {
+  user-select: none;
   font-size: var(--dp-typography-size-section);
   font-weight: var(--dp-typography-weight-bold);
 }

@@ -417,3 +417,8 @@
 .dangerText {
   color: var(--dp-color-palette-red);
 }
+
+.demoOrigin {
+  font-size: var(--dp-typography-size-caption);
+  font-weight: var(--dp-typography-weight-regular);
+}
