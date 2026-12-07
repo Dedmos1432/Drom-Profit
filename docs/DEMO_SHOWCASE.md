@@ -10,6 +10,8 @@
 
 Сборка Web в каждом случае использует настоящий same-origin API 2.0.0. MSW нужен при разработке. Параметры открытого live требуют согласования scope, generation, точных хостов, политики и сети. R1 проверяет соответствующую ветку синтетически. Переход на Demo при ошибке выполняется вводом demo-ссылки в уже открытую форму. [Правила Redis](redis-operations.md) · [Эксплуатация](production-deployment.md)
 
+Для последующего разрешённого подключения используется `deploy/compose.approved-listings.yaml` с явным `DROM_PROD_LISTING_EGRESS_NETWORK`, `DROM_LISTINGS_ACCESS_APPROVED=yes`, точными `DROM_LISTINGS_HOSTS` и отдельно подготовленными `DROM_LISTING_EGRESS_SCOPE` и `DROM_LISTING_EGRESS_GENERATION`. До включения согласуйте сеть и проверьте authority штатной read-only пробой. [Политика допуска](redis-operations.md)
+
 ## Каталог
 
 | Автомобиль | Каноническая ссылка | Алиас | Локальный файл в `web/public/demo/vehicles/` |
