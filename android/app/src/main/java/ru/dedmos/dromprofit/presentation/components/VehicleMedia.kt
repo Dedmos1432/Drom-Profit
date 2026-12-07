@@ -52,9 +52,12 @@ import ru.dedmos.dromprofit.BuildConfig
 import ru.dedmos.dromprofit.data.DemoPhotoDirectory
 import ru.dedmos.dromprofit.data.demoPhotoAsset
 import ru.dedmos.dromprofit.data.parseDemoPhoto
+import ru.dedmos.dromprofit.data.networkPhotoUrl
+import ru.dedmos.dromprofit.data.next.endpointClient
+import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
+import java.util.concurrent.TimeUnit
 
 private const val MaxRemoteBytes = 8 * 1024 * 1024
 private const val MaxDecodedPixels = 4_000_000L
@@ -64,6 +67,11 @@ private data class PhotoResult(val request: PhotoRequest, val bitmap: Bitmap?)
 
 private val photoCache = object : LruCache<PhotoRequest, Bitmap>(16 * 1024 * 1024) {
     override fun sizeOf(key: PhotoRequest, value: Bitmap): Int = value.byteCount
+}
+
+private val photoClient by lazy {
+    endpointClient().newBuilder().connectTimeout(4, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).build()
 }
 
 internal fun isDemoModelPhoto(imageUrl: String?): Boolean =
@@ -241,25 +249,16 @@ private fun loadBitmap(assets: AssetManager, request: PhotoRequest): Bitmap? = t
 private fun loadApiBitmap(request: PhotoRequest): Bitmap? {
     val api = BuildConfig.DROM_PROFIT_API_BASE_URL.toHttpUrlOrNull() ?: return null
     if (!BuildConfig.DEBUG && !api.isHttps) return null
-    val image = request.url.toHttpUrlOrNull() ?: return null
-    // Image access is limited to the configured backend. Redirects must not escape that origin.
-    if (image.scheme != api.scheme || image.host != api.host || image.port != api.port ||
-        image.username.isNotEmpty() || image.password.isNotEmpty() ||
-        image.host == "drom.ru" || image.host.endsWith(".drom.ru")
-    ) return null
+    val image = networkPhotoUrl(request.url, api.toString()) ?: return null
 
-    val connection = image.toUrl().openConnection() as HttpURLConnection
-    connection.instanceFollowRedirects = false
-    connection.connectTimeout = 4_000
-    connection.readTimeout = 5_000
-
-    try {
-        if (connection.responseCode != HttpURLConnection.HTTP_OK ||
-            connection.contentType?.startsWith("image/") != true ||
-            connection.contentLength > MaxRemoteBytes
+    return photoClient.newCall(Request.Builder().url(image).build()).execute().use { response ->
+        val body = response.body ?: return null
+        if (!response.isSuccessful ||
+            body.contentType()?.type != "image" ||
+            body.contentLength() > MaxRemoteBytes
         ) return null
 
-        val bytes = connection.inputStream.use { input ->
+        val bytes = body.byteStream().use { input ->
             val output = ByteArrayOutputStream()
             val buffer = ByteArray(8 * 1024)
             while (true) {
@@ -278,8 +277,6 @@ private fun loadApiBitmap(request: PhotoRequest): Bitmap? {
         val pixels = bounds.outWidth.toLong() * bounds.outHeight
         while (pixels / sample / sample > MaxDecodedPixels) sample *= 2
         val options = BitmapFactory.Options().apply { inSampleSize = sample }
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-    } finally {
-        connection.disconnect()
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
     }
 }

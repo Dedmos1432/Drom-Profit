@@ -99,7 +99,7 @@ internal fun PriceAndNegotiation(
             }
             difference?.let { gap ->
                 val basis = when {
-                    preview != null -> "По введённой цене"
+                    preview != null -> "Предпросмотр · цена ещё не сохранена"
                     prices.agreedPrice != null -> "По цене после переговоров"
                     else -> "По цене объявления"
                 }

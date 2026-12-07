@@ -1,0 +1,194 @@
+{
+  "id": "cd2261d8-cfec-4df1-8dab-99f6d715fc60",
+  "revision": 1,
+  "created_at": "2026-12-07T07:14:37.377866Z",
+  "listing": {
+    "source": "drom",
+    "listing_id": "990000001",
+    "listing_url": "https://auto.drom.ru/demo/990000001.html",
+    "fetched_at": "2026-12-01T10:00:00Z",
+    "brand": "Toyota",
+    "model": "Camry",
+    "price": 2300000,
+    "image_url": "https://assets.example.test/demo/vehicles/camry-xv50-silver.jpg",
+    "image_urls": [
+      "https://assets.example.test/demo/vehicles/camry-xv50-silver.jpg"
+    ],
+    "market_valuation": null,
+    "description_status": "available",
+    "description": "Toyota Camry 2018 года. По объявлению пробег 125 000 км. Предлагаю посмотреть автомобиль во Владивостоке по предварительной договорённости.\n\nИсторию обслуживания и документы покажу на осмотре. Проверку можно провести в выбранном вами сервисе.",
+    "characteristics": {
+      "year": 2018,
+      "city": "Владивосток",
+      "mileage_km": 125000,
+      "owner_count": 2,
+      "body_type": "Седан",
+      "trim": "Элеганс",
+      "sunroof": null,
+      "steering_side": "left",
+      "fuel_type": "Бензин",
+      "engine_volume_l": 2.5,
+      "power_hp": 180,
+      "transmission": "Автомат",
+      "drive_type": "Передний"
+    }
+  },
+  "effective_characteristics": {
+    "year": 2018,
+    "city": "Владивосток",
+    "mileage_km": 125000,
+    "owner_count": 2,
+    "body_type": "Седан",
+    "trim": "Элеганс",
+    "sunroof": null,
+    "steering_side": "left",
+    "fuel_type": "Бензин",
+    "engine_volume_l": 2.5,
+    "power_hp": 180,
+    "transmission": "Автомат",
+    "drive_type": "Передний"
+  },
+  "overrides": [],
+  "report_url": null,
+  "accident_status": "unchecked",
+  "accidents": [],
+  "legal": {
+    "status": "unchecked",
+    "categories": [],
+    "comment": null
+  },
+  "usage": {
+    "status": "unchecked",
+    "categories": [],
+    "comment": null
+  },
+  "technical_status": "unchecked",
+  "defects": [],
+  "body_parts": [
+    {
+      "part_id": "front-bumper",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "hood",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "front-left-fender",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "front-right-fender",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "rear-left-door",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "front-right-door",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "rear-right-door",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "rear-left-fender",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "rear-right-fender",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "roof",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "trunk-lid",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "rear-bumper",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    },
+    {
+      "part_id": "front-left-door",
+      "status": "unchecked",
+      "repair_required": false,
+      "paint_thickness_um": null,
+      "comment": null
+    }
+  ],
+  "body_summary": {
+    "checked_count": 0,
+    "normal_count": 0,
+    "painted_count": 0,
+    "replaced_count": 0,
+    "repair_count": 0,
+    "all_clear": false
+  },
+  "expenses": [],
+  "benefits": [],
+  "notes": [],
+  "has_user_records": false,
+  "negotiation": {
+    "negotiated_price": null,
+    "seller_discount": null
+  },
+  "economy": {
+    "listing_price": 2300000,
+    "purchase_price": 2300000,
+    "expenses_total": 0,
+    "acquisition_cost": 2300000,
+    "benefits_total": 0,
+    "comparison_total": 2300000,
+    "target_purchase_price": 2300000,
+    "target_price_gap": 0,
+    "is_provisional": false,
+    "unpriced_expense_count": 0,
+    "included_expense_count": 0,
+    "included_benefit_count": 0,
+    "expense_count": 0,
+    "benefit_count": 0,
+    "green_tag_amount": 0,
+    "red_tag_amount": 0
+  }
+}

@@ -11,20 +11,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.RequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
-import retrofit2.http.Body
-import retrofit2.http.DELETE
-import retrofit2.http.GET
-import retrofit2.http.HeaderMap
-import retrofit2.http.POST
-import retrofit2.http.PUT
-import retrofit2.http.Url
 import ru.dedmos.dromprofit.BuildConfig
 import ru.dedmos.dromprofit.data.PrivateTextFile
 import ru.dedmos.dromprofit.data.TextFile
@@ -32,20 +20,12 @@ import ru.dedmos.dromprofit.data.local.sha256
 import ru.dedmos.dromprofit.domain.next.CarDetail
 import ru.dedmos.dromprofit.domain.next.ComparisonApiException
 import ru.dedmos.dromprofit.domain.next.ComparisonRepository
-import ru.dedmos.dromprofit.domain.next.ConfirmationPlan
-import ru.dedmos.dromprofit.domain.next.RecordData
 import ru.dedmos.dromprofit.domain.next.WriteAttempt
+import ru.dedmos.dromprofit.data.next.api.*
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 
-internal interface NextApi {
-    @POST("api/session") suspend fun createSession(): Response<ResponseBody>
-    @GET("api/cars") suspend fun getCars(@HeaderMap headers: Map<String, String>): Response<ResponseBody>
-    @POST suspend fun post(@Url path: String, @HeaderMap headers: Map<String, String>, @Body body: RequestBody): Response<ResponseBody>
-    @PUT suspend fun put(@Url path: String, @HeaderMap headers: Map<String, String>, @Body body: RequestBody): Response<ResponseBody>
-    @DELETE suspend fun delete(@Url path: String, @HeaderMap headers: Map<String, String>): Response<ResponseBody>
-}
+internal typealias NextApi = ComparisonApi
 
 internal class NetworkComparisonRepository(
     private val api: NextApi?,
@@ -60,12 +40,14 @@ internal class NetworkComparisonRepository(
 
     override suspend fun getCars(): List<CarDetail> = request { service ->
         val token = token(service)
-        val response = service.getCars(headers(token))
-        val payload = read(response, token) ?: error("Missing car list")
-        require(response.code() == 200)
-        val cars = NextJson.cars(payload)
+        val cars = requireNotNull(read(service.listCars(headers(token)), token, 200)).map { it.toDomain() }
         snapshots.save(NextSnapshot(scope(token), NextJson.encode(cars.map(CarDetail::fields))))
         cars
+    }
+
+    override suspend fun getCar(id: String): CarDetail = request { service ->
+        val token = token(service)
+        requireNotNull(read(service.getCar(id, headers(token)), token, 200)).toDomain()
     }
 
     override suspend fun execute(attempt: WriteAttempt): CarDetail? = request { service ->
@@ -74,33 +56,30 @@ internal class NetworkComparisonRepository(
         }
         val token = token(service)
         val command = attempt.command
-        val path = command.path.trimStart('/')
-        require(path.startsWith("api/cars/") && !path.contains("..") && !path.contains("://"))
+        val operation = try {
+            apiOperations.single { it.method == command.method.uppercase() && runCatching { it.arguments(command.path) }.isSuccess }
+                .also {
+                    require(it.id != "createSession" && it.method != "GET")
+                    require(it.bodyType != null || command.body == null)
+                    it.arguments(command.path)["car_id"]?.let { id -> require(id == command.carId) }
+                    require(it.id == "importCar" || attempt.revision != null)
+                    if (it.id == "putOverride") {
+                        ApiJson.validateOverride(it.arguments(command.path).getValue("field"), command.body?.get("value"))
+                    }
+                }
+        } catch (error: Exception) {
+            throw ApiRequestException(error)
+        }
         val headers = headers(token).toMutableMap().apply {
             put("Idempotency-Key", attempt.key)
             attempt.revision?.let { put("X-Car-Revision", it.toString()) }
             attempt.confirmationToken?.let { put("X-Confirmation-Token", it) }
         }
-        val body = NextJson.encode(command.body ?: emptyMap<String, Any?>())
-            .toRequestBody("application/json; charset=utf-8".toMediaType())
-        val response = when (command.method.uppercase()) {
-            "POST" -> service.post(path, headers, body)
-            "PUT" -> service.put(path, headers, body)
-            "DELETE" -> service.delete(path, headers)
-            else -> throw IllegalArgumentException("Unsupported write method")
-        }
-        val payload = read(response, token)
-        val deleting = command.method.equals("DELETE", true) && path.split('/').size == 3
-        val expectedStatus = when {
-            deleting -> 204
-            command.method.equals("POST", true) -> 201
-            else -> 200
-        }
-        require(response.code() == expectedStatus)
-        require(deleting || payload != null)
-        val car = payload?.let { NextJson.car(NextJson.record(it)) }
+        val payload = read(service.write(operation, command, headers), token, operation.status)
+        val deleting = operation.id == "deleteCar"
+        val car = if (deleting) null else (payload as CarDetailDto).toDomain()
         val current = snapshots.read(scope(token))?.let(NextJson::cars).orEmpty()
-        val targetId = command.carId ?: path.split('/').getOrNull(2)
+        val targetId = command.carId
         val revised = if (car == null) current.filterNot { it.id == targetId } else {
             if (current.none { it.id == car.id }) current + car
             else current.map { if (it.id == car.id && it.revision < car.revision) car else it }
@@ -122,36 +101,31 @@ internal class NetworkComparisonRepository(
         ?: createToken(service)
 
     private suspend fun createToken(service: NextApi): String {
-        val result = RecordData(NextJson.record(requireNotNull(read(service.createSession(), null))))
-        val token = requireNotNull(result.text("token"))
-        require(result.text("token_type") == "bearer" && token.isNotBlank() && token.all { it in '!'..'~' })
+        val result = requireNotNull(read(service.createSession(), null, 201))
+        val token = result.token
+        require(result.token_type == SessionTokenType.BEARER && token.isNotBlank() && token.all { it in '!'..'~' })
         checkNotNull(tokenFile).write(token)
         return token
     }
 
-    private fun read(response: Response<ResponseBody>, token: String?): String? {
-        val text = (if (response.isSuccessful) response.body() else response.errorBody())?.use { it.string() }
-        if (response.isSuccessful) return text?.takeIf(String::isNotBlank)
+    private fun <T> read(response: Response<T>, token: String?, status: Int): T? {
+        if (response.isSuccessful) {
+            require(response.code() == status)
+            return if (status == 204) null else requireNotNull(response.body())
+        }
         if (response.code() == 401 && token != null) rejected.value = true
-        val error = runCatching { RecordData(NextJson.record(text.orEmpty())) }.getOrDefault(RecordData())
-        val confirmation = error.record("confirmation").takeIf { response.code() == 409 && it.fields.isNotEmpty() }
-            ?.let { plan ->
-                runCatching {
-                    ConfirmationPlan(
-                        requireNotNull(plan.long("revision")), plan.records("items"),
-                        requireNotNull(plan.long("before_total")), plan.long("after_total"),
-                        requireNotNull(plan.text("confirmation_token")), requireNotNull(plan.text("expires_at")),
-                    )
-                }.getOrNull()
-            }
-        val code = error.text("code") ?: "http_${response.code()}"
+        val text = response.errorBody()?.use { it.string() }.orEmpty()
+        val error = runCatching { ApiJson.read(text, ErrorDto::class.java) }.getOrNull()
+        val confirmation = error?.confirmation?.takeIf { response.code() == 409 }?.toDomain()
+        val code = error?.code ?: "http_${response.code()}"
+        require(code != "confirmation_required" || confirmation != null)
         throw ComparisonApiException(
             code = code,
-            message = error.text("message") ?: "Сервер не смог выполнить запрос.",
+            message = error?.message ?: "Сервер не смог выполнить запрос.",
             status = response.code(), confirmation = confirmation,
             retryAfter = response.headers()["Retry-After"]?.toIntOrNull()?.takeIf { it > 0 },
             uncertain = response.code() >= 500 || code == "operation_in_progress",
-            fieldErrors = error.records("field_errors"),
+            fieldErrors = error?.field_errors.orEmpty().map { it.toDomain() },
         )
     }
 
@@ -164,6 +138,8 @@ internal class NetworkComparisonRepository(
                 throw error
             } catch (error: ComparisonApiException) {
                 throw error
+            } catch (error: ApiRequestException) {
+                throw ComparisonApiException("validation_error", requireNotNull(error.message), cause = error)
             } catch (error: IOException) {
                 throw ComparisonApiException("network_error", "Не удалось связаться с сервером.", uncertain = true, cause = error)
             } catch (error: Exception) {
@@ -185,9 +161,9 @@ internal fun networkComparisonRepository(context: Context, database: NextDatabas
         return NetworkComparisonRepository(null, null, database.snapshots(), "unconfigured")
     }
     val endpoint = baseUrl.toString().sha256()
-    val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-        .retryOnConnectionFailure(false).callTimeout(35, TimeUnit.SECONDS).build()
-    val api = Retrofit.Builder().baseUrl(baseUrl).client(client).validateEagerly(true).build().create(NextApi::class.java)
+    val client = endpointClient()
+    val api = Retrofit.Builder().baseUrl(baseUrl).client(client).addConverterFactory(ApiJson.converter)
+        .validateEagerly(true).build().create(NextApi::class.java)
     val token = PrivateTextFile(AtomicFile(File(context.noBackupFilesDir, "session-$endpoint")))
     return NetworkComparisonRepository(api, token, database.snapshots(), endpoint)
 }

@@ -8,6 +8,40 @@ plugins {
 }
 
 val dromProfitApiBaseUrl = providers.gradleProperty("dromProfitApiBaseUrl").orElse("").get().trim()
+val dromProfitTestCa = providers.gradleProperty("dromProfitTestCa").orNull?.let(rootProject::file)
+val dromProfitTestIp = providers.gradleProperty("dromProfitTestIp").orElse("").get()
+require(dromProfitTestIp in setOf("", "10.0.2.2", "127.0.0.1")) { "Тестовый IP должен указывать на локальный стенд." }
+val testTrustResources = layout.buildDirectory.dir("generated/testTrust/res")
+val generateTestTrust = tasks.register("generateTestTrustResources") {
+    if (dromProfitTestCa != null) {
+        inputs.file(dromProfitTestCa)
+        inputs.property("testTrustHost", URI(dromProfitApiBaseUrl).host.orEmpty())
+        outputs.dir(testTrustResources)
+        doLast {
+            require(dromProfitTestCa.isFile) { "Укажите PEM-файл тестового CA в dromProfitTestCa." }
+            val raw = testTrustResources.get().dir("raw").asFile.apply { mkdirs() }
+            dromProfitTestCa.copyTo(raw.resolve("r2_test_ca.pem"), overwrite = true)
+            val xml = testTrustResources.get().dir("xml").asFile.apply { mkdirs() }
+            xml.resolve("r2_network_security.xml").writeText("""
+                <?xml version="1.0" encoding="utf-8"?>
+                <network-security-config>
+                    <base-config cleartextTrafficPermitted="false" />
+                    <domain-config cleartextTrafficPermitted="false">
+                        <domain includeSubdomains="false">${URI(dromProfitApiBaseUrl).host ?: error("Для тестового CA нужен HTTPS endpoint.")}</domain>
+                        <trust-anchors>
+                            <certificates src="system" />
+                            <certificates src="@raw/r2_test_ca" />
+                        </trust-anchors>
+                    </domain-config>
+                    <domain-config cleartextTrafficPermitted="true">
+                        <domain includeSubdomains="false">10.0.2.2</domain>
+                        <domain includeSubdomains="false">127.0.0.1</domain>
+                    </domain-config>
+                </network-security-config>
+            """.trimIndent())
+        }
+    }
+}
 val demoScenarioProperty = providers.gradleProperty("dromProfitDemoScenario").orNull
 val dromProfitDemoEmpty = demoScenarioProperty == null &&
     providers.gradleProperty("dromProfitDemoEmpty").orElse("false").get().toBooleanStrict()
@@ -32,6 +66,7 @@ if (dromProfitApiBaseUrl.isNotBlank()) {
 android {
     namespace = "ru.dedmos.dromprofit"
     compileSdk = 37
+    buildToolsVersion = "36.0.0"
     defaultConfig {
         applicationId = "ru.dedmos.dromprofit"
         minSdk = 26
@@ -40,6 +75,7 @@ android {
         versionName = "1.0"
 
         buildConfigField("String", "DROM_PROFIT_API_BASE_URL", "\"$dromProfitApiBaseUrl\"")
+        buildConfigField("String", "DROM_PROFIT_TEST_IP", "\"\"")
         buildConfigField("String", "DROM_PROFIT_DEMO_SCENARIO", "\"$dromProfitDemoScenario\"")
         buildConfigField("boolean", "DROM_PROFIT_DEMO_EMPTY", dromProfitDemoEmpty.toString())
 
@@ -47,7 +83,8 @@ android {
     }
 
     val sharedFixtures = rootProject.file("../shared/fixtures")
-    sourceSets.getByName("debug").assets.srcDir(sharedFixtures)
+    sourceSets.getByName("debug").assets.directories.add(sharedFixtures.absolutePath)
+    if (dromProfitTestCa != null) sourceSets.getByName("debug").res.directories.add(testTrustResources.get().asFile.absolutePath)
     testOptions.unitTests.all { test ->
         val calculationVectors = sharedFixtures.resolve("calculation-tests.json")
         test.inputs.file(calculationVectors)
@@ -61,6 +98,11 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            buildConfigField("String", "DROM_PROFIT_TEST_IP", "\"$dromProfitTestIp\"")
+            manifestPlaceholders["debugNetworkSecurityConfig"] =
+                if (dromProfitTestCa == null) "@xml/debug_network_security" else "@xml/r2_network_security"
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -78,6 +120,8 @@ android {
         buildConfig = true
     }
 }
+
+tasks.matching { it.name == "preDebugBuild" }.configureEach { dependsOn(generateTestTrust) }
 
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
