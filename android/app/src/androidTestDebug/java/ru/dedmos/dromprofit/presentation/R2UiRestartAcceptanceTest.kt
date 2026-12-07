@@ -8,7 +8,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
-import ru.dedmos.dromprofit.BuildConfig
+import ru.dedmos.dromprofit.data.next.requireClosedStand
 import ru.dedmos.dromprofit.data.next.nextDatabase
 import ru.dedmos.dromprofit.data.next.networkComparisonRepository
 import ru.dedmos.dromprofit.domain.next.WriteAttempt
@@ -71,8 +71,7 @@ class R2UiRestartAcceptanceTest {
 
     private fun requirePhase(phase: String) {
         assumeTrue(InstrumentationRegistry.getArguments().getString("r2Restart") == phase)
-        check(BuildConfig.DROM_PROFIT_API_BASE_URL == "https://drom-profit.ru:20449/")
-        check(BuildConfig.DROM_PROFIT_TEST_IP == "10.0.2.2")
+        requireClosedStand()
     }
 
     private fun exists(text: String) = ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()

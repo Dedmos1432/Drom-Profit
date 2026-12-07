@@ -155,11 +155,12 @@ class R2BackendAcceptanceTest {
 
     @Test fun showcasePhotosAreFetchedOverVerifiedTls() {
         requireStand("r2Backend")
+        val stand = requireClosedStand()
         val client = endpointClient()
         for (name in showcasePhotoNames) {
             val url = requireNotNull(networkPhotoUrl("https://assets.example.test/demo/vehicles/$name", BuildConfig.DROM_PROFIT_API_BASE_URL))
-            assertEquals("drom-profit.ru", url.host)
-            assertEquals(20449, url.port)
+            assertEquals(stand.host, url.host)
+            assertEquals(stand.port, url.port)
             client.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { response ->
                 assertEquals(200, response.code)
                 val bytes = requireNotNull(response.body).bytes()
@@ -280,7 +281,6 @@ class R2BackendAcceptanceTest {
     }
 
     private fun checkEndpoint() {
-        check(BuildConfig.DROM_PROFIT_API_BASE_URL == "https://drom-profit.ru:20449/")
-        check(BuildConfig.DROM_PROFIT_TEST_IP == "10.0.2.2")
+        requireClosedStand()
     }
 }

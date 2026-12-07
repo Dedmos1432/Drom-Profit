@@ -7,7 +7,7 @@ import androidx.test.espresso.Espresso
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
-import ru.dedmos.dromprofit.BuildConfig
+import ru.dedmos.dromprofit.data.next.requireClosedStand
 import java.io.File
 
 /** Explicitly enabled only on the isolated R1 stand, with an empty app data directory. */
@@ -16,8 +16,7 @@ class R2UiAcceptanceTest {
 
     @Test fun mobileFormsPersistThroughTheRealBackend() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("r2Ui") == "true")
-        check(BuildConfig.DROM_PROFIT_API_BASE_URL == "https://drom-profit.ru:20449/")
-        check(BuildConfig.DROM_PROFIT_TEST_IP == "10.0.2.2")
+        requireClosedStand()
         try {
             for (index in 1..6) importUrl("https://auto.drom.ru/demo/${990000000 + index}.html")
             await { listOf("Toyota Camry", "Mazda 6", "Kia Optima", "Honda Accord", "Toyota RAV4", "Nissan X-Trail").all(::existsDescription) }
