@@ -355,10 +355,12 @@ export function ComparisonTable({
   cars,
   open,
   scrollRef,
+  onEconomyOpen,
 }: {
   cars: Car[];
   open: Open;
   scrollRef: RefObject<HTMLDivElement | null>;
+  onEconomyOpen?: () => void;
 }) {
   const [expanded, setExpanded] = useState({ notes: false, economy: false, features: false });
 
@@ -397,9 +399,10 @@ export function ComparisonTable({
               type="button"
               aria-expanded={expanded[block]}
               className={styles.disclose}
-              onClick={() =>
-                setExpanded((previous) => ({ ...previous, [block]: !previous[block] }))
-              }
+              onClick={() => {
+                if (block === 'economy' && !expanded.economy) onEconomyOpen?.();
+                setExpanded((previous) => ({ ...previous, [block]: !previous[block] }));
+              }}
             >
               {label}
               <ChevronDown size={16} aria-hidden="true" />

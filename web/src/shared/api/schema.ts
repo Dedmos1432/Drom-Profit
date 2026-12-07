@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/analytics/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Принять пакет продуктовых событий интерфейса
+         * @description Пакет до 20 событий и 8192 байт. При выключенной аналитике корректный пакет получает 204 без записи.
+         */
+        post: operations["recordAnalyticsEvents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -468,6 +488,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AnalyticsBatch: {
+            /** @enum {integer} */
+            version: 1;
+            /** @enum {string} */
+            platform: "web" | "android";
+            events: components["schemas"]["ClientAnalyticsEvent"][];
+        };
+        ClientAnalyticsEvent: {
+            id: string;
+            occurred_at: string;
+            /** @enum {string} */
+            event: "app_opened" | "import_submitted" | "feature_opened";
+            /**
+             * @description Обязательно только для feature_opened.
+             * @enum {string|null}
+             */
+            feature?: "add_car" | "description" | "history_report" | "overrides" | "accidents" | "legal" | "usage" | "body" | "technical" | "expenses" | "benefits" | "notes" | "negotiation" | "economy" | "all_records" | null;
+            /** @description Только для первого app_opened сессии. */
+            study?: string | null;
+            /** @description Допустимо только вместе со study. */
+            participant?: string | null;
+        };
         /** @description Исходные или эффективные характеристики. Неизвестное = null. Год пользовательского уточнения дополнительно <= текущего года. Исходный owner_count=0 допустим только при достоверном источнике. */
         Characteristics: {
             /** Format: int32 */
@@ -1044,6 +1086,80 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    recordAnalyticsEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyticsBatch"];
+            };
+        };
+        responses: {
+            /** @description Пакет принят или сбор выключен */
+            204: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Некорректный JSON */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description Требуется сессия */
+            401: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "WWW-Authenticate": "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorUnauthorized"];
+                };
+            };
+            /** @description Размер тела превышает 8192 байта */
+            413: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInvalidRequest"];
+                };
+            };
+            /** @description Недопустимое событие или пакет */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorValidationError"];
+                };
+            };
+            /** @description Временный отказ аналитической записи */
+            500: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorInternalError"];
+                };
+            };
+        };
+    };
     createSession: {
         parameters: {
             query?: never;

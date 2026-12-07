@@ -12,6 +12,7 @@ type Completion = (result: Car | undefined) => void;
 export function useWrite(
   write: (request: Attempt) => Promise<Car | undefined>,
   refresh: () => Promise<unknown>,
+  onNewAttempt?: (key: string) => void,
 ) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ApiError>();
@@ -81,9 +82,13 @@ export function useWrite(
   }
 
   function submit(command: Command, revision: number | undefined, done: Completion) {
+    if (active.current) return;
     const saved = retry.current;
     const sameCommand = saved && JSON.stringify(saved.command) === JSON.stringify(command);
-    return run(sameCommand ? saved : attempt(command, revision), done);
+    if (sameCommand) return run(saved, done);
+    const request = attempt(command, revision);
+    onNewAttempt?.(request.key);
+    return run(request, done);
   }
 
   function confirm() {

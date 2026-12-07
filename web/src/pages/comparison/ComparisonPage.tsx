@@ -5,6 +5,7 @@ import type { Car } from '@/entities/comparison/contract';
 import { carName, carPlace } from '@/entities/comparison/presentation';
 import type { Entry } from '@/entities/comparison/presentation';
 import { useCars } from '@/entities/comparison/useCars';
+import { useSession } from '@/entities/session/SessionBoundary';
 import { importError, saveError, useWrite } from '@/entities/comparison/useWrite';
 import { Alert, Button, ErrorState, Input, Modal, Spinner } from '@/shared/ui';
 import { ComparisonTable } from '@/widgets/comparison-table/ComparisonTable';
@@ -21,12 +22,14 @@ type Target = Entry | 'description' | 'report' | 'remove';
 export default function ComparisonPage() {
   const query = useCars();
   const cars = query.data ?? [];
-  const importer = useWrite(query.write, query.refresh);
+  const { analytics } = useSession();
+  const importer = useWrite(query.write, query.refresh, analytics.submitted);
   const writer = useWrite(query.write, query.refresh);
   const { control, handleSubmit, reset } = useForm({ defaultValues: { url: '' } });
   const [dialog, setDialog] = useState<{ id: string; target: Target }>();
   const [announcement, setAnnouncement] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const startedImport = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const car = cars.find((entry) => entry.id === dialog?.id);
   const target = dialog?.target;
@@ -67,6 +70,14 @@ export default function ComparisonPage() {
     writer.clear();
     setDialog({ id: selected.id, target });
     if (target === 'remove') deleteCar(selected);
+    else if (target === 'report') analytics.open('history_report');
+    else if (target === 'description') analytics.open('description');
+    else analytics.open(target.section === 'all' ? 'all_records' : target.section);
+  }
+
+  function openImport() {
+    if (!startedImport.current) analytics.open('add_car');
+    startedImport.current = true;
   }
 
   const invalidLink =
@@ -89,6 +100,8 @@ export default function ComparisonPage() {
           onSubmit={(event) => {
             void handleSubmit(({ url }) => {
               if (!url.trim()) return;
+              openImport();
+              startedImport.current = false;
               void importer.submit(
                 { route: '/api/cars/import', method: 'post', body: { url: url.trim() } },
                 undefined,
@@ -127,7 +140,9 @@ export default function ComparisonPage() {
                     field.ref(control);
                     inputRef.current = control;
                   }}
+                  onClick={openImport}
                   onChange={(event) => {
+                    openImport();
                     importer.clear();
                     field.onChange(event);
                   }}
@@ -199,7 +214,7 @@ export default function ComparisonPage() {
           )}
         </div>
       )}
-      {hasCars && <ComparisonTable cars={cars} open={open} scrollRef={scrollRef} />}
+      {hasCars && <ComparisonTable cars={cars} open={open} scrollRef={scrollRef} onEconomyOpen={() => analytics.open('economy')} />}
 
       {!car && target && writer.error?.code === 'replay_invalidated' && (
         <Alert role="alert" tone="error" title={saveError(writer.error)} />
@@ -207,7 +222,8 @@ export default function ComparisonPage() {
       {car && target === 'description' && <DescriptionDialog car={car} close={close} />}
       {car && target === 'report' && <ReportDialog car={car} flow={writer} close={close} />}
       {car && target && typeof target !== 'string' && (
-        <RecordsDialog car={car} initial={target} flow={writer} close={close} />
+        <RecordsDialog car={car} initial={target} flow={writer} close={close}
+          onSectionOpen={(section) => analytics.open(section === 'all' ? 'all_records' : section)} />
       )}
       {car && target === 'remove' && writer.error && !writer.plan && (
         <Modal

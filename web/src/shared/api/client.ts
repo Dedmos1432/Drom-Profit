@@ -6,6 +6,7 @@ type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
+  keepalive?: boolean;
   operation?: { key: string; revision?: number; token?: string };
 };
 
@@ -63,6 +64,8 @@ type ApiClientOptions = {
   baseUrl: string;
   getToken?: () => string | null;
   onUnauthorized?: () => void;
+  platform?: 'web';
+  onAnalyticsConfig?: (enabled: boolean) => void;
   fetcher?: typeof fetch;
 };
 
@@ -74,13 +77,16 @@ export function createApiClient({
   baseUrl,
   getToken,
   onUnauthorized,
+  platform,
+  onAnalyticsConfig,
   fetcher = fetch,
 }: ApiClientOptions) {
   async function request<Result>(
     path: ApiPath,
-    { method = 'GET', body, signal, operation }: RequestOptions = {},
+    { method = 'GET', body, signal, keepalive, operation }: RequestOptions = {},
   ): Promise<Result> {
     const headers = new Headers({ Accept: 'application/json' });
+    if (platform) headers.set('X-Client-Platform', platform);
     const token = getToken?.();
     if (token) headers.set('Authorization', 'Bearer ' + token);
     if (body !== undefined) headers.set('Content-Type', 'application/json');
@@ -98,6 +104,7 @@ export function createApiClient({
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         signal,
+        keepalive,
       });
     } catch (cause) {
       if (signal?.aborted) throw cause;
@@ -110,7 +117,15 @@ export function createApiClient({
       );
     }
 
-    if (response.status === 401 && token) onUnauthorized?.();
+    if (path === '/api/cars' && response.ok) {
+      onAnalyticsConfig?.(response.headers.get('X-Product-Analytics') === 'on');
+    }
+    if (path === '/api/analytics/events') {
+      if (response.headers.get('X-Product-Analytics') === 'off' || response.status === 401)
+        onAnalyticsConfig?.(false);
+    } else if (response.status === 401 && token) {
+      onUnauthorized?.();
+    }
     if (response.status === 204) return undefined as Result;
 
     let payload: unknown;

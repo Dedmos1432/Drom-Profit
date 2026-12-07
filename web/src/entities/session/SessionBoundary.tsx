@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Outlet } from 'react-router';
 import { z } from 'zod';
 import { createApiClient } from '@/shared/api/client';
+import { createAnalytics, studyFromUrl } from '@/shared/analytics';
 import type { components } from '@/shared/api/schema';
 import type { AppConfig } from '@/shared/config/env';
 import { Button, ErrorState, Spinner, Stack } from '@/shared/ui';
@@ -16,6 +17,7 @@ const sessionSchema = z.object({
 const SessionContext = createContext<{
   api: ReturnType<typeof createApiClient>;
   config: AppConfig;
+  analytics: ReturnType<typeof createAnalytics>;
 } | null>(null);
 
 export function useSession() {
@@ -33,7 +35,7 @@ export function SessionBoundary({ config }: { config: AppConfig }) {
   const [resetFailed, setResetFailed] = useState(false);
   const [invalidTokens, setInvalidTokens] = useState<ReadonlySet<string>>(new Set());
   const store = useMemo(() => {
-    const publicApi = createApiClient({ baseUrl });
+    const publicApi = createApiClient({ baseUrl, platform: 'web' });
     return createSessionStore(
       window.localStorage,
       storageKey,
@@ -46,26 +48,51 @@ export function SessionBoundary({ config }: { config: AppConfig }) {
   }, [baseUrl, storageKey]);
   const session = useQuery({ queryKey, queryFn: store.load, staleTime: Infinity, retry: false });
   const token = session.data?.token;
-  const api = useMemo(
-    () =>
-      createApiClient({
-        baseUrl,
-        getToken: () => token ?? null,
-        onUnauthorized: () => {
-          if (token)
-            setInvalidTokens((previous) =>
-              previous.has(token) ? previous : new Set([...previous, token]),
-            );
-        },
+  const { api, analytics } = useMemo(() => {
+    const analytics = createAnalytics(
+      (body, keepalive) => api.request<void>('/api/analytics/events', {
+        method: 'POST', body, keepalive,
+        signal: keepalive ? undefined : AbortSignal.timeout(8_000),
       }),
-    [baseUrl, token],
-  );
+      () => {
+        const url = new URL(window.location.href);
+        const label = studyFromUrl(url);
+        if (url.searchParams.has('study') || url.searchParams.has('participant')) {
+          url.searchParams.delete('study');
+          url.searchParams.delete('participant');
+          window.history.replaceState(window.history.state, '', url);
+        }
+        return label;
+      },
+    );
+    const api = createApiClient({
+      baseUrl,
+      platform: 'web',
+      getToken: () => token ?? null,
+      onAnalyticsConfig: config.mode === 'real' ? analytics.configure : undefined,
+      onUnauthorized: () => {
+        analytics.configure(false);
+        if (token)
+          setInvalidTokens((previous) =>
+            previous.has(token) ? previous : new Set([...previous, token]),
+          );
+      },
+    });
+    return { api, analytics };
+  }, [baseUrl, config.mode, token]);
+
+  useEffect(() => {
+    const flush = () => void analytics.flush(true);
+    window.addEventListener('pagehide', flush);
+    return () => window.removeEventListener('pagehide', flush);
+  }, [analytics]);
 
   async function startAgain() {
     if (resetting.current) return;
     resetting.current = true;
     setResetFailed(false);
     try {
+      analytics.configure(false);
       store.clear();
       await queryClient.cancelQueries({ queryKey: sessionDataKey });
       queryClient.removeQueries({ queryKey: sessionDataKey });
@@ -112,7 +139,7 @@ export function SessionBoundary({ config }: { config: AppConfig }) {
     );
 
   return (
-    <SessionContext.Provider value={{ api, config }}>
+    <SessionContext.Provider value={{ api, config, analytics }}>
       <Outlet />
     </SessionContext.Provider>
   );

@@ -133,7 +133,7 @@ describe('MSW OpenAPI 2.0', () => {
       expect(response.headers.get('Cache-Control')).toBe('no-store');
       count++;
     }
-    expect(count).toBe(35);
+    expect(count).toBe(36);
   });
 
   it('keeps expense identity, inclusion and explicit zero through edits and confirms a single destructive change', async () => {

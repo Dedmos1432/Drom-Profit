@@ -180,6 +180,16 @@ export function mvpHandlers(
       save(token, { cars, replay: {}, plans: {} });
       return response({ token, token_type: 'bearer' }, 201);
     }),
+    http.post(apiUrl(config.baseUrl, '/api/analytics/events'), async ({ request }) => {
+      const token = request.headers.get('Authorization')?.match(/^Bearer (mock-[a-f\d-]+)$/)?.[1];
+      if (!token || !load(token)) return failure('unauthorized');
+      const body: unknown = await request.json().catch(() => undefined);
+      if (!body || typeof body !== 'object' || !('version' in body) || body.version !== 1 ||
+          !('platform' in body) || !['web', 'android'].includes(String(body.platform)) ||
+          !('events' in body) || !Array.isArray(body.events) || !body.events.length || body.events.length > 20)
+        return invalid('body');
+      return new HttpResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store', 'X-Product-Analytics': 'off' } });
+    }),
     http.all(apiUrl(config.baseUrl, '/api/cars/*'), handle),
     http.all(apiUrl(config.baseUrl, '/api/cars'), handle),
   ];
