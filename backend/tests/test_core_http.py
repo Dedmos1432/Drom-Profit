@@ -1,5 +1,6 @@
 """Run all public 2.0 operations through the same HTTP interface as Web."""
 
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from contract_http_helpers import ContractHTTP, OPERATIONS
@@ -12,6 +13,13 @@ def test_complete_car_lifecycle(client):
     assert session.status_code == 201
     headers = {"Authorization": f"Bearer {session.json()['token']}"}
     assert client.get("/api/cars", headers=headers).json() == []
+    analytics = client.post("/api/analytics/events", headers=headers, json={
+        "version": 1, "platform": "web", "events": [{
+            "id": str(uuid4()), "event": "app_opened",
+            "occurred_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+        }],
+    })
+    assert analytics.status_code == 204 and analytics.content == b""
     imported = import_car(client, headers)
     car = imported
     assert car["listing"] == SNAPSHOTS[0]
