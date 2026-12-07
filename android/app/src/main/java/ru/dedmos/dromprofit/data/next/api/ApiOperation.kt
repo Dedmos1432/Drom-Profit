@@ -7,6 +7,8 @@ internal data class ApiOperation(
     val status: Int,
     val bodyType: Class<*>?,
 ) {
+    val isCarWrite: Boolean get() = method != "GET" && path.startsWith("api/cars/")
+
     fun arguments(actualPath: String): Map<String, String> {
         val actual = actualPath.trimStart('/').split('/')
         val template = path.split('/')

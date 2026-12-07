@@ -43,7 +43,7 @@ def generate(spec):
             return schema["$ref"].split("/")[-1] + "Dto"
         if "oneOf" in schema:
             return "JsonElement"
-        if "enum" in schema:
+        if "enum" in schema and schema["type"] == "string":
             values = [value for value in schema["enum"] if value is not None]
             entries = [f"    @com.google.gson.annotations.SerializedName({quoted(v)}) {re.sub('[^A-Za-z0-9]', '_', v).upper()}" for v in values]
             enums.append(f"internal enum class {enum_name} {{\n" + ",\n".join(entries) + "\n}\n")
@@ -63,13 +63,19 @@ def generate(spec):
                 field = {"type": "string", "minLength": 1, "maxLength": 80}
             if name == "Override" and key == "value":
                 field = {"oneOf": []}
+            if field.get("type") == "integer" and "enum" in field:
+                values = field["enum"]
+                if len(values) != 1 or type(values[0]) is not int:
+                    raise ValueError(f"{name}.{key}: expected one integer enum value")
+                field.update(minimum=values[0], maximum=values[0])
             annotation = [f"required = {str(key in required).lower()}",
                           f"nullable = {str(field.get('nullable', False)).lower()}"]
             for wire, kotlin in (("minimum", "minimum"), ("maximum", "maximum"), ("pattern", "pattern")):
                 if wire in field:
                     annotation.append(f"{kotlin} = {quoted(str(field[wire]))}")
             for wire, kotlin in (("minLength", "minLength"), ("maxLength", "maxLength"),
-                                 ("maxItems", "maxItems"), ("x-max-decimal-places", "maxScale")):
+                                 ("minItems", "minItems"), ("maxItems", "maxItems"),
+                                 ("x-max-decimal-places", "maxScale")):
                 if wire in field:
                     annotation.append(f"{kotlin} = {field[wire]}")
             if field.get("exclusiveMinimum"):
@@ -116,8 +122,9 @@ def generate(spec):
                 args.append(f"@Body body: {request_type}")
                 calls.append(f"ApiJson.request(command.body, {request_type}::class.java)")
             api += [f'    @{method.upper()}("{path.lstrip("/")}")',
+                    '    @Headers("X-Client-Platform: android")',
                     f'    suspend fun {op_id}({", ".join(args)}): Response<{response_type}>\n']
-            if method != "get" and op_id != "createSession":
+            if method != "get" and path.startswith("/api/cars/"):
                 router.append(f'        "{op_id}" -> {op_id}({", ".join(calls)})')
             operations.append(f'        ApiOperation("{op_id}", "{method.upper()}", "{path.lstrip("/")}", {status}, {request_type + "::class.java" if request else "null"}),')
             matrix.append(f'| {op_id} | {method.upper()} | `{path}` | `ComparisonApi.{op_id}` |')

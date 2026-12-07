@@ -59,7 +59,7 @@ internal class NetworkComparisonRepository(
         val operation = try {
             apiOperations.single { it.method == command.method.uppercase() && runCatching { it.arguments(command.path) }.isSuccess }
                 .also {
-                    require(it.id != "createSession" && it.method != "GET")
+                    require(it.isCarWrite)
                     require(it.bodyType != null || command.body == null)
                     it.arguments(command.path)["car_id"]?.let { id -> require(id == command.carId) }
                     require(it.id == "importCar" || attempt.revision != null)

@@ -69,6 +69,12 @@ class R2BackendAcceptanceTest {
                 .exceptionOrNull() as ComparisonApiException
             assertEquals("confirmation_required", proposed.code)
             assertTrue(requireNotNull(proposed.confirmation).items.any { it.text("key") == "pledge" })
+            val commentLoss = proposed.confirmation.items.single { it.text("key") == "legal.comment" }
+            assertEquals("inspection", commentLoss.text("kind"))
+            assertEquals("Комментарий к проверке", commentLoss.text("title"))
+            assertNull(commentLoss.long("amount"))
+            assertNull(commentLoss["included"])
+            assertEquals("Синтетическая проверка", repository.getCar(car.id).legal.text("comment"))
             assertEquals("found", repository.getCar(car.id).legal.text("status"))
             car = requireNotNull(repository.execute(WriteAttempt(reset, revision = proposed.confirmation.revision,
                 confirmationToken = proposed.confirmation.token)))

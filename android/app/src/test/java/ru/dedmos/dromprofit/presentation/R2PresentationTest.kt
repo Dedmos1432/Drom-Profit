@@ -1,5 +1,7 @@
 package ru.dedmos.dromprofit.presentation
 
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.google.gson.annotations.SerializedName
 import org.junit.Assert.*
 import org.junit.Test
@@ -7,8 +9,10 @@ import ru.dedmos.dromprofit.data.networkPhotoUrl
 import ru.dedmos.dromprofit.data.next.api.*
 import ru.dedmos.dromprofit.domain.next.ComparisonApiException
 import ru.dedmos.dromprofit.domain.next.RecordData
+import ru.dedmos.dromprofit.presentation.screens.next.confirmationLosses
 import ru.dedmos.dromprofit.presentation.screens.next.records.*
 import ru.dedmos.dromprofit.presentation.viewmodels.comparisonErrorMessage
+import java.io.File
 
 class R2PresentationTest {
     @Test
@@ -25,9 +29,48 @@ class R2PresentationTest {
             for (key in names.keys) assertNotEquals(key, confirmationTitle(loss(kind, key, key)))
         }
         assertEquals("Залог", confirmationTitle(loss("legal_category", "pledge", "pledge")))
+        assertEquals("Такси", confirmationTitle(loss("usage_category", "taxi", "taxi")))
         assertEquals("Ремонт по словам продавца", confirmationTitle(loss("expense", "uuid", "Ремонт по словам продавца")))
         assertEquals("Юридический риск", confirmationTitle(loss("legal_category", "new_risk", "new_risk")))
         assertEquals("Связанная запись", confirmationTitle(loss("future_kind", "new_kind", "new_kind")))
+    }
+
+    @Test
+    fun sharedConfirmationVectorsPreserveEveryServerItemAndHideCommentContents() {
+        val fixtures = File(requireNotNull(System.getProperty("dromProfitSharedFixtures")))
+        val vectors = JsonParser.parseString(fixtures.resolve("confirmation-plan-vectors.json").readText()).asJsonArray
+        assertEquals(59, vectors.size())
+        val commentKeys = mutableSetOf<String>()
+        for (value in vectors) {
+            val vector = value.asJsonObject
+            val label = vector.get("id").asString
+            val expected = vector.getAsJsonArray("losses")
+            val payload = JsonObject().apply {
+                addProperty("revision", 2L)
+                add("items", expected)
+                addProperty("before_total", 0L)
+                addProperty("after_total", 0L)
+                addProperty("confirmation_token", "synthetic-vector")
+                addProperty("expires_at", "2026-12-07T04:00:00Z")
+            }
+            val plan = ApiJson.read(payload.toString(), ConfirmationDto::class.java).toDomain()
+            val rows = confirmationLosses(plan, null)
+            assertEquals(label, expected.size(), rows.size)
+            for ((expectedLoss, row) in expected.zip(rows)) {
+                val item = expectedLoss.asJsonObject
+                val key = item.get("key").asString
+                assertEquals(label, key, row.item.text("key"))
+                assertEquals(label, item.get("kind").asString, row.item.text("kind"))
+                assertEquals(label, item.get("amount").takeUnless { it.isJsonNull }?.asLong, row.item.long("amount"))
+                assertEquals(label, item.get("included").takeUnless { it.isJsonNull }?.asBoolean, row.item["included"])
+                if (key == "legal.comment" || key == "usage.comment") {
+                    commentKeys += key
+                    assertEquals(label, "Комментарий к проверке", confirmationTitle(row.item))
+                    assertEquals("Комментарий к проверке", confirmationTitle(loss("inspection", key, "Скрытый текст")))
+                }
+            }
+        }
+        assertEquals(setOf("legal.comment", "usage.comment"), commentKeys)
     }
 
     @Test

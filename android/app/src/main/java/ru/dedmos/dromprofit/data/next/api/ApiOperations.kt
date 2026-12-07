@@ -3,6 +3,7 @@
 package ru.dedmos.dromprofit.data.next.api
 
 internal val apiOperations = listOf(
+        ApiOperation("recordAnalyticsEvents", "POST", "api/analytics/events", 204, AnalyticsBatchDto::class.java),
         ApiOperation("createSession", "POST", "api/session", 201, null),
         ApiOperation("listCars", "GET", "api/cars", 200, null),
         ApiOperation("importCar", "POST", "api/cars/import", 201, ImportRequestDto::class.java),
@@ -40,4 +41,4 @@ internal val apiOperations = listOf(
         ApiOperation("setBenefitInclusion", "PUT", "api/cars/{car_id}/benefits/{item_id}/inclusion", 200, InclusionInputDto::class.java),
 )
 
-internal const val apiSchemaSha256 = "9e0d43148735aa1c3b76a30bf721ce2246cda89578a571b4211d0f3d41132476"
+internal const val apiSchemaSha256 = "46a79f94cc09f87abed1229bbac4f4f7322519c5031751a5cd5bb1951667b3eb"

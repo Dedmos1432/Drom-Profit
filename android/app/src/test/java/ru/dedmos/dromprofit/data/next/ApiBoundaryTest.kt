@@ -22,8 +22,10 @@ import java.security.MessageDigest
 class ApiBoundaryTest {
     @Test
     fun allThirtyFiveOperationsUseTheirContractMethodPathBodyAndHeaders() = runTest {
-        assertEquals(35, apiOperations.size)
-        for (operation in apiOperations) {
+        assertEquals(36, apiOperations.size)
+        val businessOperations = apiOperations.filterNot { it.id == "recordAnalyticsEvents" }
+        assertEquals(35, businessOperations.size)
+        for (operation in businessOperations) {
             val path = operation.path.replace("{car_id}", ApiCarId)
                 .replace("{item_id}", "00000000-0000-4000-8000-000000000002")
                 .replace("{field}", "year").replace("{part_id}", "hood")
@@ -33,7 +35,8 @@ class ApiBoundaryTest {
                 calls++
                 val request = chain.request()
                 assertEquals(operation.id, operation.method, request.method)
-                assertEquals(operation.id, "/prefix/$path", request.url.encodedPath)
+                assertEquals(operation.id, "/$path", request.url.encodedPath)
+                assertEquals("android", request.header("X-Client-Platform"))
                 if (operation.id != "createSession") assertEquals("Bearer synthetic-token", request.header("Authorization"))
                 if (operation.method != "GET" && operation.id != "createSession") {
                     assertNotNull(operation.id, request.header("Idempotency-Key"))
@@ -58,7 +61,7 @@ class ApiBoundaryTest {
                     .code(operation.status).message("Contract test")
                     .body(response.toResponseBody("application/json".toMediaType())).build()
             }.build()
-            val api = Retrofit.Builder().baseUrl("https://stand.example.test/prefix/").client(client)
+            val api = Retrofit.Builder().baseUrl("https://drom-profit.ru/").client(client)
                 .addConverterFactory(ApiJson.converter).validateEagerly(true).build().create(ComparisonApi::class.java)
             val token = object : TextFile {
                 override fun readOrNull() = "synthetic-token"
@@ -78,6 +81,35 @@ class ApiBoundaryTest {
             }
             assertEquals(operation.id, 1, calls)
         }
+    }
+
+    @Test
+    fun typedAnalyticsIsSeparateFromCarWritesAndAcceptsAnEmpty204() = runTest {
+        val json = """{"version":1,"platform":"android","events":[{"id":"00000000-0000-4000-8000-000000000001","occurred_at":"2026-12-07T04:00:00Z","event":"app_opened"}]}"""
+        val dto = ApiJson.read(json, AnalyticsBatchDto::class.java)
+        assertEquals(1L, dto.version)
+        assertFalse(apiOperations.single { it.id == "recordAnalyticsEvents" }.isCarWrite)
+        for (invalid in listOf(json.replace(":1,", ":2,"), json.replace(":1,", ":1.0,"),
+            json.replace(":1,", ":" + '"' + "1" + '"' + ","),
+            """{"version":1,"platform":"android","events":[]}""")) {
+            assertTrue(runCatching { ApiJson.read(invalid, AnalyticsBatchDto::class.java) }.isFailure)
+        }
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            assertEquals("/api/analytics/events", request.url.encodedPath)
+            assertEquals("POST", request.method)
+            assertEquals("android", request.header("X-Client-Platform"))
+            assertEquals("Bearer synthetic-token", request.header("Authorization"))
+            assertNull(request.header("Idempotency-Key"))
+            assertNull(request.header("X-Car-Revision"))
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(204).message("No Content")
+                .body("".toResponseBody()).build()
+        }.build()
+        val api = Retrofit.Builder().baseUrl("https://drom-profit.ru/").client(client)
+            .addConverterFactory(ApiJson.converter).validateEagerly(true).build().create(ComparisonApi::class.java)
+        val result = api.recordAnalyticsEvents(mapOf("Authorization" to "Bearer synthetic-token"), dto)
+        assertEquals(204, result.code())
+        assertNull(result.body())
     }
 
     @Test

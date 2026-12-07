@@ -31,6 +31,7 @@ internal annotation class ApiField(
     val maximum: String = "",
     val minLength: Int = 0,
     val maxLength: Int = Int.MAX_VALUE,
+    val minItems: Int = 0,
     val maxItems: Int = Int.MAX_VALUE,
     val maxScale: Int = Int.MAX_VALUE,
     val pattern: String = "",
@@ -98,7 +99,7 @@ private object ApiModelAdapter : TypeAdapterFactory {
                 if (rule.pattern.isNotEmpty()) require(Regex(rule.pattern).containsMatchIn(text))
                 if (rule.allowed.isNotEmpty()) require(text in rule.allowed)
             }
-            "array" -> require(value.isJsonArray && value.asJsonArray.size() <= rule.maxItems)
+            "array" -> require(value.isJsonArray && value.asJsonArray.size() in rule.minItems..rule.maxItems)
             "boolean" -> require(value.isJsonPrimitive && value.asJsonPrimitive.isBoolean)
             "object" -> require(value.isJsonObject)
             "scalar" -> require(value.isJsonPrimitive && (value.asJsonPrimitive.isString || value.asJsonPrimitive.isNumber))

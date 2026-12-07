@@ -5,6 +5,32 @@ package ru.dedmos.dromprofit.data.next.api
 import com.google.gson.JsonElement
 import java.math.BigDecimal
 
+@ApiObject("AnalyticsBatch")
+internal data class AnalyticsBatchDto(
+    @field:ApiField(required = true, nullable = false, minimum = "1", maximum = "1", kind = "integer")
+    val version: Long,
+    @field:ApiField(required = true, nullable = false, kind = "string")
+    val platform: AnalyticsBatchPlatform,
+    @field:ApiField(required = true, nullable = false, minItems = 1, maxItems = 20, kind = "array")
+    val events: List<ClientAnalyticsEventDto>,
+)
+
+@ApiObject("ClientAnalyticsEvent")
+internal data class ClientAnalyticsEventDto(
+    @field:ApiField(required = true, nullable = false, pattern = "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\$", minLength = 36, maxLength = 36, kind = "string")
+    val id: String,
+    @field:ApiField(required = true, nullable = false, pattern = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z\$", minLength = 20, maxLength = 24, kind = "string")
+    val occurred_at: String,
+    @field:ApiField(required = true, nullable = false, kind = "string")
+    val event: ClientAnalyticsEventEvent,
+    @field:ApiField(required = false, nullable = true, kind = "string")
+    val feature: ClientAnalyticsEventFeature? = null,
+    @field:ApiField(required = false, nullable = true, pattern = "^(pilot|study)[0-9]{2,6}\$", maxLength = 11, kind = "string")
+    val study: String? = null,
+    @field:ApiField(required = false, nullable = true, pattern = "^R[0-9]{2,6}\$", maxLength = 7, kind = "string")
+    val participant: String? = null,
+)
+
 @ApiObject("Characteristics")
 internal data class CharacteristicsDto(
     @field:ApiField(required = true, nullable = true, minimum = "1000", maximum = "9999", kind = "integer")
@@ -375,7 +401,7 @@ internal data class CarDetailDto(
     val technical_status: CarDetailTechnicalStatus,
     @field:ApiField(required = true, nullable = false, kind = "array")
     val defects: List<DefectDto>,
-    @field:ApiField(required = true, nullable = false, maxItems = 13, kind = "array")
+    @field:ApiField(required = true, nullable = false, minItems = 13, maxItems = 13, kind = "array")
     val body_parts: List<BodyPartDto>,
     @field:ApiField(required = true, nullable = false, kind = "object")
     val body_summary: BodySummaryDto,
@@ -433,7 +459,7 @@ internal data class ErrorDto(
     val current_revision: Long? = null,
     @field:ApiField(required = false, nullable = false, kind = "object")
     val confirmation: ConfirmationDto? = null,
-    @field:ApiField(required = false, nullable = false, kind = "array")
+    @field:ApiField(required = false, nullable = false, minItems = 1, kind = "array")
     val field_errors: List<FieldErrorDto>? = null,
 )
 
@@ -496,6 +522,35 @@ internal data class FieldErrorDto(
     @field:ApiField(required = true, nullable = false, minLength = 1, maxLength = 1000, kind = "string")
     val message: String,
 )
+
+internal enum class AnalyticsBatchPlatform {
+    @com.google.gson.annotations.SerializedName("web") WEB,
+    @com.google.gson.annotations.SerializedName("android") ANDROID
+}
+
+internal enum class ClientAnalyticsEventEvent {
+    @com.google.gson.annotations.SerializedName("app_opened") APP_OPENED,
+    @com.google.gson.annotations.SerializedName("import_submitted") IMPORT_SUBMITTED,
+    @com.google.gson.annotations.SerializedName("feature_opened") FEATURE_OPENED
+}
+
+internal enum class ClientAnalyticsEventFeature {
+    @com.google.gson.annotations.SerializedName("add_car") ADD_CAR,
+    @com.google.gson.annotations.SerializedName("description") DESCRIPTION,
+    @com.google.gson.annotations.SerializedName("history_report") HISTORY_REPORT,
+    @com.google.gson.annotations.SerializedName("overrides") OVERRIDES,
+    @com.google.gson.annotations.SerializedName("accidents") ACCIDENTS,
+    @com.google.gson.annotations.SerializedName("legal") LEGAL,
+    @com.google.gson.annotations.SerializedName("usage") USAGE,
+    @com.google.gson.annotations.SerializedName("body") BODY,
+    @com.google.gson.annotations.SerializedName("technical") TECHNICAL,
+    @com.google.gson.annotations.SerializedName("expenses") EXPENSES,
+    @com.google.gson.annotations.SerializedName("benefits") BENEFITS,
+    @com.google.gson.annotations.SerializedName("notes") NOTES,
+    @com.google.gson.annotations.SerializedName("negotiation") NEGOTIATION,
+    @com.google.gson.annotations.SerializedName("economy") ECONOMY,
+    @com.google.gson.annotations.SerializedName("all_records") ALL_RECORDS
+}
 
 internal enum class CharacteristicsSunroof {
     @com.google.gson.annotations.SerializedName("yes") YES,

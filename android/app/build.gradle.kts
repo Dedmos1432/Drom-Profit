@@ -91,6 +91,7 @@ android {
         test.systemProperty("dromProfitCalculationVectors", calculationVectors.absolutePath)
         test.inputs.files(
             sharedFixtures.resolve("money-contract-tests.json"),
+            sharedFixtures.resolve("confirmation-plan-vectors.json"),
             sharedFixtures.resolve("demo-showcase.json"),
             sharedFixtures.resolve("demo-showcase-assessments.json"),
         )
@@ -104,6 +105,8 @@ android {
                 if (dromProfitTestCa == null) "@xml/debug_network_security" else "@xml/r2_network_security"
         }
         release {
+            val releaseOrigin = dromProfitApiBaseUrl.ifBlank { "https://drom-profit.ru/" }
+            buildConfigField("String", "DROM_PROFIT_API_BASE_URL", "\"$releaseOrigin\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
