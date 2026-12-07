@@ -76,6 +76,7 @@ class ComparisonApiContractTest {
         )))
         assertEquals(ApiCarId, updated.id)
         assertNull(updated.negotiation.long("negotiated_price"))
+        assertNull(updated.negotiation.long("seller_discount"))
         assertEquals(0L, updated.economy.long("target_price_gap"))
     }
 

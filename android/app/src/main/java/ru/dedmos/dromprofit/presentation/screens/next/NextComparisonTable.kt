@@ -81,6 +81,8 @@ import ru.dedmos.dromprofit.presentation.screens.next.records.NextBodyDiagram
 import ru.dedmos.dromprofit.presentation.screens.next.records.carTitle
 import ru.dedmos.dromprofit.presentation.screens.next.records.differenceLabel
 import ru.dedmos.dromprofit.presentation.screens.next.records.negotiationPrices
+import ru.dedmos.dromprofit.presentation.screens.next.records.legalLossNames
+import ru.dedmos.dromprofit.presentation.screens.next.records.usageLossNames
 import ru.dedmos.dromprofit.presentation.screens.next.records.nextCharacteristic
 import ru.dedmos.dromprofit.presentation.screens.next.records.nextNumber
 import ru.dedmos.dromprofit.presentation.ui.theme.ActionBackground
@@ -365,8 +367,8 @@ private fun ComparisonColumns.ComparisonRows(open: (CarDetail, String) -> Unit, 
         CharacteristicRow(ComparisonRow.MILEAGE, open)
         CharacteristicRow(ComparisonRow.OWNER_COUNT, open)
         GridLine(ComparisonRow.ACCIDENTS) { car -> StatusCell(car.accidentStatus, car.accidents, true) { open(car, "accidents") } }
-        GridLine(ComparisonRow.LEGAL) { car -> CategoryCell(car.legal, legalNames, "Нет рисков", "danger") { open(car, "legal") } }
-        GridLine(ComparisonRow.USAGE) { car -> CategoryCell(car.usage, usageNames, "Не выявлены", "warning") { open(car, "usage") } }
+        GridLine(ComparisonRow.LEGAL) { car -> CategoryCell(car.legal, legalLossNames, "Нет рисков", "danger") { open(car, "legal") } }
+        GridLine(ComparisonRow.USAGE) { car -> CategoryCell(car.usage, usageLossNames, "Не выявлены", "warning") { open(car, "usage") } }
         GridLine(ComparisonRow.BODY) { car ->
             Column(Modifier.fillMaxWidth().clickable { open(car, "body") }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 NextBodyDiagram(car.bodyParts, Modifier.fillMaxWidth().height(84.dp), compact = true)
@@ -585,6 +587,3 @@ private fun safeOpen(value: String?, open: (String) -> Unit) {
         runCatching { open(uri.toASCIIString()) }
     }
 }
-
-private val legalNames = mapOf("registration_restrictions" to "Ограничения", "pledge" to "Залог", "arrest" to "Арест", "wanted" to "Розыск", "document_issues" to "Проблемы с документами", "other" to "Другие риски")
-private val usageNames = mapOf("taxi" to "Такси", "carsharing" to "Каршеринг", "commercial" to "Коммерческая эксплуатация", "driving_school" to "Автошкола", "other" to "Другие особенности")

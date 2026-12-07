@@ -95,6 +95,9 @@ android {
             sharedFixtures.resolve("demo-showcase.json"),
             sharedFixtures.resolve("demo-showcase-assessments.json"),
         )
+        val negotiationVectors = rootProject.file("../shared/proposals/negotiation-2.0.0/vectors.json")
+        test.inputs.file(negotiationVectors)
+        test.systemProperty("dromProfitNegotiationVectors", negotiationVectors.absolutePath)
         test.systemProperty("dromProfitSharedFixtures", sharedFixtures.absolutePath)
     }
 

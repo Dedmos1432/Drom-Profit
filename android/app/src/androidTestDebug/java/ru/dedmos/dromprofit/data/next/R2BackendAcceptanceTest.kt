@@ -17,6 +17,114 @@ import ru.dedmos.dromprofit.domain.next.*
 
 /** Opt-in acceptance against the separate R1 PostgreSQL/Nginx stand, through the production repository. */
 class R2BackendAcceptanceTest {
+    @Test fun r3ConfirmationPlansAndStaleTokens() = runBlocking {
+        val profile = InstrumentationRegistry.getArguments().getString("r3Backend")
+        assumeTrue(profile in setOf("r1", "fix"))
+        checkEndpoint()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = Room.inMemoryDatabaseBuilder(context, NextDatabase::class.java).build()
+        val repository = repository(database, mutableSetOf())
+        try {
+            var car = requireNotNull(send(repository, WriteCommand("POST", "api/cars/import",
+                mapOf("url" to "https://auto.drom.ru/demo/990000001.html"))))
+            fun command(method: String, path: String, body: Map<String, Any?>) =
+                WriteCommand(method, "api/cars/${car.id}/$path", body, car.id)
+            suspend fun execute(attempt: WriteAttempt) = afterEdgeLimit { repository.execute(attempt) }
+            suspend fun save(method: String, path: String, body: Map<String, Any?>) {
+                car = requireNotNull(execute(WriteAttempt(command(method, path, body), revision = car.revision)))
+            }
+            suspend fun reject(attempt: WriteAttempt, expectedCode: String): ComparisonApiException {
+                val error = runCatching { execute(attempt) }.exceptionOrNull() as ComparisonApiException
+                assertEquals(409, error.status)
+                assertEquals(expectedCode, error.code)
+                assertEquals(car, afterEdgeLimit { repository.getCar(car.id) })
+                return error
+            }
+
+            for ((section, categories) in listOf("legal" to listOf("pledge", "arrest"), "usage" to listOf("taxi"))) {
+                val found = mapOf("status" to "found", "categories" to categories, "comment" to "Синтетический комментарий R3")
+                save("PUT", section, found)
+                if (profile == "fix") {
+                    save("PUT", section, found + ("comment" to null))
+                    save("PUT", section, found)
+                }
+                val reset = command("PUT", section, mapOf("status" to "unchecked", "categories" to emptyList<String>(), "comment" to null))
+                val plan = requireNotNull(reject(WriteAttempt(reset, revision = car.revision), "confirmation_required").confirmation)
+                assertEquals(categories.toSet(), plan.items.filter { it.text("kind") == "${section}_category" }
+                    .map { it.text("key") }.toSet())
+                val comment = plan.items.singleOrNull { it.text("key") == "$section.comment" }
+                if (profile == "fix") {
+                    assertEquals("inspection", comment?.text("kind"))
+                    assertEquals("Комментарий к проверке", comment?.text("title"))
+                    assertNull(comment?.get("amount"))
+                    assertNull(comment?.get("included"))
+                } else assertNull(comment)
+                save("POST", "notes", mapOf("title" to null, "text" to "Независимая заметка $section"))
+                reject(WriteAttempt(reset, revision = plan.revision, confirmationToken = plan.token), "revision_conflict")
+                val current = requireNotNull(reject(WriteAttempt(reset, revision = car.revision, confirmationToken = plan.token),
+                    "confirmation_required").confirmation)
+                assertEquals(car.revision, current.revision)
+                assertNotEquals(plan.token, current.token)
+                val confirmed = WriteAttempt(reset, revision = current.revision, confirmationToken = current.token)
+                car = requireNotNull(execute(confirmed))
+                assertEquals(car, execute(confirmed))
+                reject(confirmed.copy(command = command("PUT", section, found)), "idempotency_conflict")
+                assertTrue(car.notes.any { it.text("text") == "Независимая заметка $section" })
+                val check = if (section == "legal") car.legal else car.usage
+                assertEquals("unchecked", check.text("status"))
+                assertNull(check.text("comment"))
+            }
+
+            val expectedAmounts = listOf(null, 0L, 20_000L)
+            val expectedExpenses = linkedMapOf<String, Pair<Long?, Boolean>>()
+            for (amount in expectedAmounts) {
+                save("POST", "defects", mapOf("title" to "Одинаковое название", "severity" to "minor"))
+                val expense = car.expenses.single { it.text("id") !in expectedExpenses }
+                val id = requireNotNull(expense.text("id"))
+                if (amount != null) save("PUT", "expenses/$id/amount", mapOf("amount" to amount))
+                if (amount == 0L) save("PUT", "expenses/$id/inclusion", mapOf("included" to false))
+                expectedExpenses[id] = amount to (amount != 0L)
+            }
+            save("POST", "expenses", mapOf("title" to "Независимый расход R3", "amount" to 1L))
+            val reset = command("PUT", "technical-status", mapOf("status" to "unchecked"))
+            val plan = requireNotNull(reject(WriteAttempt(reset, revision = car.revision), "confirmation_required").confirmation)
+            assertEquals(car.defects.map { it.text("id") }.toSet(),
+                plan.items.filter { it.text("kind") == "defect" }.map { it.text("key") }.toSet())
+            assertEquals(expectedExpenses, plan.items.filter { it.text("kind") == "expense" }.associate {
+                requireNotNull(it.text("key")) to (it.long("amount") to it.flag("included"))
+            })
+            car = requireNotNull(execute(WriteAttempt(reset, revision = plan.revision, confirmationToken = plan.token)))
+            assertTrue(car.defects.isEmpty())
+            assertEquals("Независимый расход R3", car.expenses.single().text("title"))
+
+            save("PUT", "technical-status", mapOf("status" to "clear"))
+            val benefitId = requireNotNull(car.benefits.single { it.text("source_key") == "technical_clear" }.text("id"))
+            save("PUT", "benefits/$benefitId/amount", mapOf("amount" to 0L))
+            save("PUT", "benefits/$benefitId/inclusion", mapOf("included" to false))
+            val benefitPlan = requireNotNull(reject(WriteAttempt(reset, revision = car.revision), "confirmation_required").confirmation)
+            val benefitLoss = benefitPlan.items.single { it.text("key") == benefitId }
+            assertEquals("benefit", benefitLoss.text("kind"))
+            assertEquals(0L, benefitLoss.long("amount"))
+            assertEquals(false, benefitLoss["included"])
+            println("R3_BACKEND $profile: categories, comment plan, revision, stale token, replay and independent records verified")
+        } finally {
+            database.close()
+        }
+    }
+
+    private suspend fun <T> afterEdgeLimit(request: suspend () -> T): T {
+        repeat(2) {
+            try {
+                return request()
+            } catch (error: ComparisonApiException) {
+                val retryAfter = error.retryAfter
+                if (error.code != "edge_rate_limited" || retryAfter == null) throw error
+                delay(retryAfter * 1000L)
+            }
+        }
+        return request()
+    }
+
     @Test
     fun allOperationsEconomicStatesReplayConfirmationAndSessionIsolation() = runBlocking {
         requireStand("r2Backend")
