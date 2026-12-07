@@ -7,7 +7,12 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val dromProfitApiBaseUrl = providers.gradleProperty("dromProfitApiBaseUrl").orElse("").get().trim()
+val productionApiBaseUrl = "https://drom-profit.ru/"
+val demoScenarioProperty = providers.gradleProperty("dromProfitDemoScenario").orNull
+val dromProfitDemoEmpty = demoScenarioProperty == null &&
+    providers.gradleProperty("dromProfitDemoEmpty").orElse("false").get().toBooleanStrict()
+val dromProfitApiBaseUrl = providers.gradleProperty("dromProfitApiBaseUrl").orNull?.trim()
+    ?: if (demoScenarioProperty != null || dromProfitDemoEmpty) "" else productionApiBaseUrl
 val dromProfitTestCa = providers.gradleProperty("dromProfitTestCa").orNull?.let(rootProject::file)
 val dromProfitTestIp = providers.gradleProperty("dromProfitTestIp").orElse("").get()
 require(dromProfitTestIp in setOf("", "10.0.2.2", "127.0.0.1")) { "Тестовый IP должен указывать на локальный стенд." }
@@ -42,9 +47,6 @@ val generateTestTrust = tasks.register("generateTestTrustResources") {
         }
     }
 }
-val demoScenarioProperty = providers.gradleProperty("dromProfitDemoScenario").orNull
-val dromProfitDemoEmpty = demoScenarioProperty == null &&
-    providers.gradleProperty("dromProfitDemoEmpty").orElse("false").get().toBooleanStrict()
 val dromProfitDemoScenario = demoScenarioProperty ?: if (dromProfitDemoEmpty) "empty" else "showcase"
 require(dromProfitDemoScenario in setOf("empty", "seeded", "showcase", "negative", "list-error")) {
     "dromProfitDemoScenario должен быть empty, seeded, showcase, negative или list-error."
@@ -108,7 +110,7 @@ android {
                 if (dromProfitTestCa == null) "@xml/debug_network_security" else "@xml/r2_network_security"
         }
         release {
-            val releaseOrigin = dromProfitApiBaseUrl.ifBlank { "https://drom-profit.ru/" }
+            val releaseOrigin = dromProfitApiBaseUrl.ifBlank { productionApiBaseUrl }
             buildConfigField("String", "DROM_PROFIT_API_BASE_URL", "\"$releaseOrigin\"")
             isMinifyEnabled = false
             proguardFiles(

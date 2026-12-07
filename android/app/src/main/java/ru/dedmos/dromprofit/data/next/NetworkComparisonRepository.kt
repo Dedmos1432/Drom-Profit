@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -162,7 +163,11 @@ internal fun networkComparisonRepository(context: Context, database: NextDatabas
     }
     val endpoint = baseUrl.toString().sha256()
     val client = endpointClient()
-    val api = Retrofit.Builder().baseUrl(baseUrl).client(client).addConverterFactory(ApiJson.converter)
+    val readClient = client.newBuilder().retryOnConnectionFailure(true).build()
+    val calls = Call.Factory { request ->
+        if (request.method == "GET") readClient.newCall(request) else client.newCall(request)
+    }
+    val api = Retrofit.Builder().baseUrl(baseUrl).callFactory(calls).addConverterFactory(ApiJson.converter)
         .validateEagerly(true).build().create(NextApi::class.java)
     val token = PrivateTextFile(AtomicFile(File(context.noBackupFilesDir, "session-$endpoint")))
     return NetworkComparisonRepository(api, token, database.snapshots(), endpoint)
