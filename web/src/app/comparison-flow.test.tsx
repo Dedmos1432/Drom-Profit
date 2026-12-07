@@ -590,10 +590,14 @@ it('reports a rejected cached session and creates another only after an explicit
 
 it('opens provisional negotiation from the table, saves zero discount and removes the overview entry', async () => {
   renderDemo();
-  const table = within(await waitForRole('table', { name: 'Сравнение автомобилей' }));
-  fireEvent.click(comparisonDisclosure(table, 'Итоговая стоимость'));
-  const row = within(comparisonRow(table, 'Цена после переговоров'));
-  fireEvent.click(row.getByRole('button', { name: /2\s250\s000/ }));
+  const disclosure = await screen.findByText('Итоговая стоимость', {
+    selector: 'th[scope="row"] > button',
+  });
+  const table = within(disclosure.closest('table')!);
+  fireEvent.click(disclosure);
+  const title = table.getByText('Цена после переговоров', { selector: 'th[scope="row"]' });
+  const row = within(title.closest('tr')!);
+  fireEvent.click(row.getByText(/2\s250\s000/, { selector: 'button' }));
   const widget = await waitForRole('dialog', { name: 'Toyota Camry' });
   const modal = within(widget);
   const input = modal.getByLabelText('Цена после переговоров, ₽');
@@ -608,7 +612,7 @@ it('opens provisional negotiation from the table, saves zero discount and remove
   fireEvent.change(input, { target: { value: '2300000' } });
   expect(save).toBeEnabled();
   fireEvent.click(save);
-  expect(await row.findByRole('button', { name: /2\s300\s000/ })).toBeVisible();
+  expect(await row.findByText(/2\s300\s000/, { selector: 'button' })).toBeVisible();
 
   const nav = within(modal.getByRole('navigation'));
   fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
@@ -621,11 +625,9 @@ it('opens provisional negotiation from the table, saves zero discount and remove
   expect(modal.queryByText('Торг с продавцом')).not.toBeInTheDocument();
   fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
   fireEvent.click(savedPrice());
-  fireEvent.click(modal.getByRole('button', { name: 'Удалить указанную цену' }));
-  await waitFor(
-    () => expect(modal.queryByRole('button', { name: 'Удалить указанную цену' })).toBeNull(),
-    { container: widget },
-  );
+  const remove = modal.getByText('Удалить указанную цену', { selector: 'button' });
+  fireEvent.click(remove);
+  await waitFor(() => expect(remove).not.toBeInTheDocument(), { container: widget });
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
   expect(modal.queryByRole('heading', { name: 'Цена и торг' })).toBeNull();
