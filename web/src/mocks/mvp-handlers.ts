@@ -25,7 +25,7 @@ type Replay = {
 type Store = {
   cars: Car[];
   replay: Record<string, Replay>;
-  plans: Record<string, { command: string; expires: number }>;
+  plans: Record<string, { command: string; expires: number; initialKey: string }>;
 };
 
 const response = <T extends Parameters<typeof HttpResponse.json>[0]>(
@@ -377,10 +377,11 @@ export function mvpHandlers(
       }
 
       const items = losses(current, next, section);
-      if (items.length && data.plans[confirmation]?.command !== digest) {
+      const plan = data.plans[confirmation];
+      if (items.length && (!plan?.initialKey || plan.command !== digest || plan.initialKey === key)) {
         const confirmation_token = crypto.randomUUID();
         const expires = now + confirmationMs;
-        data.plans[confirmation_token] = { command: digest, expires };
+        data.plans[confirmation_token] = { command: digest, expires, initialKey: key };
         save(token, data);
         return failure('confirmation_required', {
           confirmation: {

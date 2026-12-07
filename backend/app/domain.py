@@ -336,13 +336,16 @@ def confirmation_items(before, after, operation):
         current = after[section]["status"] if structured else after[STATUS_FIELDS[section]]
         if previous == "unchecked" or (not deleting and current == previous):
             continue
-        if not deleting and current == "found":
-            # clear -> found is a normal edit unless replacing the positive
-            # result discards a valued benefit or an incompatible saved comment.
-            if not structured or not before[section]["comment"] or before[section]["comment"] == after[section]["comment"]:
-                continue
+        comment_lost = (
+            structured and not deleting
+            and before[section]["comment"] is not None and after[section]["comment"] is None
+        )
+        if not deleting and current == "found" and not comment_lost:
+            continue
         required = True
         items.append(loss("inspection", section, label))
+        if comment_lost:
+            items.append(loss("inspection", section + ".comment", "Комментарий к проверке"))
         if structured:
             for category in before[section]["categories"]:
                 items.append(loss(section + "_category", category, category))

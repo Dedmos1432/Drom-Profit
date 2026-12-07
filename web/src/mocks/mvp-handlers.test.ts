@@ -189,9 +189,13 @@ describe('MSW OpenAPI 2.0', () => {
     const plan = error.details?.confirmation;
     expect(error.code).toBe('confirmation_required');
     expect(plan?.items).toMatchObject([
-      { kind: 'defect' },
-      { kind: 'expense', amount: 0, included: false },
+      { kind: 'expense', key: expense!.id, amount: 0, included: false },
+      { kind: 'inspection', key: 'defects' },
+      { kind: 'defect', key: car.defects[0]!.id },
     ]);
+    await expect(send(api, { ...first, token: plan!.confirmation_token })).rejects.toMatchObject({
+      code: 'confirmation_required',
+    });
     expect(plan?.after_total).toBe(plan?.before_total);
     const confirmed = attempt(command, car.revision, plan!.confirmation_token);
     expect(confirmed.key).not.toBe(first.key);

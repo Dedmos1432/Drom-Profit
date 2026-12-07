@@ -11,7 +11,10 @@ const inspectionLabels = {
   legal: 'Юридическая проверка',
   usage: 'История эксплуатации',
   accidents: 'Проверка ДТП',
+  defects: 'Техническое состояние',
   technical: 'Техническая проверка',
+  'legal.comment': 'Комментарий к проверке',
+  'usage.comment': 'Комментарий к проверке',
 } as const;
 
 const lossFallback = {
@@ -57,7 +60,7 @@ const inspectionKeys = {
   accidents_clear: 'accidents',
   legal_clear: 'legal',
   usage_clear: 'usage',
-  technical_clear: 'technical',
+  technical_clear: 'defects',
 } as const;
 
 export function confirmationLosses(plan: DisplayConfirmation, car?: Car): Group[] {
