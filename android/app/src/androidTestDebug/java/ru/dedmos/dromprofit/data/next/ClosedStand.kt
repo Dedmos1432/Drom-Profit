@@ -10,6 +10,8 @@ internal fun requireClosedStand(): HttpUrl {
     check(port in setOf(20449, 30449))
     val origin = BuildConfig.DROM_PROFIT_API_BASE_URL.toHttpUrl()
     check(origin.toString() == "https://drom-profit.ru:$port/")
-    check(BuildConfig.DROM_PROFIT_TEST_IP == "10.0.2.2")
+    val ip = InstrumentationRegistry.getArguments().getString("standIp") ?: "10.0.2.2"
+    check(ip in setOf("10.0.2.2", "127.0.0.1"))
+    check(BuildConfig.DROM_PROFIT_TEST_IP == ip)
     return origin
 }
