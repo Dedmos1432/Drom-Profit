@@ -15,6 +15,7 @@ internal val inspectionNames = mapOf(
     "defects" to "Техническое состояние", "technical" to "Техническое состояние",
     "technical_status" to "Техническое состояние", "legal" to "Юридическая информация",
     "usage" to "История эксплуатации",
+    "legal.comment" to "Комментарий к проверке", "usage.comment" to "Комментарий к проверке",
 )
 
 internal fun confirmationTitle(item: RecordData): String {

@@ -25,6 +25,16 @@ class R2PresentationTest {
             for (key in names.keys) assertNotEquals(key, confirmationTitle(loss(kind, key, key)))
         }
         assertEquals("Залог", confirmationTitle(loss("legal_category", "pledge", "pledge")))
+        assertEquals("Такси", confirmationTitle(loss("usage_category", "taxi", "taxi")))
+        for (key in listOf("legal", "usage", "accidents", "technical", "legal.comment", "usage.comment")) {
+            assertNotEquals("Результат проверки", confirmationTitle(loss("inspection", key, key)))
+        }
+        assertEquals("Комментарий к проверке", confirmationTitle(loss("inspection", "legal.comment", "Машинный заголовок")))
+        assertEquals("Комментарий к проверке", confirmationTitle(loss("inspection", "usage.comment", "Машинный заголовок")))
+        assertEquals("Результат проверки", confirmationTitle(loss("inspection", "new_check", "new_check")))
+        val titledKinds = setOf("car", "defect", "accident", "expense", "benefit")
+        assertEquals(values(LossItemKind::class.java), titledKinds + setOf("inspection", "body_part", "legal_category", "usage_category"))
+        titledKinds.forEach { assertEquals("  Авторское название  ", confirmationTitle(loss(it, "id", "  Авторское название  "))) }
         assertEquals("Ремонт по словам продавца", confirmationTitle(loss("expense", "uuid", "Ремонт по словам продавца")))
         assertEquals("Юридический риск", confirmationTitle(loss("legal_category", "new_risk", "new_risk")))
         assertEquals("Связанная запись", confirmationTitle(loss("future_kind", "new_kind", "new_kind")))

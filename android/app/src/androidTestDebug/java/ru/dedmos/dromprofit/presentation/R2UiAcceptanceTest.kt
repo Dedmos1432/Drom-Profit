@@ -4,15 +4,88 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.espresso.Espresso
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import ru.dedmos.dromprofit.BuildConfig
+import ru.dedmos.dromprofit.data.next.nextDatabase
+import ru.dedmos.dromprofit.data.next.networkComparisonRepository
+import ru.dedmos.dromprofit.domain.next.WriteAttempt
+import ru.dedmos.dromprofit.domain.next.WriteCommand
 import java.io.File
 
 /** Explicitly enabled only on the isolated R1 stand, with an empty app data directory. */
 class R2UiAcceptanceTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
+
+    @Test fun r3LocalizedPlansCancelAndRecoverFromStaleConfirmation() {
+        val profile = InstrumentationRegistry.getArguments().getString("r3Ui")
+        assumeTrue(profile in setOf("r1", "fix"))
+        check(BuildConfig.DROM_PROFIT_API_BASE_URL == "https://drom-profit.ru:20449/")
+        check(BuildConfig.DROM_PROFIT_TEST_IP == "10.0.2.2")
+        importUrl("https://auto.drom.ru/demo/990000001.html")
+        click("Добавить информацию", first = true)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val database = nextDatabase(context)
+        val repository = networkComparisonRepository(context, database)
+        try {
+            for ((sectionName, heading, category, label) in listOf(
+                listOf("Юридическая информация", "Обнаружены риски", "Наличие залога", "Залог"),
+                listOf("История эксплуатации", "Выявлены особенности", "Использование в такси", "Такси"),
+            )) {
+                val legal = sectionName == "Юридическая информация"
+                val comment = "Синтетический комментарий R3"
+                section(sectionName)
+                click("Не проверено")
+                click(heading, scroll = false)
+                click(category)
+                input("Комментарий (необязательно)", comment)
+                save()
+                click(heading)
+                click("Не проверено", scroll = false)
+                click("Сохранить")
+                await { exists("Изменить результат проверки?") }
+                node(label).performScrollTo().assertIsDisplayed()
+                val commentLoss = node("Комментарий к проверке")
+                if (profile == "fix") commentLoss.performScrollTo().assertIsDisplayed() else commentLoss.assertDoesNotExist()
+                snapshot("r3-$profile-${if (legal) "pledge" else "taxi"}")
+                click("Отмена", scroll = false)
+                await { !exists("Изменить результат проверки?") }
+                val saved = runBlocking { repository.getCars().single() }
+                val check = if (legal) saved.legal else saved.usage
+                assertEquals("found", check.text("status"))
+                assertEquals(listOf(if (legal) "pledge" else "taxi"), check.strings("categories"))
+                assertEquals(comment, check.text("comment"))
+
+                click("Сохранить")
+                await { exists("Изменить результат проверки?") }
+                if (legal) {
+                    runBlocking {
+                        repository.execute(WriteAttempt(WriteCommand("POST", "api/cars/${saved.id}/notes",
+                            mapOf("title" to null, "text" to "Конкурентная заметка R3"), saved.id), revision = saved.revision))
+                    }
+                    click("Изменить статус", scroll = false)
+                    await { exists("Данные изменились. Проверьте обновлённые сведения и повторите действие.") }
+                    node("Не проверено").assertExists()
+                    assertEquals("found", runBlocking { repository.getCar(saved.id) }.legal.text("status"))
+                    click("Сохранить")
+                    await { exists("Изменить результат проверки?") }
+                    node(label).assertExists()
+                }
+                click("Изменить статус", scroll = false)
+                settled()
+                val updated = runBlocking { repository.getCar(saved.id) }
+                assertEquals("unchecked", (if (legal) updated.legal else updated.usage).text("status"))
+                assertTrue(updated.notes.any { it.text("text") == "Конкурентная заметка R3" })
+            }
+            println("R3_UI $profile: pledge, taxi, cancel, stale token, draft and explicit reconfirmation verified")
+        } finally {
+            database.close()
+        }
+    }
 
     @Test fun mobileFormsPersistThroughTheRealBackend() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("r2Ui") == "true")

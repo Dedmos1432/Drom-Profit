@@ -71,14 +71,17 @@ internal fun NextOperationDialog(
                     Text("Автомобиль и все записи о нём будут удалены из сравнения. Восстановить их не получится.")
                 } else {
                     nextStatus?.let { Text("Новый результат — $it", fontWeight = FontWeight.SemiBold) }
-                    if (groups.isNotEmpty()) Text("Будут удалены связанные сведения")
-                    groups.forEach { group ->
-                        HorizontalDivider()
-                        LossEntry(group.item)
-                        group.related.forEach { related ->
-                            LossEntry(related, linked = true, modifier = Modifier.padding(start = 12.dp))
-                        }
+                }
+                val visibleLosses = groups.filterNot { removingCar && it.item.text("kind") == "car" && car != null }
+                if (visibleLosses.isNotEmpty()) Text("Будут удалены связанные сведения")
+                visibleLosses.forEach { group ->
+                    HorizontalDivider()
+                    LossEntry(group.item)
+                    group.related.forEach { related ->
+                        LossEntry(related, linked = true, modifier = Modifier.padding(start = 12.dp))
                     }
+                }
+                if (!removingCar) {
                     val after = plan.afterTotal
                     if (after != null && after != plan.beforeTotal) {
                         Surface(
@@ -116,7 +119,7 @@ internal fun NextOperationDialog(
 }
 
 @Composable
-private fun LossEntry(item: RecordData, linked: Boolean = false, modifier: Modifier = Modifier) {
+private fun LossEntry(item: RecordData, modifier: Modifier = Modifier, linked: Boolean = false) {
     val kind = item.text("kind")
     val title = confirmationTitle(item)
     val amount = item.long("amount")?.let(::money) ?: when (kind) {
