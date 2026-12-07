@@ -40,7 +40,12 @@ import styles from './ComparisonTable.module.css';
 function ListingLink({ car }: { car: Car }) {
   if (isDemoListing(car.listing.listing_url)) {
     return (
-      <a className={styles.name} href={import.meta.env.BASE_URL + 'demo-showcase.html#' + car.listing.listing_id}>
+      <a
+        className={styles.name}
+        href={import.meta.env.BASE_URL + 'demo-showcase.html#' + car.listing.listing_id}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         {carName(car)}
       </a>
     );
