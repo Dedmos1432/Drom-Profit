@@ -1,0 +1,476 @@
+[
+  {
+    "id": "legal:unchecked→unchecked",
+    "setup": [],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"unchecked","categories":[]}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"unchecked","categories":[],"comment":null}}
+  },
+  {
+    "id": "legal:unchecked→found",
+    "setup": [],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"]}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":null}}
+  },
+  {
+    "id": "legal:unchecked→clear",
+    "setup": [],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"clear","categories":[]}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"clear","categories":[],"comment":null}}
+  },
+  {
+    "id": "legal:found→unchecked",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"]}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"unchecked","categories":[]}},
+    "losses": [{"kind":"inspection","key":"legal","title":"Юридическая проверка","amount":null,"included":null},{"kind":"legal_category","key":"pledge","title":"pledge","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"unchecked","categories":[],"comment":null}}
+  },
+  {
+    "id": "legal:found→found",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"]}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"]}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":null}}
+  },
+  {
+    "id": "legal:found→clear",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"]}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"clear","categories":[]}},
+    "losses": [{"kind":"inspection","key":"legal","title":"Юридическая проверка","amount":null,"included":null},{"kind":"legal_category","key":"pledge","title":"pledge","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"clear","categories":[],"comment":null}}
+  },
+  {
+    "id": "legal:clear→unchecked",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"clear","categories":[]},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"unchecked","categories":[]}},
+    "losses": [{"kind":"benefit","key":"{auto}","title":"Юридические риски не обнаружены","amount":null,"included":true},{"kind":"inspection","key":"legal","title":"Юридическая проверка","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"unchecked","categories":[],"comment":null}}
+  },
+  {
+    "id": "legal:clear→found",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"clear","categories":[]},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"]}},
+    "losses": [],
+    "plainRemovals": ["{auto}"],
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":null}}
+  },
+  {
+    "id": "legal:clear→clear",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"clear","categories":[]},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"clear","categories":[]}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"clear","categories":[],"comment":null}}
+  },
+  {
+    "id": "usage:unchecked→unchecked",
+    "setup": [],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"unchecked","categories":[]}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"unchecked","categories":[],"comment":null}}
+  },
+  {
+    "id": "usage:unchecked→found",
+    "setup": [],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"]}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"found","categories":["taxi"],"comment":null}}
+  },
+  {
+    "id": "usage:unchecked→clear",
+    "setup": [],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"clear","categories":[]}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"clear","categories":[],"comment":null}}
+  },
+  {
+    "id": "usage:found→unchecked",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"]}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"unchecked","categories":[]}},
+    "losses": [{"kind":"inspection","key":"usage","title":"История эксплуатации","amount":null,"included":null},{"kind":"usage_category","key":"taxi","title":"taxi","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"unchecked","categories":[],"comment":null}}
+  },
+  {
+    "id": "usage:found→found",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"]}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"]}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"found","categories":["taxi"],"comment":null}}
+  },
+  {
+    "id": "usage:found→clear",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"]}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"clear","categories":[]}},
+    "losses": [{"kind":"inspection","key":"usage","title":"История эксплуатации","amount":null,"included":null},{"kind":"usage_category","key":"taxi","title":"taxi","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"clear","categories":[],"comment":null}}
+  },
+  {
+    "id": "usage:clear→unchecked",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"clear","categories":[]},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"unchecked","categories":[]}},
+    "losses": [{"kind":"benefit","key":"{auto}","title":"Негативные особенности эксплуатации не выявлены","amount":null,"included":true},{"kind":"inspection","key":"usage","title":"История эксплуатации","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"unchecked","categories":[],"comment":null}}
+  },
+  {
+    "id": "usage:clear→found",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"clear","categories":[]},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"]}},
+    "losses": [],
+    "plainRemovals": ["{auto}"],
+    "final": {"usage":{"status":"found","categories":["taxi"],"comment":null}}
+  },
+  {
+    "id": "usage:clear→clear",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"clear","categories":[]},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"clear","categories":[]}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"clear","categories":[],"comment":null}}
+  },
+  {
+    "id": "accidents:unchecked→unchecked",
+    "setup": [],
+    "command": {"method":"PUT","path":"/accident-status","body":{"status":"unchecked"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"accident_status":"unchecked"}
+  },
+  {
+    "id": "accidents:unchecked→found",
+    "setup": [],
+    "command": {"method":"POST","path":"/accidents","body":{"date_or_period":"Синтетическое ДТП","description":null,"severity":"minor"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"accident_status":"found"}
+  },
+  {
+    "id": "accidents:unchecked→clear",
+    "setup": [],
+    "command": {"method":"PUT","path":"/accident-status","body":{"status":"clear"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"accident_status":"clear"}
+  },
+  {
+    "id": "accidents:found→unchecked",
+    "setup": [{"method":"POST","path":"/accidents","body":{"date_or_period":"Синтетическое ДТП","description":null,"severity":"minor"},"capture":{"child":"accidents/0/id"}}],
+    "command": {"method":"PUT","path":"/accident-status","body":{"status":"unchecked"}},
+    "losses": [{"kind":"inspection","key":"accidents","title":"Проверка ДТП","amount":null,"included":null},{"kind":"accident","key":"{child}","title":"Синтетическое ДТП","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"accident_status":"unchecked"}
+  },
+  {
+    "id": "accidents:found→found",
+    "setup": [{"method":"POST","path":"/accidents","body":{"date_or_period":"Синтетическое ДТП","description":null,"severity":"minor"},"capture":{"child":"accidents/0/id"}}],
+    "command": {"method":"PUT","path":"/accident-status","body":{"status":"found"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"accident_status":"found"}
+  },
+  {
+    "id": "accidents:found→clear",
+    "setup": [{"method":"POST","path":"/accidents","body":{"date_or_period":"Синтетическое ДТП","description":null,"severity":"minor"},"capture":{"child":"accidents/0/id"}}],
+    "command": {"method":"PUT","path":"/accident-status","body":{"status":"clear"}},
+    "losses": [{"kind":"inspection","key":"accidents","title":"Проверка ДТП","amount":null,"included":null},{"kind":"accident","key":"{child}","title":"Синтетическое ДТП","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"accident_status":"clear"}
+  },
+  {
+    "id": "accidents:clear→unchecked",
+    "setup": [{"method":"PUT","path":"/accident-status","body":{"status":"clear"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/accident-status","body":{"status":"unchecked"}},
+    "losses": [{"kind":"benefit","key":"{auto}","title":"ДТП не обнаружены","amount":null,"included":true},{"kind":"inspection","key":"accidents","title":"Проверка ДТП","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"accident_status":"unchecked"}
+  },
+  {
+    "id": "accidents:clear→found",
+    "setup": [{"method":"PUT","path":"/accident-status","body":{"status":"clear"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"POST","path":"/accidents","body":{"date_or_period":"Синтетическое ДТП","description":null,"severity":"minor"}},
+    "losses": [],
+    "plainRemovals": ["{auto}"],
+    "final": {"accident_status":"found"}
+  },
+  {
+    "id": "accidents:clear→clear",
+    "setup": [{"method":"PUT","path":"/accident-status","body":{"status":"clear"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/accident-status","body":{"status":"clear"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"accident_status":"clear"}
+  },
+  {
+    "id": "defects:unchecked→unchecked",
+    "setup": [],
+    "command": {"method":"PUT","path":"/technical-status","body":{"status":"unchecked"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"technical_status":"unchecked"}
+  },
+  {
+    "id": "defects:unchecked→found",
+    "setup": [],
+    "command": {"method":"POST","path":"/defects","body":{"title":"Синтетический недостаток","comment":"Синтетическая заметка","severity":"minor"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"technical_status":"found"}
+  },
+  {
+    "id": "defects:unchecked→clear",
+    "setup": [],
+    "command": {"method":"PUT","path":"/technical-status","body":{"status":"clear"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"technical_status":"clear"}
+  },
+  {
+    "id": "defects:found→unchecked",
+    "setup": [{"method":"POST","path":"/defects","body":{"title":"Синтетический недостаток","comment":"Синтетическая заметка","severity":"minor"},"capture":{"child":"defects/0/id","expense":"expenses/0/id"}}],
+    "command": {"method":"PUT","path":"/technical-status","body":{"status":"unchecked"}},
+    "losses": [{"kind":"expense","key":"{expense}","title":"Синтетический недостаток","amount":null,"included":true},{"kind":"inspection","key":"defects","title":"Техническое состояние","amount":null,"included":null},{"kind":"defect","key":"{child}","title":"Синтетический недостаток","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"technical_status":"unchecked"}
+  },
+  {
+    "id": "defects:found→found",
+    "setup": [{"method":"POST","path":"/defects","body":{"title":"Синтетический недостаток","comment":"Синтетическая заметка","severity":"minor"},"capture":{"child":"defects/0/id","expense":"expenses/0/id"}}],
+    "command": {"method":"PUT","path":"/technical-status","body":{"status":"found"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"technical_status":"found"}
+  },
+  {
+    "id": "defects:found→clear",
+    "setup": [{"method":"POST","path":"/defects","body":{"title":"Синтетический недостаток","comment":"Синтетическая заметка","severity":"minor"},"capture":{"child":"defects/0/id","expense":"expenses/0/id"}}],
+    "command": {"method":"PUT","path":"/technical-status","body":{"status":"clear"}},
+    "losses": [{"kind":"expense","key":"{expense}","title":"Синтетический недостаток","amount":null,"included":true},{"kind":"inspection","key":"defects","title":"Техническое состояние","amount":null,"included":null},{"kind":"defect","key":"{child}","title":"Синтетический недостаток","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"technical_status":"clear"}
+  },
+  {
+    "id": "defects:clear→unchecked",
+    "setup": [{"method":"PUT","path":"/technical-status","body":{"status":"clear"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/technical-status","body":{"status":"unchecked"}},
+    "losses": [{"kind":"benefit","key":"{auto}","title":"Техническое состояние без замечаний","amount":null,"included":true},{"kind":"inspection","key":"defects","title":"Техническое состояние","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"technical_status":"unchecked"}
+  },
+  {
+    "id": "defects:clear→found",
+    "setup": [{"method":"PUT","path":"/technical-status","body":{"status":"clear"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"POST","path":"/defects","body":{"title":"Синтетический недостаток","comment":"Синтетическая заметка","severity":"minor"}},
+    "losses": [],
+    "plainRemovals": ["{auto}"],
+    "final": {"technical_status":"found"}
+  },
+  {
+    "id": "defects:clear→clear",
+    "setup": [{"method":"PUT","path":"/technical-status","body":{"status":"clear"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/technical-status","body":{"status":"clear"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"technical_status":"clear"}
+  },
+  {
+    "id": "legal: reset loses comment",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge","arrest"],"comment":"Синтетический комментарий"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"unchecked","categories":[]}},
+    "losses": [{"kind":"inspection","key":"legal","title":"Юридическая проверка","amount":null,"included":null},{"kind":"inspection","key":"legal.comment","title":"Комментарий к проверке","amount":null,"included":null},{"kind":"legal_category","key":"pledge","title":"pledge","amount":null,"included":null},{"kind":"legal_category","key":"arrest","title":"arrest","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"unchecked","categories":[],"comment":null}}
+  },
+  {
+    "id": "legal: clear loses comment",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge","arrest"],"comment":"Синтетический комментарий"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"clear","categories":[],"comment":null}},
+    "losses": [{"kind":"inspection","key":"legal","title":"Юридическая проверка","amount":null,"included":null},{"kind":"inspection","key":"legal.comment","title":"Комментарий к проверке","amount":null,"included":null},{"kind":"legal_category","key":"pledge","title":"pledge","amount":null,"included":null},{"kind":"legal_category","key":"arrest","title":"arrest","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"clear","categories":[],"comment":null}}
+  },
+  {
+    "id": "legal: new result loses comment",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"],"comment":null}},
+    "losses": [{"kind":"benefit","key":"{auto}","title":"Юридические риски не обнаружены","amount":null,"included":true},{"kind":"inspection","key":"legal","title":"Юридическая проверка","amount":null,"included":null},{"kind":"inspection","key":"legal.comment","title":"Комментарий к проверке","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":null}}
+  },
+  {
+    "id": "legal: reset clear loses comment",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"unchecked","categories":[]}},
+    "losses": [{"kind":"benefit","key":"{auto}","title":"Юридические риски не обнаружены","amount":null,"included":true},{"kind":"inspection","key":"legal","title":"Юридическая проверка","amount":null,"included":null},{"kind":"inspection","key":"legal.comment","title":"Комментарий к проверке","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"unchecked","categories":[],"comment":null}}
+  },
+  {
+    "id": "legal: new result carries comment",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"],"comment":"Синтетический комментарий"}},
+    "losses": [],
+    "plainRemovals": ["{auto}"],
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":"Синтетический комментарий"}}
+  },
+  {
+    "id": "legal: new result replaces comment explicitly",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"],"comment":"Исправленный комментарий"}},
+    "losses": [],
+    "plainRemovals": ["{auto}"],
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":"Исправленный комментарий"}}
+  },
+  {
+    "id": "legal: clear carries comment",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge","arrest"],"comment":"Синтетический комментарий"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"}},
+    "losses": [{"kind":"inspection","key":"legal","title":"Юридическая проверка","amount":null,"included":null},{"kind":"legal_category","key":"pledge","title":"pledge","amount":null,"included":null},{"kind":"legal_category","key":"arrest","title":"arrest","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"clear","categories":[],"comment":"Синтетический комментарий"}}
+  },
+  {
+    "id": "legal: same status explicitly clears and removes category",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge","arrest"],"comment":"Синтетический комментарий"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"],"comment":null}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":null}}
+  },
+  {
+    "id": "legal: same status edits comment",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge","arrest"],"comment":"Синтетический комментарий"}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"],"comment":"Исправленный комментарий"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":"Исправленный комментарий"}}
+  },
+  {
+    "id": "usage: reset loses comment",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi","carsharing"],"comment":"Синтетический комментарий"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"unchecked","categories":[]}},
+    "losses": [{"kind":"inspection","key":"usage","title":"История эксплуатации","amount":null,"included":null},{"kind":"inspection","key":"usage.comment","title":"Комментарий к проверке","amount":null,"included":null},{"kind":"usage_category","key":"taxi","title":"taxi","amount":null,"included":null},{"kind":"usage_category","key":"carsharing","title":"carsharing","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"unchecked","categories":[],"comment":null}}
+  },
+  {
+    "id": "usage: clear loses comment",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi","carsharing"],"comment":"Синтетический комментарий"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"clear","categories":[],"comment":null}},
+    "losses": [{"kind":"inspection","key":"usage","title":"История эксплуатации","amount":null,"included":null},{"kind":"inspection","key":"usage.comment","title":"Комментарий к проверке","amount":null,"included":null},{"kind":"usage_category","key":"taxi","title":"taxi","amount":null,"included":null},{"kind":"usage_category","key":"carsharing","title":"carsharing","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"clear","categories":[],"comment":null}}
+  },
+  {
+    "id": "usage: new result loses comment",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"],"comment":null}},
+    "losses": [{"kind":"benefit","key":"{auto}","title":"Негативные особенности эксплуатации не выявлены","amount":null,"included":true},{"kind":"inspection","key":"usage","title":"История эксплуатации","amount":null,"included":null},{"kind":"inspection","key":"usage.comment","title":"Комментарий к проверке","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"found","categories":["taxi"],"comment":null}}
+  },
+  {
+    "id": "usage: reset clear loses comment",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"unchecked","categories":[]}},
+    "losses": [{"kind":"benefit","key":"{auto}","title":"Негативные особенности эксплуатации не выявлены","amount":null,"included":true},{"kind":"inspection","key":"usage","title":"История эксплуатации","amount":null,"included":null},{"kind":"inspection","key":"usage.comment","title":"Комментарий к проверке","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"unchecked","categories":[],"comment":null}}
+  },
+  {
+    "id": "usage: new result carries comment",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"],"comment":"Синтетический комментарий"}},
+    "losses": [],
+    "plainRemovals": ["{auto}"],
+    "final": {"usage":{"status":"found","categories":["taxi"],"comment":"Синтетический комментарий"}}
+  },
+  {
+    "id": "usage: new result replaces comment explicitly",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"],"comment":"Исправленный комментарий"}},
+    "losses": [],
+    "plainRemovals": ["{auto}"],
+    "final": {"usage":{"status":"found","categories":["taxi"],"comment":"Исправленный комментарий"}}
+  },
+  {
+    "id": "usage: clear carries comment",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi","carsharing"],"comment":"Синтетический комментарий"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"}},
+    "losses": [{"kind":"inspection","key":"usage","title":"История эксплуатации","amount":null,"included":null},{"kind":"usage_category","key":"taxi","title":"taxi","amount":null,"included":null},{"kind":"usage_category","key":"carsharing","title":"carsharing","amount":null,"included":null}],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"clear","categories":[],"comment":"Синтетический комментарий"}}
+  },
+  {
+    "id": "usage: same status explicitly clears and removes category",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi","carsharing"],"comment":"Синтетический комментарий"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"],"comment":null}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"found","categories":["taxi"],"comment":null}}
+  },
+  {
+    "id": "usage: same status edits comment",
+    "setup": [{"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi","carsharing"],"comment":"Синтетический комментарий"}}],
+    "command": {"method":"PUT","path":"/usage","body":{"status":"found","categories":["taxi"],"comment":"Исправленный комментарий"}},
+    "losses": [],
+    "plainRemovals": [],
+    "final": {"usage":{"status":"found","categories":["taxi"],"comment":"Исправленный комментарий"}}
+  },
+  {
+    "id": "same_title_defects_with_null_zero_positive_and_manual_expense",
+    "setup": [{"method":"POST","path":"/expenses","body":{"title":"Ручной расход","amount":700},"capture":{"manual":"expenses/0/id"}},{"method":"POST","path":"/defects","body":{"title":"Синтетический недостаток","comment":"Синтетическая заметка","severity":"minor"},"capture":{"defect1":"defects/0/id","cost1":"expenses/1/id"}},{"method":"POST","path":"/defects","body":{"title":"Синтетический недостаток","comment":"Синтетическая заметка","severity":"minor"},"capture":{"defect2":"defects/1/id","cost2":"expenses/2/id"}},{"method":"POST","path":"/defects","body":{"title":"Синтетический недостаток","comment":"Синтетическая заметка","severity":"minor"},"capture":{"defect3":"defects/2/id","cost3":"expenses/3/id"}},{"method":"PUT","path":"/expenses/{cost2}/amount","body":{"amount":0}},{"method":"PUT","path":"/expenses/{cost2}/inclusion","body":{"included":false}},{"method":"PUT","path":"/expenses/{cost3}/amount","body":{"amount":500}}],
+    "command": {"method":"PUT","path":"/technical-status","body":{"status":"clear"}},
+    "losses": [{"kind":"expense","key":"{cost1}","title":"Синтетический недостаток","amount":null,"included":true},{"kind":"expense","key":"{cost2}","title":"Синтетический недостаток","amount":0,"included":false},{"kind":"expense","key":"{cost3}","title":"Синтетический недостаток","amount":500,"included":true},{"kind":"inspection","key":"defects","title":"Техническое состояние","amount":null,"included":null},{"kind":"defect","key":"{defect1}","title":"Синтетический недостаток","amount":null,"included":null},{"kind":"defect","key":"{defect2}","title":"Синтетический недостаток","amount":null,"included":null},{"kind":"defect","key":"{defect3}","title":"Синтетический недостаток","amount":null,"included":null}],
+    "totalDelta": -500,
+    "final": {"technical_status":"clear"}
+  },
+  {
+    "id": "multiple accident events removed, including event with description only",
+    "setup": [{"method":"POST","path":"/accidents","body":{"date_or_period":"Синтетическое ДТП","description":null,"severity":"minor"},"capture":{"event1":"accidents/0/id"}},{"method":"POST","path":"/accidents","body":{"date_or_period":null,"description":"Синтетическое описание события","severity":"minor"},"capture":{"event2":"accidents/1/id"}}],
+    "command": {"method":"PUT","path":"/accident-status","body":{"status":"clear"}},
+    "losses": [{"kind":"inspection","key":"accidents","title":"Проверка ДТП","amount":null,"included":null},{"kind":"accident","key":"{event1}","title":"Синтетическое ДТП","amount":null,"included":null},{"kind":"accident","key":"{event2}","title":"Синтетическое описание события","amount":null,"included":null}],
+    "final": {"accident_status":"clear"}
+  },
+  {
+    "id": "clear legal benefit 420, included true",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}},{"method":"PUT","path":"/benefits/{auto}/amount","body":{"amount":420}},{"method":"PUT","path":"/benefits/{auto}/inclusion","body":{"included":true}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"],"comment":"Синтетический комментарий"}},
+    "losses": [{"kind":"benefit","key":"{auto}","title":"Юридические риски не обнаружены","amount":420,"included":true}],
+    "plainRemovals": [],
+    "totalDelta": 420,
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":"Синтетический комментарий"}}
+  },
+  {
+    "id": "clear legal benefit 0, included true",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}},{"method":"PUT","path":"/benefits/{auto}/amount","body":{"amount":0}},{"method":"PUT","path":"/benefits/{auto}/inclusion","body":{"included":true}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"],"comment":"Синтетический комментарий"}},
+    "losses": [],
+    "plainRemovals": ["{auto}"],
+    "totalDelta": 0,
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":"Синтетический комментарий"}}
+  },
+  {
+    "id": "clear legal benefit 420, included false",
+    "setup": [{"method":"PUT","path":"/legal","body":{"status":"clear","categories":[],"comment":"Синтетический комментарий"},"capture":{"auto":"benefits/0/id"}},{"method":"PUT","path":"/benefits/{auto}/amount","body":{"amount":420}},{"method":"PUT","path":"/benefits/{auto}/inclusion","body":{"included":false}}],
+    "command": {"method":"PUT","path":"/legal","body":{"status":"found","categories":["pledge"],"comment":"Синтетический комментарий"}},
+    "losses": [],
+    "plainRemovals": ["{auto}"],
+    "totalDelta": 0,
+    "final": {"legal":{"status":"found","categories":["pledge"],"comment":"Синтетический комментарий"}}
+  }
+]
