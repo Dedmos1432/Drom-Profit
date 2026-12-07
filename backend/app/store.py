@@ -12,7 +12,7 @@ from uuid import uuid4
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from . import domain, schema_v2 as s
+from . import analytics, domain, schema_v2 as s
 from .errors import APIError, not_found
 
 CHILDREN = {
@@ -30,16 +30,26 @@ def _hash(value):
 
 def create_session(db):
     token = secrets.token_urlsafe(32)
-    db.execute(insert(s.sessions).values(id=str(uuid4()), token_hash=_hash(token)))
+    statement = insert(s.sessions).values(id=str(uuid4()), token_hash=_hash(token))
+    if analytics.enabled(db):
+        analytics.bind(db, db.scalar(statement.returning(s.sessions.c.confirmation_secret)))
+    else:
+        db.execute(statement)
     db.commit()
+    analytics.record_session(db)
     return {"token": token, "token_type": "bearer"}
 
 
 def authenticate(db, bearer_token):
     if bearer_token:
-        sid = db.scalar(select(s.sessions.c.id).where(s.sessions.c.token_hash == _hash(bearer_token)))
-        if sid:
-            return sid
+        columns = [s.sessions.c.id]
+        if analytics.enabled(db):
+            columns.append(s.sessions.c.confirmation_secret)
+        row = db.execute(select(*columns).where(s.sessions.c.token_hash == _hash(bearer_token))).first()
+        if row:
+            if len(row) == 2:
+                analytics.bind(db, row[1])
+            return row[0]
     raise APIError(401, "unauthorized", "Требуется токен сессии", {"WWW-Authenticate": "Bearer"})
 
 
@@ -310,12 +320,16 @@ def mutate(db, sid, key, method, operation_id, params, body, revision, confirmat
         db.execute(update(s.replays).where(s.replays.c.car_id == car_id, s.replays.c.session_id == sid)
                    .values(state="invalidated", response_payload=None))
         return _record(db, sid, key, fingerprint, car_id, 204, None)
-    if changed != old:
+    modified = changed != old
+    if modified:
         changed["revision"] = revision + 1
         db.execute(update(s.cars).where(owner).values(**_mutable_values(changed)))
         _write_children(db, car_id, old, changed)
-    return _record(db, sid, key, fingerprint, car_id, 201 if operation_id.startswith("create") else 200,
-                   _validated(changed))
+    result = _record(db, sid, key, fingerprint, car_id, 201 if operation_id.startswith("create") else 200,
+                     _validated(changed))
+    if modified:
+        analytics.record_save(db, operation_id, key)
+    return result
 
 
 def _duplicate(db, sid, identity):
@@ -326,7 +340,7 @@ def _duplicate(db, sid, identity):
         raise _conflict("duplicate_listing")
 
 
-def import_car(db, sid, key, url, canonicalize, fetch_snapshot):
+def import_car(db, sid, key, url, canonicalize, fetch_snapshot, *, started=None):
     fingerprint = _hash(_canonical([sid, "POST", "importCar", url]))
     owner = str(uuid4())
     while True:
@@ -371,7 +385,7 @@ def import_car(db, sid, key, url, canonicalize, fetch_snapshot):
             created_at=datetime.fromisoformat(detail["created_at"].replace("Z", "+00:00")),
             **values, **_mutable_values(detail)))
         db.execute(delete(s.leases).where(owned))
-        return _record(db, sid, key, fingerprint, detail["id"], 201, detail)
+        result = _record(db, sid, key, fingerprint, detail["id"], 201, detail)
     except Exception as exc:
         db.rollback()
         _gate(db, sid, key)
@@ -381,3 +395,5 @@ def import_car(db, sid, key, url, canonicalize, fetch_snapshot):
         if isinstance(exc, IntegrityError) and exc.orig.diag.constraint_name == "uq_cars_session_source_listing":
             raise _conflict("duplicate_listing") from exc
         raise
+    analytics.record_import(db, sid, key, started)
+    return result

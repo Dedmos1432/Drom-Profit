@@ -81,6 +81,10 @@ def session_for(engine: Engine) -> Iterator[Session]:
 def get_db(request: Request) -> Iterator[Session]:
     engine = request.app.state.read_engine if request.method == "GET" else request.app.state.engine
     with session_for(engine) as session:
+        session.info["analytics_enabled"] = request.app.state.analytics_enabled
+        platform = request.headers.get("X-Client-Platform")
+        if platform in {"web", "android"}:
+            session.info["client_platform"] = platform
         yield session
 
 

@@ -8,6 +8,7 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from psycopg import sql
 
+from .analytics_schema_v1 import ANALYTICS_ACL
 from .db import database_url, make_engine, read_password_file
 
 
@@ -68,6 +69,7 @@ def restrict_metadata(connection, relations):
         connection.exec_driver_sql("REVOKE INSERT, UPDATE, DELETE ON public.alembic_version FROM drom_runtime")
     if "sessions" in relations:
         connection.exec_driver_sql("REVOKE UPDATE, DELETE ON public.sessions FROM drom_runtime")
+    connection.exec_driver_sql(ANALYTICS_ACL)
 
 
 def provision(connection):
@@ -113,6 +115,22 @@ def provision(connection):
             f"ALTER ROLE {quoted} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT "
             f"NOREPLICATION NOBYPASSRLS PASSWORD {literal}"
         )
+
+    for role in ("drom_analytics_reader", "drom_analytics_curator"):
+        if not connection.exec_driver_sql("SELECT to_regrole(%s)", (role,)).scalar():
+            connection.exec_driver_sql(f"CREATE ROLE {role} NOLOGIN")
+        connection.exec_driver_sql(
+            f"ALTER ROLE {role} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS"
+        )
+        if connection.exec_driver_sql(
+            "SELECT 1 FROM pg_auth_members WHERE member = to_regrole(%s) OR roleid = to_regrole(%s) LIMIT 1",
+            (role, role),
+        ).first():
+            raise ValueError("Unexpected analytics role membership")
+        connection.exec_driver_sql(f"REVOKE ALL ON DATABASE drom_profit FROM {role}")
+        connection.exec_driver_sql(f"REVOKE ALL ON SCHEMA public FROM {role}")
+        connection.exec_driver_sql(f"REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {role}")
+        connection.exec_driver_sql(f"GRANT USAGE ON SCHEMA public TO {role}")
 
     relations = use_owned_schema(connection)
     login_roles = ", ".join(ROLE_FILES)

@@ -82,15 +82,16 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 await run_in_threadpool(client.close)
             await run_in_threadpool(engine.dispose)
 
-    app = FastAPI(title="Drom Profit", version="2.0.0", lifespan=lifespan)
+    app = FastAPI(title="Drom Profit", version="2.1.0", lifespan=lifespan)
+    app.state.analytics_enabled = environ.get("DROM_ANALYTICS_ENABLED", "no") == "yes"
     origins = [v.strip() for v in environ.get("DROM_CORS_ORIGINS", "").split(",") if v.strip()]
     if "*" in origins:
         raise ValueError("DROM_CORS_ORIGINS требует список точных origins")
-    exposed_headers = ["Retry-After", "WWW-Authenticate", "Cache-Control"]
+    exposed_headers = ["Retry-After", "WWW-Authenticate", "Cache-Control", "X-Product-Analytics"]
     app.add_middleware(CORSMiddleware, allow_origins=origins,
                        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
                        allow_headers=["Authorization", "Content-Type", "Idempotency-Key",
-                                      "X-Car-Revision", "X-Confirmation-Token"],
+                                      "X-Car-Revision", "X-Confirmation-Token", "X-Client-Platform"],
                        expose_headers=exposed_headers)
 
     @app.middleware("http")
@@ -107,6 +108,8 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 headers["Access-Control-Expose-Headers"] = ", ".join(exposed_headers)
             response = JSONResponse({"code": "internal_error", "message": "Внутренняя ошибка сервера"}, 500, headers)
         response.headers["Cache-Control"] = "no-store"
+        if request.url.path.startswith("/api/"):
+            response.headers["X-Product-Analytics"] = "on" if app.state.analytics_enabled else "off"
         return response
 
     @app.exception_handler(DomainError)

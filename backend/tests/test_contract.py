@@ -166,7 +166,7 @@ def test_cors_preflight_and_safe_errors(db_url, monkeypatch, caplog):
                 preflight = client.options("/api/cars/example", headers={
                     "Origin": origin if allowed else "http://localhost:5174",
                     "Access-Control-Request-Method": method,
-                    "Access-Control-Request-Headers": "authorization,idempotency-key,x-car-revision,x-confirmation-token",
+                    "Access-Control-Request-Headers": "authorization,idempotency-key,x-car-revision,x-confirmation-token,x-client-platform",
                 })
                 assert preflight.status_code == (200 if allowed else 400)
                 assert preflight.headers.get("Access-Control-Allow-Origin") == (origin if allowed else None)
@@ -186,7 +186,7 @@ def test_cors_preflight_and_safe_errors(db_url, monkeypatch, caplog):
         for reply in (unauthorized, failed):
             assert reply.headers["Access-Control-Allow-Origin"] == origin
             assert set(reply.headers["Access-Control-Expose-Headers"].split(", ")) == {
-                "Cache-Control", "Retry-After", "WWW-Authenticate",
+                "Cache-Control", "Retry-After", "WWW-Authenticate", "X-Product-Analytics",
             }
     assert "synthetic internal details" not in caplog.text
     assert sum(record.getMessage() == "request_failed exception_type=RuntimeError"

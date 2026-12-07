@@ -27,8 +27,8 @@ def request(method, path, headers=None, body=None):
 
 def main():
     status, contract = request("GET", "/openapi.json")
-    assert status == 200 and contract["info"]["version"] == "2.0.0"
-    assert sum(map(len, contract["paths"].values())) == 35
+    assert status == 200 and contract["info"]["version"] == "2.1.0"
+    assert sum(map(len, contract["paths"].values())) == 36
     status, session = request("POST", "/api/session")
     assert status == 201 and session["token_type"] == "bearer"
     owner = {"Authorization": f"Bearer {session['token']}"}
