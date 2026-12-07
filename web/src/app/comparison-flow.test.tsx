@@ -159,6 +159,9 @@ it('switches the visual header when the photo boundary crosses the viewport', as
     expect(compactHeader).toHaveAttribute('inert');
     expect(fullHeader).not.toHaveTextContent(/₽|Рыночная оценка/);
     const card = within(fullHeader);
+    const demoPhoto = card.getByTitle('Демонстрационное фото модели');
+    expect(demoPhoto).toHaveAttribute('src', '/demo/vehicles/camry-xv50-silver.jpg');
+    fireEvent.error(demoPhoto);
     expect(card.getByRole('img', { name: 'Нет фотографии' })).toBeVisible();
     expect(card.getByRole('button', { name: 'Удалить Toyota Camry' })).toBeVisible();
     expect(card.getByRole('button', { name: '2018' })).toBeVisible();

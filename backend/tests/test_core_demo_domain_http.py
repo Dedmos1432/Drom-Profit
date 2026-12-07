@@ -98,7 +98,7 @@ class SyntheticParser(DemoParser):
     (lambda r: r | {"listing": r["listing"] | {"listing_id": "990000002"}}, 502, "source_identity_mismatch"),
     (lambda r: r | {"listing": r["listing"] | {"description_status": "available", "description": " "}},
      502, "source_invalid_response"),
-    (lambda r: r | {"listing": r["listing"] | {"description": "Unexpected"}}, 502, "source_invalid_response"),
+    (lambda r: r | {"listing": r["listing"] | {"description_status": "absent", "description": "Unexpected"}}, 502, "source_invalid_response"),
     (lambda r: r | {"listing": r["listing"] | {
         "characteristics": r["listing"]["characteristics"] | {"engine_volume_l": 1.2345}
     }}, 502, "source_invalid_response"),
