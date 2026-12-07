@@ -1,6 +1,6 @@
 """Selected one-at-a-time source mutations with pristine baselines and restoration."""
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 from pathlib import Path
 import re
@@ -11,9 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 BACKEND = ROOT / "backend"
 WEB_COPY = ROOT / "deploy/.local/r3/source/web"
 ARTIFACTS = BACKEND / ".local/r3-tests"
-DOCKER = ["docker", "compose", "--env-file", ".local/r3-tests/compose.env",
-          "-p", "drom-r3-tests", "-f", "compose.yaml", "-f", ".local/r3-tests-networks.yaml",
-          "--profile", "test"]
+FIX_ARTIFACTS = BACKEND / ".local/r3-fix-tests"
+FIX_WEB_COPY = ROOT / "deploy/.local/r3-fix/source/web"
 DOMAIN = "backend/app/domain.py"
 STORE = "backend/app/store.py"
 ROUTER = "backend/app/services/import_modes.py"
@@ -128,11 +127,18 @@ def process(args, directory, log):
     return {"result": status, "exit": result.returncode, "failed_tests": list(dict.fromkeys(tests))}
 
 
-def run(kind, selected, witnesses=False):
+def run(kind, selected, witnesses=False, fix=False):
+    artifacts = FIX_ARTIFACTS if fix else ARTIFACTS
+    web_copy = FIX_WEB_COPY if fix else WEB_COPY
+    project = "drom-r3-fix-tests" if fix else "drom-r3-tests"
+    profile = project.removeprefix("drom-")
+    compose = ["docker", "compose", "--env-file", f".local/{profile}/compose.env",
+               "-p", project, "-f", "compose.yaml", "-f", f".local/{profile}-networks.yaml",
+               "--profile", "test"]
     if kind == "backend":
-        scratch = ARTIFACTS / "mutation-app"
+        scratch = artifacts / "mutation-app"
         shutil.copytree(BACKEND / "app", scratch, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
-        networks = ["drom-r3-tests_test-database", "drom-r3-tests_test-redis"]
+        networks = [project + "_test-database", project + "_test-redis"]
         internal = subprocess.check_output(["docker", "network", "inspect", *networks,
                                             "--format", "{{.Internal}}"], text=True).split()
         if internal != ["true", "true"]:
@@ -140,6 +146,12 @@ def run(kind, selected, witnesses=False):
         directory = BACKEND
         tests_path = BACKEND / "tests"
         targets = PYTEST
+        if fix:
+            targets = PYTEST | {
+                "linked": PYTEST["linked"][:3] + ["tests/test_confirmation_plan.py", "-k",
+                                                 PYTEST["linked"][-1] + " or same_title_defects"],
+                "write": PYTEST["write"] + ["tests/test_confirmation_plan.py::test_revised_card_rejects_prior_confirmation"],
+            }
         if witnesses:
             tests_path = ARTIFACTS / "with-witnesses"
             shutil.copytree(BACKEND / "tests", tests_path, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
@@ -147,17 +159,23 @@ def run(kind, selected, witnesses=False):
             witness_targets = ["tests/r3_witnesses.py", "-k",
                                "test_status_reset_preserves_manual_expense or test_revised_card_rejects_prior_confirmation"]
             targets = {"linked": witness_targets, "write": witness_targets}
-        command = DOCKER + ["run", "--rm", "--no-deps", "-e", "PYTHONDONTWRITEBYTECODE=1",
+        command = compose + ["run", "--rm", "--no-deps", "-e", "PYTHONDONTWRITEBYTECODE=1",
                             "-v", f"{scratch}:/srv/backend/app:ro",
                             "-v", f"{tests_path}:/srv/backend/tests:ro", "tests",
                             "python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short"]
         locate = lambda path: scratch / Path(path).relative_to("backend/app")
     else:
-        directory = WEB_COPY
+        directory = web_copy
         targets = {"flow": ["src/r3-witnesses.test.ts"]} if witnesses else VITEST
+        if fix:
+            targets = VITEST | {"fix-flow": ["src/widgets/car-records/confirmation-regressions.test.tsx"]}
+            selected = [
+                replace(mut, group="fix-flow") if mut.id in {"W02", "W04", "W09", "W10", "W11"} else mut
+                for mut in selected
+            ]
         command = ["node", "node_modules/vitest/vitest.mjs", "run", "--reporter=default"]
         locate = lambda path: directory / Path(path).relative_to("web")
-    logs = ARTIFACTS / (f"mutation-{kind}-witnesses" if witnesses else f"mutation-{kind}")
+    logs = artifacts / (f"mutation-{kind}-witnesses" if witnesses else f"mutation-{kind}")
     logs.mkdir(parents=True, exist_ok=True)
     records = []
     for group in dict.fromkeys(mut.group for mut in selected):
@@ -194,7 +212,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kind", choices=("backend", "web"))
     parser.add_argument("--only", nargs="+", help="Run the same baselines and only these mutation IDs")
-    parser.add_argument("--witnesses", action="store_true", help="Run the independent R3 regression scenarios")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--witnesses", action="store_true", help="Run the historical independent R3 scenarios")
+    mode.add_argument("--fix", action="store_true", help="Use the isolated R3-Fix stand and normal regression tests")
     args = parser.parse_args()
     prefix = "B" if args.kind == "backend" else "W"
     candidates = [mut for mut in MUTATIONS if mut.id.startswith(prefix)]
@@ -213,7 +233,7 @@ def main():
         finally:
             path.unlink()
     else:
-        run(args.kind, selected, args.witnesses)
+        run(args.kind, selected, args.witnesses, args.fix)
 
 
 if __name__ == "__main__":

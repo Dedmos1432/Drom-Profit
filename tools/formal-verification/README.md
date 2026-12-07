@@ -83,4 +83,24 @@ python -B -m radon cc -s -n B backend/app/domain.py backend/app/store.py backend
 npx --yes --package=jscpd@4.0.5 jscpd backend/app web/src android/app/src/main/java/ru/dedmos/dromprofit/data/next android/app/src/main/java/ru/dedmos/dromprofit/presentation/screens/next --format python,typescript,tsx,kotlin --ignore "**/schema.ts,**/*.test.ts,**/*.test.tsx,**/*.d.ts,**/__pycache__/**,**/static/**" --min-lines 6 --min-tokens 65 --reporters console,json --output backend/.local/r3-tests/clones
 ```
 
-Числа, проверенные контрпримеры и решения для согласования приведены в [отчёте R3](../../docs/formal-verification-r3.md).
+Числа, проверенные контрпримеры и решения для согласования приведены в [историческом отчёте R3](../../docs/formal-verification-r3.md).
+
+## Повторная проверка R3-Fix
+
+```text
+python -B tools/formal-verification/check_models.py --fix --output backend/.local/r3-fix-tests/z3.json
+python -B tools/formal-verification/test_tools.py
+python -B tools/formal-verification/mutations.py backend --fix
+python -B tools/formal-verification/mutations.py web --fix
+```
+
+Команды R3-Fix используют тестовый проект `drom-r3-fix-tests`, настройки `backend/.local/r3-fix-tests/compose.env` и сетевой override `backend/.local/r3-fix-tests-networks.yaml`. Для Web извлеките `git archive HEAD web shared assets` в `deploy/.local/r3-fix/source` и выполните `npm ci` в `source/web`. Мутации запускают штатные файлы регрессии. Результаты пишутся в отдельные локальные каталоги R3-Fix.
+
+Для браузерной приёмки подготовьте [изолированный Showcase](../../docs/DEMO_SHOWCASE.md) в `deploy/.local/r3-fix/showcase` с отдельными образами, тестовыми томами и loopback-портами 28448/28449. Запустите Vite с `VITE_API_MODE=mock`, `VITE_MOCK_SCENARIO=empty` и флагами `--host 127.0.0.1 --port 28590 --strictPort`. Выполните из корня:
+
+```text
+npm install --prefix deploy/.local/r3-fix/browser --no-save playwright-core@1.58.2
+node tools/formal-verification/browser-r3-fix.mjs
+```
+
+В Windows вместо `npm` используйте `npm.cmd`. Переменная `R3_CHROME` указывает путь к Chromium, если он отличается от стандартного Windows Chrome. Скрипт использует локальный сертификат из подготовленного каталога, закрепляет его публичный ключ в отдельном браузерном процессе и проверяет оба провайдера. [Отчёт R3-Fix](../../docs/formal-verification-fixes-r3.md)

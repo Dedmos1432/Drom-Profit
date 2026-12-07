@@ -1,0 +1,108 @@
+; Bounded: one section, one current category or child, one linked expense,
+; one automatic benefit and one manual record. 0 unchecked, 1 found, 2 clear.
+; Sections: 0 accidents, 1 technical, 2 legal, 3 usage. Operations: 0 set,
+; 1 add child, 2 delete last child. Legal keys 0..5 with pledge=1; usage 0..4.
+(declare-const section Int)
+(declare-const before Int)
+(declare-const requested Int)
+(declare-const operation Int)
+(declare-const key Int)
+(declare-const prior-comment Bool)
+(declare-const next-comment Bool)
+(declare-const same-comment Bool)
+(declare-const estimated-expense Bool)
+(declare-const expense-included Bool)
+(declare-const benefit-valued Bool)
+(declare-const benefit-included Bool)
+(declare-const approve Bool)
+(declare-const cancelled Bool)
+(declare-const revision-current Bool)
+(declare-const token-current Bool)
+(declare-const fault Int)
+(declare-const after Int)
+(declare-const children Bool)
+(declare-const automatic Bool)
+(declare-const expense Bool)
+(declare-const manual-kept Bool)
+(declare-const plan Bool)
+(declare-const child-listed Bool)
+(declare-const expense-listed Bool)
+(declare-const benefit-listed Bool)
+(declare-const web-local Bool)
+(declare-const android-local Bool)
+(declare-const comment-listed Bool)
+(declare-const comment-visible Bool)
+(declare-const persisted-comment Bool)
+
+(define-fun structured () Bool (>= section 2))
+(define-fun reset-child () Bool (and (= before 1) (not (= requested 1))))
+(define-fun linked-before () Bool (and (= section 1) (= before 1)))
+(define-fun auto-before () Bool (= before 2))
+(define-fun lost-auto () Bool (and auto-before (not (= requested 2))))
+(define-fun backend-removed-comment () Bool
+  (and (>= section 2) prior-comment (not next-comment) (not (= requested before))))
+(define-fun lost-valued-auto () Bool (and lost-auto benefit-valued benefit-included))
+(define-fun status-loss () Bool
+  (and (= operation 0) (or reset-child (and auto-before (= requested 0))
+                          (and auto-before (= requested 1) backend-removed-comment))))
+(define-fun confirmation-needed () Bool
+  (or status-loss lost-valued-auto (and linked-before reset-child estimated-expense)))
+(define-fun authorized () Bool
+  (and (not cancelled) revision-current (or (not confirmation-needed) (and approve token-current))))
+(assert (! (and (<= 0 section 3) (<= 0 before 2) (<= 0 requested 2) (<= 0 operation 2)
+  (<= 0 fault 5) (<= 0 key (ite (= section 2) 5 4))
+  (=> (> operation 0) (not structured))
+  (=> (= operation 1) (= requested 1))
+  (=> (= operation 2) (and (= before 1) (= requested 0)))
+  (=> (and (= operation 0) (= requested 1) (not structured)) (= before 1))
+  (=> prior-comment (and structured (not (= before 0))))
+  (=> next-comment (and structured (not (= requested 0))))
+  (=> same-comment (= prior-comment next-comment))
+  (=> estimated-expense linked-before)
+  (=> expense-included linked-before)
+  (=> (or benefit-valued benefit-included) auto-before))
+  :named legal_input))
+
+(define-fun backend-commit () Bool
+  (and (or (not cancelled) (= fault 3)) revision-current
+       (or (not confirmation-needed) (and approve (or token-current (= fault 4))))))
+(define-fun implementation () Bool
+  (and (= after (ite backend-commit requested before))
+       (= children (= after 1)) (= automatic (= after 2))
+       (= expense (and (= section 1) children)) manual-kept
+       (= plan (and confirmation-needed (not cancelled) revision-current))
+       (= child-listed (and plan status-loss reset-child))
+       (= expense-listed (and plan linked-before reset-child (not (= fault 2))))
+       (= benefit-listed (and plan lost-auto))
+       (= web-local (and structured (not (and (= fault 1) (= section 2) (= key 1)))))
+       (not android-local)
+       (= comment-listed (and plan status-loss backend-removed-comment (not (= fault 5))))
+       (= comment-visible (and comment-listed structured))
+       (= persisted-comment (ite backend-commit next-comment prior-comment))))
+
+; Requirements over independent outputs, grounded separately from implementation.
+(define-fun I01 () Bool (= after (ite authorized requested before)))
+(define-fun I02 () Bool (= children (= after 1)))
+(define-fun I03 () Bool (= automatic (= after 2)))
+(define-fun I04 () Bool (= expense (and (= section 1) children)))
+(define-fun I05 () Bool (=> (and (= operation 2) authorized) (= after 0)))
+(define-fun I06 () Bool (=> cancelled (= after before)))
+(define-fun I07 () Bool (=> (not revision-current) (= after before)))
+(define-fun I08 () Bool (=> (and confirmation-needed (not token-current)) (= after before)))
+(define-fun I09 () Bool (= plan (and confirmation-needed revision-current (not cancelled))))
+(define-fun I10 () Bool (= child-listed (and plan status-loss reset-child)))
+(define-fun I11 () Bool (= expense-listed (and plan linked-before reset-child)))
+(define-fun I12 () Bool (= benefit-listed (and plan lost-auto)))
+(define-fun I13 () Bool (=> (and child-listed structured) web-local))
+(define-fun I14 () Bool (=> (and child-listed structured) android-local))
+(define-fun I15 () Bool manual-kept)
+; R3-Fix: independently state when a destructive transition requires the comment marker.
+; The old and requested fields are inputs. Persistence and UI recognition are modeled outputs.
+(define-fun automatic-loss () Bool
+  (and (or (= section 2) (= section 3)) (= operation 0)
+       (not (= requested before)) prior-comment (not next-comment)))
+(define-fun I16 () Bool
+  (and (= comment-listed (and automatic-loss revision-current (not cancelled)))
+       (= comment-visible comment-listed)
+       (=> (and automatic-loss (or cancelled (not revision-current) (not approve) (not token-current)))
+           persisted-comment)))

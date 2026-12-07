@@ -87,10 +87,14 @@ def query(model, name, expected, *expressions, witness=False):
     return row
 
 
-def verify():
+def verify(*, fix=False):
     rows = []
+    expected_witnesses = EXPECTED_WITNESSES - {"I16"} if fix else EXPECTED_WITNESSES
     for name, rules in SCOPES.items():
-        model = (HERE / f"{name}.smt2").read_text(encoding="utf-8")
+        filename = "rules-r3-fix" if fix and name == "rules" else name
+        model = (HERE / f"{filename}.smt2").read_text(encoding="utf-8")
+        if filename == "rules-r3-fix":
+            rules = [(rule, "automatic-loss" if rule == "I16" else guard) for rule, guard in rules]
         ids = [rule for rule, _ in rules]
         normal = ["implementation"]
         if name != "contracts":
@@ -100,14 +104,27 @@ def verify():
         for rule, guard in rules:
             rows.append(query(model, f"{rule}/premises", "sat", *normal, guard))
             # The violation is checked across the entire model, without the sample guard.
-            expected = "sat" if rule in EXPECTED_WITNESSES else "unsat"
+            expected = "sat" if rule in expected_witnesses else "unsat"
             rows.append(query(model, f"{rule}/violation", expected, *normal, f"(not {rule})",
                               witness=expected == "sat"))
             if name == "rules":
                 independent = "unsat" if rule in DEPENDENT_INSPECTION_RULES else "sat"
                 rows.append(query(model, f"{rule}/without-rule", independent,
                                   *(other for other in ids if other != rule), f"(not {rule})"))
-        for rule, fault in CONTROLS.get(name, []):
+        controls = list(CONTROLS.get(name, []))
+        if filename == "rules-r3-fix":
+            controls.append(("I16", 5))
+            comment_cases = {
+                "same-status-explicit-clear": "(and (= before requested) prior-comment (not next-comment) (not plan) (not comment-visible))",
+                "status-change-retains-comment": "(and (= before 2) (= requested 1) prior-comment same-comment (not plan) (not comment-visible))",
+                "status-change-explicit-replacement": "(and (= before 2) (= requested 1) prior-comment next-comment (not same-comment) (not plan) (not comment-visible))",
+                "status-change-no-prior-comment": "(and (= before 2) (= requested 0) structured (not prior-comment) plan (not comment-visible))",
+                "cancelled-automatic-loss": "(and automatic-loss cancelled persisted-comment (not plan))",
+                "confirmed-automatic-loss": "(and automatic-loss plan approve token-current comment-visible (not persisted-comment))",
+            }
+            for label, selector in comment_cases.items():
+                rows.append(query(model, f"comment/{label}", "sat", *normal, selector))
+        for rule, fault in controls:
             rows.append(query(model, f"{rule}/negative-{fault}", "sat", "implementation",
                               f"(= fault {fault})", f"(not {rule})", witness=True))
         if name == "rules":
@@ -138,8 +155,9 @@ def verify():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--fix", action="store_true", help="Check the R3-Fix comment semantics")
     args = parser.parse_args()
-    report = verify()
+    report = verify(fix=args.fix)
     payload = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     if args.output:
         args.output.write_text(payload, encoding="utf-8")

@@ -22,6 +22,13 @@ class ToolTests(unittest.TestCase):
                 with self.subTest(rule=rule):
                     self.assertTrue(rows[f"{rule}/negative-{number}"]["witness"])
 
+    def test_r3_fix_comment_rule_and_negative_control(self):
+        rows = {row["query"]: row for row in verify(fix=True)["checks"]}
+        self.assertTrue(all(row["result"] == row["expected"] for row in rows.values()))
+        self.assertEqual(rows["I16/violation"]["result"], "unsat")
+        self.assertTrue(rows["I16/negative-5"]["witness"])
+        self.assertTrue(rows["I14/violation"]["witness"])
+
     def test_mutation_selectors_are_unique_and_match_base(self):
         self.assertEqual(len({mutation.id for mutation in MUTATIONS}), len(MUTATIONS))
         for mutation in MUTATIONS:

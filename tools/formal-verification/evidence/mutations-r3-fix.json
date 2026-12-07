@@ -1,0 +1,315 @@
+{
+  "backend": [
+    {
+      "id": "B01",
+      "group": "money",
+      "path": "backend/app/domain.py",
+      "name": "Сложить преимущество",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_core_domain.py::test_economic_examples[detail0]",
+        "tests/test_core_domain.py::test_economic_examples[detail1]",
+        "tests/test_core_domain.py::test_economic_examples[detail3]",
+        "tests/test_core_domain.py::test_economic_examples[detail4]",
+        "tests/test_core_domain.py::test_economic_examples[detail5]",
+        "tests/test_core_domain.py::test_economic_examples[detail6]",
+        "tests/test_negotiation_v2.py::test_economic_vector[A]",
+        "tests/test_negotiation_v2.py::test_economic_vector[B]",
+        "tests/test_negotiation_v2.py::test_economic_vector[no_negotiation_below]",
+        "tests/test_negotiation_v2.py::test_economic_vector[negotiated_equal_to_target]",
+        "tests/test_negotiation_v2.py::test_economic_vector[one_unpriced_expense_and_valid_negotiation]",
+        "tests/test_negotiation_v2.py::test_economic_vector[negative_comparison]",
+        "tests/test_negotiation_v2.py::test_economic_vector[valuation_does_not_change_A]",
+        "tests/test_negotiation_v2.py::test_economic_vector[lower_comparison_limit]",
+        "tests/test_negotiation_v2.py::test_economic_vector[upper_target_lower_gap_and_max_discount]"
+      ]
+    },
+    {
+      "id": "B02",
+      "group": "money",
+      "path": "backend/app/domain.py",
+      "name": "Дважды применить скидку",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_core_domain.py::test_economic_examples[detail0]",
+        "tests/test_negotiation_v2.py::test_economic_vector[A]",
+        "tests/test_negotiation_v2.py::test_economic_vector[B]",
+        "tests/test_negotiation_v2.py::test_economic_vector[negotiated_equal_to_target]",
+        "tests/test_negotiation_v2.py::test_economic_vector[one_unpriced_expense_and_valid_negotiation]",
+        "tests/test_negotiation_v2.py::test_economic_vector[negative_target]",
+        "tests/test_negotiation_v2.py::test_economic_vector[valuation_does_not_change_A]",
+        "tests/test_negotiation_v2.py::test_economic_vector[upper_target_lower_gap_and_max_discount]"
+      ]
+    },
+    {
+      "id": "B03",
+      "group": "money",
+      "path": "backend/app/domain.py",
+      "name": "Учесть исключённый расход",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_negotiation_v2.py::test_economic_vector[two_unpriced_expenses]",
+        "tests/test_negotiation_v2.py::test_economic_vector[zero_vs_null_and_exclusions]",
+        "tests/test_negotiation_v2.py::test_economic_vector[excluded_only]"
+      ]
+    },
+    {
+      "id": "B04",
+      "group": "money",
+      "path": "backend/app/domain.py",
+      "name": "Уравнять null и ноль в U",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_negotiation_v2.py::test_economic_vector[zero_vs_null_and_exclusions]"
+      ]
+    },
+    {
+      "id": "B05",
+      "group": "money",
+      "path": "backend/app/domain.py",
+      "name": "Поменять P и Q в ответе",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_core_domain.py::test_economic_examples[detail0]",
+        "tests/test_negotiation_v2.py::test_economic_vector[A]",
+        "tests/test_negotiation_v2.py::test_economic_vector[B]",
+        "tests/test_negotiation_v2.py::test_economic_vector[negotiated_equal_to_target]",
+        "tests/test_negotiation_v2.py::test_economic_vector[one_unpriced_expense_and_valid_negotiation]",
+        "tests/test_negotiation_v2.py::test_economic_vector[negative_target]",
+        "tests/test_negotiation_v2.py::test_economic_vector[valuation_does_not_change_A]",
+        "tests/test_negotiation_v2.py::test_economic_vector[upper_target_lower_gap_and_max_discount]"
+      ]
+    },
+    {
+      "id": "B06",
+      "group": "linked",
+      "path": "backend/app/domain.py",
+      "name": "Сохранить связанный расход после удаления источника",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_core_domain.py::test_defect_lifecycle_and_rollback",
+        "tests/test_core_demo_domain_http.py::test_linked_sources_keep_valuation_then_recreate",
+        "tests/test_core_demo_domain_http.py::test_found_status_follows_child_state",
+        "tests/test_core_http.py::test_complete_car_lifecycle",
+        "tests/test_confirmation_plan.py::test_shared_confirmation_plan[same_title_defects_with_null_zero_positive_and_manual_expense]"
+      ]
+    },
+    {
+      "id": "B07",
+      "group": "linked",
+      "path": "backend/app/domain.py",
+      "name": "Удалить ручной расход вне плана",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_confirmation_plan.py::test_shared_confirmation_plan[same_title_defects_with_null_zero_positive_and_manual_expense]"
+      ]
+    },
+    {
+      "id": "B08",
+      "group": "linked",
+      "path": "backend/app/domain.py",
+      "name": "Сохранить устаревшее автоматическое преимущество",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_core_domain.py::test_six_benefits_and_body_repair",
+        "tests/test_core_demo_domain_http.py::test_linked_sources_keep_valuation_then_recreate"
+      ]
+    },
+    {
+      "id": "B09",
+      "group": "write",
+      "path": "backend/app/store.py",
+      "name": "Подтвердить со старой revision",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_confirmation_plan.py::test_revised_card_rejects_prior_confirmation"
+      ]
+    },
+    {
+      "id": "B10",
+      "group": "linked",
+      "path": "backend/app/domain.py",
+      "name": "Убрать связанный расход из существующего плана",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_core_domain.py::test_defect_lifecycle_and_rollback",
+        "tests/test_core_demo_domain_http.py::test_linked_sources_keep_valuation_then_recreate",
+        "tests/test_confirmation_plan.py::test_shared_confirmation_plan[same_title_defects_with_null_zero_positive_and_manual_expense]"
+      ]
+    },
+    {
+      "id": "B11",
+      "group": "write",
+      "path": "backend/app/store.py",
+      "name": "Потерять результат завершённой операции",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_core_http.py::test_replay_precedes_revision_and_tombstones",
+        "tests/test_negotiation_v2.py::test_saved_economic_scenario_after_restart[A]",
+        "tests/test_negotiation_v2.py::test_saved_economic_scenario_after_restart[B]",
+        "tests/test_negotiation_v2.py::test_saved_economic_scenario_after_restart[one_unpriced_expense_and_valid_negotiation]",
+        "tests/test_negotiation_v2.py::test_equal_listing_is_a_record_and_delete_is_idempotent"
+      ]
+    },
+    {
+      "id": "B12",
+      "group": "mode",
+      "path": "backend/app/services/import_modes.py",
+      "name": "Отвергнуть зарегистрированное Demo в Showcase",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_import_modes.py::test_closed_modes_keep_demo_independent_of_redis[showcase-503-\\u0432\\u0440\\u0435\\u043c\\u0435\\u043d\\u043d\\u043e",
+        "tests/test_import_modes.py::test_showcase_mixed_snapshots_duplicate_and_ownership",
+        "tests/test_import_modes.py::test_showcase_private_dns_then_demo",
+        "tests/test_import_modes.py::test_showcase_cooldown_does_not_block_demo"
+      ]
+    },
+    {
+      "id": "B13",
+      "group": "mode",
+      "path": "backend/app/services/import_modes.py",
+      "name": "Потерять тип ошибки локальной фикстуры",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "tests/test_import_modes.py::test_closed_modes_keep_demo_independent_of_redis[demo-400-\\u0434\\u0435\\u043c\\u043e\\u043d\\u0441\\u0442\\u0440\\u0430\\u0446\\u0438\\u043e\\u043d\\u043d\\u043e\\u043c",
+        "tests/test_import_modes.py::test_closed_modes_keep_demo_independent_of_redis[showcase-503-\\u0432\\u0440\\u0435\\u043c\\u0435\\u043d\\u043d\\u043e"
+      ]
+    }
+  ],
+  "web": [
+    {
+      "id": "W01",
+      "group": "loss",
+      "path": "web/src/entities/comparison/presentation.ts",
+      "name": "Убрать локализацию pledge",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/widgets/car-records/confirmation-losses.test.ts > confirmation consequences > localizes every typed category and body part without exposing unknown keys"
+      ]
+    },
+    {
+      "id": "W02",
+      "group": "fix-flow",
+      "path": "web/src/widgets/car-records/forms.ts",
+      "name": "Перепутать unchecked и clear в редакторе ДТП",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/widgets/car-records/confirmation-regressions.test.tsx > distinguishes an unchecked accident history from an explicitly clear check"
+      ]
+    },
+    {
+      "id": "W03",
+      "group": "api",
+      "path": "web/src/shared/api/client.ts",
+      "name": "Потерять Retry-After при разборе ответа",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/mocks/mvp-handlers.test.ts > MSW OpenAPI 2.0 > imports a partial snapshot, replays a lost response and rejects the same listing under a variant URL"
+      ]
+    },
+    {
+      "id": "W04",
+      "group": "fix-flow",
+      "path": "web/src/entities/comparison/useWrite.ts",
+      "name": "Показать отказ корректной demo-ссылки как invalid_url",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/widgets/car-records/confirmation-regressions.test.tsx > reports a missing price for a syntactically valid demo URL"
+      ]
+    },
+    {
+      "id": "W05",
+      "group": "loss",
+      "path": "web/src/widgets/car-records/confirmation-losses.ts",
+      "name": "Не связать расход с недостатком",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/widgets/car-records/confirmation-losses.test.ts > confirmation consequences > keeps equal titles as separate defects and attaches each expense by its source ID"
+      ]
+    },
+    {
+      "id": "W06",
+      "group": "flow",
+      "path": "web/src/entities/comparison/useWrite.ts",
+      "name": "Не обновить данные при revision conflict",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/app/comparison-flow.test.tsx > refreshes on revision_conflict and keeps the draft until an explicit new save"
+      ]
+    },
+    {
+      "id": "W07",
+      "group": "flow",
+      "path": "web/src/entities/comparison/useWrite.ts",
+      "name": "Создать новый ключ при повторе после ошибки",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/app/comparison-flow.test.tsx > keeps the existing table and link through a failed compact import and retries the same request"
+      ]
+    },
+    {
+      "id": "W08",
+      "group": "photo",
+      "path": "web/src/entities/vehicle/photos.ts",
+      "name": "Не преобразовать локальную demo-фотографию",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/mocks/demo.test.ts > mock demo scenarios > prepares five or six models and preserves the seven agreed economic examples"
+      ]
+    },
+    {
+      "id": "W09",
+      "group": "fix-flow",
+      "path": "web/src/widgets/car-records/NegotiationPanel.tsx",
+      "name": "Показать отсутствующую скидку как 0 ₽",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/widgets/car-records/confirmation-regressions.test.tsx > distinguishes absent, zero and positive seller discounts and displays deletion"
+      ]
+    },
+    {
+      "id": "W10",
+      "group": "fix-flow",
+      "path": "web/src/entities/comparison/economy.ts",
+      "name": "Потерять отображение неположительной цели",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/widgets/car-records/confirmation-regressions.test.tsx > does not present a zero target as a positive price target"
+      ]
+    },
+    {
+      "id": "W11",
+      "group": "fix-flow",
+      "path": "web/src/widgets/car-records/RecordDialogs.tsx",
+      "name": "Скрыть явно сохранённую нулевую оценку в плане",
+      "result": "killed",
+      "exit": 1,
+      "failed_tests": [
+        "src/widgets/car-records/confirmation-regressions.test.tsx > renders unknown, zero, positive and excluded valuations in the loss dialog"
+      ]
+    }
+  ]
+}
