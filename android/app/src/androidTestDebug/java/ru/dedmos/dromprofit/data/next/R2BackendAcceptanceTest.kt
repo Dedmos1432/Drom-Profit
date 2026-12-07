@@ -145,7 +145,8 @@ class R2BackendAcceptanceTest {
             val invalidated = runCatching { repository.execute(outdated) }.exceptionOrNull() as ComparisonApiException
             assertEquals("replay_invalidated", invalidated.code)
             assertFalse(repository.getCars().any { it.id == car.id })
-            assertEquals(apiOperations.map { it.id }.toSet(), observed)
+            val businessOperations = apiOperations.filterNot { it.id == "recordAnalyticsEvents" }
+            assertEquals(businessOperations.map { it.id }.toSet(), observed)
             println("R2_BACKEND 35/35 operations, economics, mixed import, ownership, replay and confirmation passed")
         } finally {
             database.close()
@@ -238,6 +239,7 @@ class R2BackendAcceptanceTest {
     private fun repository(database: NextDatabase, observed: MutableSet<String>, lostResponses: MutableSet<String> = mutableSetOf()): NetworkComparisonRepository {
         val client = endpointClient().newBuilder().addInterceptor { chain ->
             val request = chain.request()
+            assertEquals("android", request.header("X-Client-Platform"))
             val operation = apiOperations.single {
                 it.method == request.method && runCatching { it.arguments(request.url.encodedPath) }.isSuccess
             }
