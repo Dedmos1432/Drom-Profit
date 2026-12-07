@@ -34,7 +34,7 @@ test_stack() { docker compose --env-file .local/core-test/compose.env -p drom-co
 
 | Переменная | Назначение |
 |---|---|
-| `DROM_LISTINGS_SOURCE` | По умолчанию `demo` с [шестью синтетическими снимками](../shared/fixtures/import-snapshots.json). Явный режим `drom` использует [параметры live-стенда](app/services/listings/LIVE-STAND.md). |
+| `DROM_LISTINGS_SOURCE` | По умолчанию `demo` с [шестью синтетическими снимками](../shared/fixtures/import-snapshots.json). `showcase` объединяет локальные и разрешённые реальные импорты в одной выборке. `live` и совместимый `drom` используют [параметры live-стенда](app/services/listings/LIVE-STAND.md). |
 | `DROM_CORS_ORIGINS` | Точные origins Web через запятую, например `http://localhost:5173`. По умолчанию список пуст. |
 | `DROM_DB_POOL_SIZE`, `DROM_DB_MAX_OVERFLOW` | 10 постоянных и 5 дополнительных соединений на процесс по умолчанию. |
 | `DROM_DATABASE_URL`, `DROM_TEST_DATABASE_URL` | Compose задаёт отдельные DSN для API и pytest. При запуске Python вне Compose используются `postgresql+psycopg` и отдельная локальная тестовая БД `drom_profit_test`. |

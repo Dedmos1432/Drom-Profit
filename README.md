@@ -10,6 +10,8 @@
 2. Запустите Web с `VITE_API_MODE=real` и укажите адрес локального API в `VITE_API_BASE_URL`. В отдельном браузерном профиле импортируйте любое из [синтетических объявлений](shared/fixtures/import-snapshots.json). [Команды Web](web/README.md#подключение-core)
 3. Для проверки перезапуска используйте именованные тома demo-проекта. Тестовый PostgreSQL использует временное хранилище. [Миграции и тестирование](backend/README.md#миграции)
 
+Для технического показа используйте Showcase или автономный Demo. [Запуск, ссылки и фотографии](docs/DEMO_SHOWCASE.md)
+
 ### Границы релиза
 
 - Android остаётся клиентом исторического API 0.3.0. Адаптация к 2.0.0 запланирована отдельно. [Совместимость Android](docs/ANDROID_INTEGRATION.md)
@@ -69,35 +71,11 @@ Web на React, TypeScript и Vite обращается по REST JSON к FastAP
 
 `P` — цена автомобиля, `R` — сумма известных необходимых расходов, `B` — сумма известной персональной ценности преимуществ. `C = P + R` — предполагаемые затраты на приобретение. `E = C − B` — скорректированная стоимость для сравнения. E зависит от введённых пользователем сумм. Фактическая цена сделки определяется условиями покупки, а рыночная оценка требует отдельных данных. Неизвестная сумма хранится как `null`. Ноль означает явно заявленное нулевое значение. При неизвестных суммах или неподтверждённых группах оценка предварительная. [Правила расчёта](docs/calculation-rules.md) · [Денежный контракт](docs/MONEY_CONTRACT.md)
 
-### Быстрый запуск на Windows
+### Демонстрация MVP 2.0
 
-Нужны Docker Desktop с Linux-контейнерами, Compose 2.33.1+, Chrome, npm и Node.js из диапазона в `web/package.json`. Проверьте свободные loopback-порты 8000 и 5174. При первом запуске создайте локальный `showcase.env` и отдельный профиль Chrome по инструкции. [Подготовка с нуля](docs/DEMO_SHOWCASE.md#запуск-на-windows)
+Актуальный показ использует настоящие Web и Backend в Showcase или автономном Demo. [Запуск, ссылки и фотографии](docs/DEMO_SHOWCASE.md) · [Сценарий показа](docs/PRODUCT_DEMO.md)
 
-Из каталога `backend`:
-
-```powershell
-$demoEnv = Join-Path $env:LOCALAPPDATA 'DromProfit\showcase.env'
-Remove-Item Env:POSTGRES_PASSWORD -ErrorAction SilentlyContinue
-$env:DROM_LISTINGS_SOURCE = 'demo'
-$env:DROM_LISTINGS_EXTRA_FIXTURE = '/srv/shared/fixtures/demo-showcase.json'
-$env:DROM_CORS_ORIGINS = 'http://127.0.0.1:5174'
-docker compose --env-file $demoEnv -p drom-mvp-demo up --build -d --wait api-loopback
-```
-
-Во втором терминале из каталога `web`:
-
-```powershell
-npm.cmd ci
-$env:VITE_API_MODE = 'real'
-$env:VITE_API_BASE_URL = 'http://127.0.0.1:8000'
-npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
-```
-
-В отдельном профиле Chrome откройте [подготовку витрины](http://127.0.0.1:5174/demo-showcase.html). Нажмите **Подготовить витрину**, дождитесь сообщения об успехе и откройте выборку. Для повтора используйте тот же профиль, адрес и PostgreSQL-том. [Повторный запуск и остановка](docs/INTEGRATION_RUNBOOK.md#быстрый-демонстрационный-запуск)
-
-### Демонстрационная витрина
-
-Toyota Camry, Honda Accord, Mazda 6, Nissan X-Trail и Toyota RAV4 имеют по три локальные иллюстрации. Подготовка записывает оценки через API в отдельной сессии. Для изменения данных во время показа используйте тестовую карточку в другом профиле Chrome. [Контрольные результаты](docs/DEMO_SHOWCASE.md) · [Сценарий на 5–7 минут](docs/PRODUCT_DEMO.md)
+Команды старого MVP доступны в историческом снимке API 0.3.0. [Исторический снимок](https://github.com/Dedmos1432/Drom-Profit/tree/b75ea2e189cebd70136e8a3031b95155b95f6a99)
 
 ### API и тестирование
 

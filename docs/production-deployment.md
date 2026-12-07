@@ -69,7 +69,7 @@ test ! -e "$deploy_home/compose.env" &&
 | `DROM_PROD_PG_*` | Параметры PostgreSQL заданы в `compose.yaml`. Используйте проверенные значения D4 из `.env.example`. |
 | `DROM_LISTINGS_PHOTO_HOSTS` | Пустое значение на D2. Параметр передаётся для будущей согласованной конфигурации. Допустимые точные фотохосты — `s12.auto.drom.ru`, `s31.auto.drom.ru`, `s.auto.drom.ru`; последний остаётся резервом `og:image`. |
 
-Профиль фиксирует `DROM_LISTINGS_SOURCE=demo`, использует отдельный Redis и не создаёт live authority при запуске. ACL, AOF, `appendfsync always`, `noeviction` и TTL кеша 1800 секунд переиспользуются. Сохранённые данные доступны при отказе Redis. [Эксплуатация Redis](redis-operations.md)
+Профиль по умолчанию использует `DROM_PROD_IMPORT_MODE=demo`. Значение `showcase` включает смешанную маршрутизацию, `live` обслуживает только разрешённые объявления Дрома. Подготовка authority выполняется отдельной процедурой. Закрытый Demo запускается командой `up -d --wait nginx` с PostgreSQL и без Redis. [Настройка режимов](DEMO_SHOWCASE.md) ACL, AOF, `appendfsync always`, `noeviction` и TTL кеша 1800 секунд переиспользуются. Сохранённые данные доступны при отказе Redis. [Эксплуатация Redis](redis-operations.md)
 
 ## Запуск, проверка и остановка
 
