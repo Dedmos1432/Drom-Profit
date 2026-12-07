@@ -78,3 +78,41 @@ Retrofit создаёт анонимную сессию через POST /api/ses
 - di/NextDataModule — связывание слоёв.
 
 Старые компоненты сохранены для существующего кода. Активный вход приложения использует новый экран сравнения.
+
+## Проверка R2 с Backend R1
+
+Проверенный кандидат Backend — `575d4f203efe96d44cbd9a0daf56ffa8f59b4110` из `feature/review-fixes`. Полный аудит активного и исторического сетевого слоя, версии, результаты и закрытый стенд описаны в [отчёте R2](../docs/android-integration-acceptance-r2.md). [Матрица 35 операций](docs/api-operations-r2.md)
+
+Активный `ComparisonApi` и DTO генерируются из общего OpenAPI. Gson сохранён, обязательные/nullable поля, целые рубли, decimal и enum валидируются на сетевой границе. `NextJson` остаётся форматом Room и мостом в существующие доменные модели. Сервер рассчитывает сохранённую экономику. Предпросмотр введённой цены явно помечен как несохранённый.
+
+Для обновления моделей из корня создайте отдельное Python-окружение и выполните
+
+```powershell
+python -m venv android/.gradle/contract-venv
+android/.gradle/contract-venv/Scripts/python.exe -m pip install -r android/tools/requirements-contract.txt
+android/.gradle/contract-venv/Scripts/python.exe android/tools/generate_api.py
+android/.gradle/contract-venv/Scripts/python.exe android/tools/generate_api.py --check
+```
+
+Сетевой debug для отдельного HTTPS-стенда с частным CA, из `android`
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest `
+  '-PdromProfitApiBaseUrl=https://drom-profit.ru:20449/' `
+  '-PdromProfitTestIp=10.0.2.2' `
+  "-PdromProfitTestCa=$env:LOCALAPPDATA/DromProfit/android-r2-575d4f2/ca.pem"
+```
+
+Имя `drom-profit.ru` сохраняется для SNI, Host и проверки сертификата. Только debug с явно заданным `dromProfitTestIp` направляет это имя на локальный стенд и блокирует другие DNS-имена. Тестовый CA доверяется только для этого hostname и не входит в release. В обычной HTTPS-сборке эти два тестовых параметра не нужны.
+
+Фото шести Showcase-машин загружаются с `/demo/vehicles/` того же origin и HTTPS-порта. `assets.example.test` распознаётся только как точный маркер известных фото, запросы к нему не отправляются. Сетевой профиль не заменяет серверную ошибку локальным demo. Без сети используйте обычный debug с пустым API URL.
+
+Instrumented классы R2 пропускаются в стандартной регрессии. Для закрытого стенда включаются аргументы `r2Backend=true`, `r2Ui=true`, а при явно остановленном Redis — `r2RedisDown=true`. `r2Mode=demo/live` проверяет соответствующий режим сервера. `R2UiRestartAcceptanceTest` использует последовательные фазы `r2Restart=conflict`, `verify-and-delete`, `verify-deleted` с force-stop между проверками сохранности. Основной UI-сценарий запускается на отдельном устройстве с пустыми данными приложения. Команды и разграничение HTTP/UI проверок приведены в отчёте.
+
+Release без публикации
+
+```powershell
+.\gradlew.bat :app:assembleRelease '-PdromProfitApiBaseUrl=https://your-approved-backend.example/'
+```
+
+APK создаётся в `app/build/outputs/apk/release/app-release-unsigned.apk`. Подпись и публикация выполняются отдельной согласованной процедурой.
