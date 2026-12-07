@@ -22,6 +22,12 @@ def unavailable():
     return APIError(503, "source_unavailable", "Внешний импорт временно недоступен")
 
 
+def redis_unavailable():
+    logger.info("listing_egress outcome=redis_fault")
+    return APIError(503, "source_unavailable",
+                    "Импорт временно недоступен. Вы можете продолжить работу с ранее добавленными автомобилями")
+
+
 @dataclass(frozen=True)
 class Policy:
     scope: str
@@ -121,8 +127,7 @@ class EgressCoordinator:
             code, *values = self.client.eval(SCRIPT, len(keys), *keys, action,
                                             self.policy.generation, self.policy.signature, owner, *args)
         except RedisError:
-            logger.info("listing_egress outcome=redis_fault")
-            raise unavailable() from None
+            raise redis_unavailable() from None
         if code == b"unavailable":
             raise unavailable()
         return code, values[0] if values else None
@@ -194,8 +199,7 @@ class EgressCoordinator:
         try:
             raw, expires = self.cache.encode(target, snapshot, self.client.time())
         except (CacheUnavailable, RedisError):
-            logger.info("listing_egress outcome=redis_fault")
-            raise unavailable() from None
+            raise redis_unavailable() from None
         if not flight.budget.remaining_ms():
             raise unavailable()
         self._call("publish", flight, raw, expires, cache_key=flight.cache_key)
@@ -210,7 +214,7 @@ class EgressCoordinator:
             try:
                 cached = self.cache.get(target)
             except CacheUnavailable:
-                raise unavailable() from None
+                raise redis_unavailable() from None
             if cached is not None:
                 return cached
             flight, delay = self._try_flight(target, budget)
@@ -228,7 +232,7 @@ class EgressCoordinator:
                 succeeded = True
                 return snapshot
             except CacheUnavailable:
-                raise unavailable() from None
+                raise redis_unavailable() from None
             finally:
                 try:
                     self.release(flight)

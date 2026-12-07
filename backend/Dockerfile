@@ -1,4 +1,4 @@
-ARG PYTHON_IMAGE=python:3.14.10-slim-bookworm
+ARG PYTHON_IMAGE=python:3.14.10-slim-bookworm@sha256:e60ad028afdcdd14772a3d46decf0eaf616720f9102aeb4397a2045ff6718c3d
 FROM ${PYTHON_IMAGE} AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -19,7 +19,7 @@ CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "
 
 FROM runtime AS production
 COPY --from=release_shared override-fields.json parser-core.schema.json /srv/shared/
-COPY --from=release_shared fixtures/import-snapshots.json /srv/shared/fixtures/
+COPY --from=release_shared fixtures/import-snapshots.json fixtures/demo-aliases.json /srv/shared/fixtures/
 
 FROM runtime AS test
 USER root

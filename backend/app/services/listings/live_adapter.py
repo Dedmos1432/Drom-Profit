@@ -1,8 +1,11 @@
 """Compose the live Parser with the existing Core cache and egress coordinator."""
 
+import logging
 from os import environ
 from urllib.parse import urlsplit
 
+from ...errors import APIError
+from .errors import SOURCE_MESSAGES, ListingImportError
 from .html_parser import OG_IMAGE_ONLY_HOST
 from .http_worker import guarded_get_html
 from .live_parser import LiveParser, canonicalize_live
@@ -11,6 +14,8 @@ from .urls import HostAllowlist
 from ..demo_adapter import CANONICAL_FAILURES, checked_snapshot, raise_failure
 from ..egress import EgressCoordinator, Policy
 
+
+logger = logging.getLogger('uvicorn.error.listing_import')
 
 _PHOTO_CDN_HOSTS = frozenset(("s12.auto.drom.ru", "s31.auto.drom.ru", OG_IMAGE_ONLY_HOST))
 
@@ -37,7 +42,7 @@ class LiveImportAdapter:
 
     @classmethod
     def from_env(cls, cache):
-        if environ.get("DROM_LISTINGS_SOURCE") != "drom" or (
+        if environ.get("DROM_LISTINGS_SOURCE") not in {"drom", "live", "showcase"} or (
             environ.get("DROM_LISTINGS_ACCESS_APPROVED") != "yes"
         ):
             raise ValueError("Explicit live approval is required")
@@ -72,7 +77,13 @@ class LiveImportAdapter:
 
         def fetch(flight):
             def transport(url):
-                return guarded_get_html(url, self.hosts, self.redirects, self.limits, self.coordinator, flight)
+                try:
+                    return guarded_get_html(url, self.hosts, self.redirects, self.limits, self.coordinator, flight)
+                except ListingImportError as error:
+                    if error.reason is None:
+                        raise
+                    logger.info("listing_import reason=%s", error.reason)
+                    raise APIError(503, "source_unavailable", SOURCE_MESSAGES[error.reason]) from None
 
             parser = LiveParser(self.hosts, transport, redirects=self.redirects,
                                 description_allowed=self.description_allowed, photo_hosts=self.photo_hosts)

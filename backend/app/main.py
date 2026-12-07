@@ -21,6 +21,7 @@ from .http_support import safe_field
 from .redis_connection import RedisSettings
 from .routes import router
 from .services.demo_adapter import DemoParser, ImportAdapter
+from .services.import_modes import ImportRouter, import_mode
 from .services.listing_cache import ListingCache
 from .services.listings.live_adapter import LiveImportAdapter
 
@@ -37,13 +38,19 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 cache = ListingCache(client, settings)
         except ValueError:
             logging.getLogger("uvicorn.error.listing_cache").warning("listing_cache outcome=configuration_fault")
-        mode = environ.get("DROM_LISTINGS_SOURCE", "demo")
-        app.state.parser = ImportAdapter(importer or (DemoParser() if mode == "demo" else None), mode, cache)
-        if mode == "drom" and importer is None:
+        mode = import_mode(environ.get("DROM_LISTINGS_SOURCE", "demo"))
+        live = None
+        if mode in {"live", "showcase"} and environ.get("DROM_LISTINGS_ACCESS_APPROVED") == "yes":
             try:
-                app.state.parser = LiveImportAdapter.from_env(cache)
+                live = LiveImportAdapter.from_env(cache)
             except ValueError:
                 logging.getLogger("uvicorn.error.listing_egress").warning("listing_egress outcome=configuration_fault")
+        catalog = DemoParser()
+        # Showcase demo traffic never reads or writes the Redis used by live.
+        demo_parser = importer if importer is not None and mode == "demo" else catalog
+        demo = ImportAdapter(demo_parser, "demo", cache if mode == "demo" else None)
+        app.state.parser = ImportRouter(mode, demo, live, {listing_id for listing_id, _ in catalog.index},
+                                       environ.get("DROM_LISTINGS_HOSTS", ""))
         engine = make_engine(db_url)
         app.state.engine = engine
         app.state.read_engine = engine.execution_options(

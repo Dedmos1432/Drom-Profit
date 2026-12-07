@@ -49,7 +49,7 @@ def get_html(*args) -> HttpResponse:
 def guarded_get_html(target, hosts, redirects, limits, coordinator, flight) -> HttpResponse:
     deadline = min(flight.budget.deadline, time.monotonic() + limits.total_timeout)
     if time.monotonic() >= deadline:
-        raise ListingImportError("source_unavailable", "Общий таймаут")
+        raise ListingImportError("source_unavailable", reason="source_timeout")
     request = {
         "url": target.canonical, "hosts": hosts.entries, "redirects": redirects,
         "limits": asdict(limits), "deadline": deadline,
@@ -75,7 +75,9 @@ def guarded_get_html(target, hosts, redirects, limits, coordinator, flight) -> H
                 if process.poll() is None:
                     process.kill()
                 process.wait()
-    except (OSError, ValueError, KeyError, TypeError, RecursionError, queue.Empty):
+    except queue.Empty:
+        raise ListingImportError("source_unavailable", reason="source_timeout") from None
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
         raise ListingImportError("source_unavailable", "Сбой сетевого процесса") from None
 
 
@@ -125,7 +127,8 @@ def _exchange(pipe, frames, request, coordinator, flight):
                 coordinator.abort_before_send(active)
                 active = None
             case "error":
-                raise ListingImportError(frame["code"], retry_after_seconds=frame.get("retry_after_seconds"))
+                raise ListingImportError(frame["code"], retry_after_seconds=frame.get("retry_after_seconds"),
+                                         reason=frame.get("reason"))
             case "result":
                 if active is not None or not sent:
                     raise ValueError("No acknowledged HTTP response")
@@ -165,5 +168,6 @@ def main():
     except ListingImportError as error:
         if isinstance(error, PermitExpired):
             _write(sys.stdout.buffer, {"event": "unsent"})
-        result = {"event": "error", "code": error.code, "retry_after_seconds": error.retry_after_seconds}
+        result = {"event": "error", "code": error.code, "retry_after_seconds": error.retry_after_seconds,
+                  "reason": error.reason}
     _write(sys.stdout.buffer, result)

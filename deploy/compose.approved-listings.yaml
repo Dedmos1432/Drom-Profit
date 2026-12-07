@@ -1,0 +1,11 @@
+# Add only after the external source and this network are separately approved.
+services:
+  backend:
+    networks:
+      listing-egress:
+        gw_priority: 1
+
+networks:
+  listing-egress:
+    external: true
+    name: ${DROM_PROD_LISTING_EGRESS_NETWORK:?Set the separately approved network}

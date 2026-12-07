@@ -18,6 +18,8 @@ from ..wire import ListingSnapshot
 SHARED = Path(__file__).resolve().parents[3] / "shared"
 PARSER_STATUS = json.loads((SHARED / "parser-core.schema.json").read_text())["x-http-error-mapping"]
 CANONICAL_FAILURES = {"invalid_url", "unsupported_source"}
+DEMO_ALIASES = json.loads((SHARED / "fixtures/demo-aliases.json").read_text(encoding="utf-8"))
+_DEMO_URL = re.compile(r"/demo/([1-9][0-9]{0,11})\.html")
 
 
 class Parser(Protocol):
@@ -42,7 +44,14 @@ def raise_failure(result, allowed):
         raise APIError(503, "source_unavailable", "Внешний импорт временно недоступен")
     if result.keys() != {"kind", "code"}:
         raise invalid_response()
-    raise APIError(PARSER_STATUS[code], code, "Не удалось импортировать объявление")
+    messages = {
+        "unsupported_source": "Этот источник объявлений не поддерживается",
+        "invalid_url": "Укажите корректную ссылку на объявление",
+        "source_unavailable": "Не удалось подключиться к источнику объявления",
+        "source_forbidden": "Импорт ограничен источником",
+        "listing_unavailable": "Объявление недоступно или удалено",
+    }
+    raise APIError(PARSER_STATUS[code], code, messages.get(code, "Не удалось импортировать объявление"))
 
 
 def checked_snapshot(target, result):
@@ -88,7 +97,7 @@ def checked_snapshot(target, result):
 
 class DemoParser:
     def __init__(self):
-        records = json.loads((SHARED / "fixtures/import-snapshots.json").read_text())
+        records = json.loads((SHARED / "fixtures/import-snapshots.json").read_text(encoding="utf-8"))
         self.index = {(r["listing_id"], r["listing_url"]): r for r in records}
 
     def canonicalize(self, url):
@@ -103,11 +112,14 @@ class DemoParser:
             return failure("invalid_url")
         if host != "auto.drom.ru":
             return failure("unsupported_source")
-        match = re.fullmatch(r"/demo/([1-9][0-9]{3,11})\.html", parts.path)
+        match = _DEMO_URL.fullmatch(parts.path)
         if parts.scheme != "https" or not match:
             return failure("invalid_url")
-        return {"source": "drom", "provider_mode": "demo", "listing_id": match[1],
-                "canonical_url": f"https://{host}{parts.path}"}
+        listing_id = DEMO_ALIASES.get(match[1], match[1])
+        if len(listing_id) < 4:
+            return failure("listing_unavailable")
+        return {"source": "drom", "provider_mode": "demo", "listing_id": listing_id,
+                "canonical_url": f"https://{host}/demo/{listing_id}.html"}
 
     def fetch_normalized(self, target):
         listing = self.index.get((target["listing_id"], target["canonical_url"]))
@@ -130,6 +142,8 @@ class ImportAdapter:
         if not isinstance(result, dict):
             raise invalid_response()
         if result.get("kind") == "failure":
+            if result == failure("listing_unavailable"):
+                raise APIError(404, "listing_unavailable", "Демонстрационное объявление не найдено")
             raise_failure(result, CANONICAL_FAILURES)
         if (result.keys() != {"listing_id", "canonical_url", "provider_mode", "source"}
                 or result["provider_mode"] != self.mode or result["source"] != "drom"
@@ -158,7 +172,10 @@ class ImportAdapter:
                     return cached
             except CacheUnavailable:
                 cache = None
-        snapshot = checked_snapshot(target, self.parser.fetch_normalized(target))
+        result = self.parser.fetch_normalized(target)
+        if result == failure("listing_unavailable"):
+            raise APIError(404, "listing_unavailable", "Демонстрационное объявление не найдено")
+        snapshot = checked_snapshot(target, result)
         if cache is not None:
             try:
                 cache.put(target, snapshot)
