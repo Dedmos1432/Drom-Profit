@@ -1,0 +1,22 @@
+services:
+  backend:
+    environment:
+      DROM_REDIS_NAMESPACE: android-r2
+      DROM_R2_SYNTHETIC_PHASE: ${DROM_R2_SYNTHETIC_PHASE:-}
+    volumes:
+      - type: bind
+        source: ${DROM_R2_ROOT}/android/tools/acceptance/r2_backend.py
+        target: /r2/r2_backend.py
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DROM_R2_ROOT}/backend/tests/listings/samples/synthetic_live_hybrid.html
+        target: /r2/synthetic_live_hybrid.html
+        read_only: true
+        bind:
+          create_host_path: false
+    command: ["python", "-m", "uvicorn", "r2_backend:app", "--app-dir", "/r2",
+              "--host", "0.0.0.0", "--port", "8000", "--workers", "1",
+              "--proxy-headers", "--forwarded-allow-ips", "10.232.62.2",
+              "--no-access-log", "--timeout-graceful-shutdown", "45"]
