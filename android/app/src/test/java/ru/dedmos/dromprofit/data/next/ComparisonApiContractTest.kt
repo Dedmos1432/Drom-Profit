@@ -2,6 +2,7 @@ package ru.dedmos.dromprofit.data.next
 
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
+import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -154,7 +155,11 @@ class ComparisonApiContractTest {
         server.start()
         try {
             val client = endpointClient().newBuilder()
-                .proxy(Proxy.NO_PROXY).dns { listOf(unavailable, loopback) }.build()
+                .proxy(Proxy.NO_PROXY)
+                .dns(object : Dns {
+                    override fun lookup(hostname: String): List<InetAddress> = listOf(unavailable, loopback)
+                })
+                .build()
             val calls = comparisonCalls(client)
             val request = Request.Builder().url("http://dromprofit.test:" + server.address.port + "/api/cars")
             val write = request.put("{}".toRequestBody("application/json".toMediaType())).build()
