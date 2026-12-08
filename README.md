@@ -1,8 +1,12 @@
 # Дром Профит
 
+## Финальные доработки MVP
+
+[Порядок интеграции](docs/contract-workflow.md) и [целевой OpenAPI 3.0.0](shared/openapi.yaml) описывают следующий выпуск. Текущая реализация в контрактной ветке соответствует MVP 2.1.0.
+
 ## MVP 2.1.0 · пользовательский пилот
 
-Web, Android и FastAPI используют [OpenAPI 2.1.0](shared/openapi.yaml) с 36 операциями. Backend хранит выборки и записи в PostgreSQL, а Redis обслуживает кеш снимков и координацию внешнего импорта. Alembic head — `0006_product_analytics`. В Demo используются синтетические объявления. [Финальная интеграция MVP](docs/mvp-final-integration.md)
+Web, Android и FastAPI используют [OpenAPI 2.1.0](https://github.com/Dedmos1432/Drom-Profit/blob/83a31142f1beca6ef561c18ddb3dcdc9beebf114/shared/openapi.yaml) с 36 операциями. Backend хранит выборки и записи в PostgreSQL, а Redis обслуживает кеш снимков и координацию внешнего импорта. Alembic head — `0006_product_analytics`. В Demo используются синтетические объявления. [Финальная интеграция MVP](docs/mvp-final-integration.md)
 
 ### Локальный запуск для приёмки
 
