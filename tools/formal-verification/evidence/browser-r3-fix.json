@@ -1,0 +1,169 @@
+{
+  "planParity": true,
+  "runs": [
+    {
+      "provider": "Backend",
+      "photo": true,
+      "plans": [
+        {
+          "items": [
+            {
+              "kind": "inspection",
+              "key": "legal",
+              "title": "Юридическая проверка",
+              "amount": null,
+              "included": null
+            },
+            {
+              "kind": "inspection",
+              "key": "legal.comment",
+              "title": "Комментарий к проверке",
+              "amount": null,
+              "included": null
+            },
+            {
+              "kind": "legal_category",
+              "key": "pledge",
+              "title": "pledge",
+              "amount": null,
+              "included": null
+            }
+          ],
+          "before_total": 2300000,
+          "after_total": 2300000
+        },
+        {
+          "items": [
+            {
+              "kind": "benefit",
+              "key": "legal_clear",
+              "title": "Юридические риски не обнаружены",
+              "amount": null,
+              "included": true
+            },
+            {
+              "kind": "inspection",
+              "key": "legal",
+              "title": "Юридическая проверка",
+              "amount": null,
+              "included": null
+            },
+            {
+              "kind": "inspection",
+              "key": "legal.comment",
+              "title": "Комментарий к проверке",
+              "amount": null,
+              "included": null
+            }
+          ],
+          "before_total": 2300000,
+          "after_total": 2300000
+        },
+        {
+          "items": [
+            {
+              "kind": "benefit",
+              "key": "legal_clear",
+              "title": "Юридические риски не обнаружены",
+              "amount": 0,
+              "included": true
+            },
+            {
+              "kind": "inspection",
+              "key": "legal",
+              "title": "Юридическая проверка",
+              "amount": null,
+              "included": null
+            }
+          ],
+          "before_total": 2300000,
+          "after_total": 2300000
+        }
+      ],
+      "notesPreserved": true,
+      "noExternalRequests": true
+    },
+    {
+      "provider": "MSW",
+      "photo": true,
+      "plans": [
+        {
+          "items": [
+            {
+              "kind": "inspection",
+              "key": "legal",
+              "title": "Юридическая проверка",
+              "amount": null,
+              "included": null
+            },
+            {
+              "kind": "inspection",
+              "key": "legal.comment",
+              "title": "Комментарий к проверке",
+              "amount": null,
+              "included": null
+            },
+            {
+              "kind": "legal_category",
+              "key": "pledge",
+              "title": "pledge",
+              "amount": null,
+              "included": null
+            }
+          ],
+          "before_total": 2300000,
+          "after_total": 2300000
+        },
+        {
+          "items": [
+            {
+              "kind": "benefit",
+              "key": "legal_clear",
+              "title": "Юридические риски не обнаружены",
+              "amount": null,
+              "included": true
+            },
+            {
+              "kind": "inspection",
+              "key": "legal",
+              "title": "Юридическая проверка",
+              "amount": null,
+              "included": null
+            },
+            {
+              "kind": "inspection",
+              "key": "legal.comment",
+              "title": "Комментарий к проверке",
+              "amount": null,
+              "included": null
+            }
+          ],
+          "before_total": 2300000,
+          "after_total": 2300000
+        },
+        {
+          "items": [
+            {
+              "kind": "benefit",
+              "key": "legal_clear",
+              "title": "Юридические риски не обнаружены",
+              "amount": 0,
+              "included": true
+            },
+            {
+              "kind": "inspection",
+              "key": "legal",
+              "title": "Юридическая проверка",
+              "amount": null,
+              "included": null
+            }
+          ],
+          "before_total": 2300000,
+          "after_total": 2300000
+        }
+      ],
+      "notesPreserved": true,
+      "noExternalRequests": true
+    }
+  ]
+}

@@ -2,46 +2,47 @@
 
 import sys
 from http.client import HTTPConnection
-
-from alembic.config import Config
-from alembic.script import ScriptDirectory
-from sqlalchemy import text
-
-from .db import make_engine
-from .redis_connection import RedisSettings
-from .services.listing_cache import ListingCache
-from .services.egress import EgressCoordinator, Policy
+from os import environ
 
 
 def check_backend():
-    http = HTTPConnection("127.0.0.1", 8000, timeout=2)
+    http = HTTPConnection("127.0.0.1", 8000, timeout=7)
     try:
-        http.request("GET", "/openapi.json")
+        http.request("GET", "/healthz")
         with http.getresponse() as response:
-            if response.status != 200:
-                return False
+            return response.status == 204
     finally:
         http.close()
-    expected = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
-    engine = make_engine()
-    try:
-        with engine.connect() as conn:
-            return conn.scalar(text("SELECT version_num FROM alembic_version")) == expected
-    finally:
-        engine.dispose()
 
 
 def check_redis():
+    from redis.exceptions import RedisError
+
+    from .redis_connection import CacheUnavailable, RedisSettings, cache_connection_ready
+
     settings = RedisSettings.from_env()
     if settings is None:
         return False
-    with settings.connect() as client:
-        return ListingCache(client, settings).ready()
+    try:
+        with settings.connect() as client:
+            return cache_connection_ready(client, settings.namespace)
+    except RedisError:
+        raise CacheUnavailable("Listing cache unavailable") from None
 
 
 def check_egress():
-    settings, policy = RedisSettings.from_env(), Policy.from_env()
-    if settings is None or policy is None:
+    if not (environ.get("DROM_LISTING_EGRESS_SCOPE") and environ.get("DROM_LISTING_EGRESS_GENERATION")):
+        return False
+
+    from .redis_connection import RedisSettings
+    from .services.egress import EgressCoordinator, Policy
+    from .services.listing_cache import ListingCache
+
+    policy = Policy.from_env()
+    if policy is None:
+        return False
+    settings = RedisSettings.from_env()
+    if settings is None:
         return False
     with settings.connect() as client:
         return EgressCoordinator(ListingCache(client, settings), policy).ready()

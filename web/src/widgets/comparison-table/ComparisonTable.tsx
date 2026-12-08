@@ -17,6 +17,7 @@ import {
   carPlace,
   characteristic,
   fieldNames,
+  isDemoListing,
   legalLabels,
   plural,
   rubles,
@@ -35,6 +36,22 @@ import { Button, IconButton } from '@/shared/ui';
 import { BodyDiagram } from '@/widgets/car-records/BodyDiagram';
 import { OutLink } from '@/widgets/car-records/RecordDialogs';
 import styles from './ComparisonTable.module.css';
+
+function ListingLink({ car }: { car: Car }) {
+  if (isDemoListing(car.listing.listing_url)) {
+    return (
+      <a
+        className={styles.name}
+        href={import.meta.env.BASE_URL + 'demo-showcase.html#' + car.listing.listing_id}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {carName(car)}
+      </a>
+    );
+  }
+  return <OutLink href={car.listing.listing_url} className={styles.name}>{carName(car)}</OutLink>;
+}
 
 type Open = (car: Car, target: Entry | 'description' | 'report' | 'remove') => void;
 type Tone = 'neutral' | 'warning' | 'positive' | 'danger' | 'info';
@@ -298,9 +315,7 @@ function ComparisonViewport({
             <div ref={cornerRef} className={styles.corner} />
             {cars.map((car) => (
               <div key={car.id} className={styles.compactCar}>
-                <OutLink href={car.listing.listing_url} className={styles.name}>
-                  {carName(car)}
-                </OutLink>
+                <ListingLink car={car} />
               </div>
             ))}
           </div>
@@ -340,10 +355,12 @@ export function ComparisonTable({
   cars,
   open,
   scrollRef,
+  onEconomyOpen,
 }: {
   cars: Car[];
   open: Open;
   scrollRef: RefObject<HTMLDivElement | null>;
+  onEconomyOpen?: () => void;
 }) {
   const [expanded, setExpanded] = useState({ notes: false, economy: false, features: false });
 
@@ -382,9 +399,10 @@ export function ComparisonTable({
               type="button"
               aria-expanded={expanded[block]}
               className={styles.disclose}
-              onClick={() =>
-                setExpanded((previous) => ({ ...previous, [block]: !previous[block] }))
-              }
+              onClick={() => {
+                if (block === 'economy' && !expanded.economy) onEconomyOpen?.();
+                setExpanded((previous) => ({ ...previous, [block]: !previous[block] }));
+              }}
             >
               {label}
               <ChevronDown size={16} aria-hidden="true" />
@@ -430,9 +448,10 @@ export function ComparisonTable({
                     className={styles.tool}
                     onClick={() => open(car, 'remove')}
                   />
-                  <OutLink href={car.listing.listing_url} className={styles.name}>
-                    {carName(car)}
-                  </OutLink>
+                  <ListingLink car={car} />
+                  {isDemoListing(car.listing.listing_url) && (
+                    <span className={styles.demoOrigin}>Демо</span>
+                  )}
                   <div className={styles.place}>
                     {carPlace(car) ? (
                       <>

@@ -1,13 +1,14 @@
 import { ExternalLink, FileText, Pencil, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
-import type { Car, Command, Schema } from '@/entities/comparison/contract';
+import type { Car, Command } from '@/entities/comparison/contract';
 import { carName, carPlace, externalUrl, rubles } from '@/entities/comparison/presentation';
 import { saveError } from '@/entities/comparison/useWrite';
 import type { WriteFlow } from '@/entities/comparison/useWrite';
+import type { DisplayConfirmation } from '@/shared/api/client';
 import { VehiclePhoto } from '@/entities/vehicle/VehiclePhoto';
 import { Alert, Button, IconButton, Modal } from '@/shared/ui';
-import { confirmationLosses } from './confirmation-losses';
+import { confirmationLosses, lossTitle } from './confirmation-losses';
 import { reportForm, statusLabels } from './forms';
 import { RecordForm } from './RecordForm';
 import styles from './Records.module.css';
@@ -139,7 +140,7 @@ function nextInspectionStatus(command: Command | undefined) {
   }
 }
 
-function lossAmount(item: Schema['LossItem']) {
+function lossAmount(item: DisplayConfirmation['items'][number]) {
   if (item.amount !== null) return rubles(item.amount);
   if (item.kind === 'expense') return 'Без суммы';
   if (item.kind === 'benefit') return 'Без оценки';
@@ -189,7 +190,7 @@ export function OperationDialog({ flow, car }: { flow: WriteFlow; car?: Car }) {
           <ul className={styles.losses} tabIndex={0} aria-label="Последствия изменения">
             {confirmationLosses(plan, car).map(({ item, related }) => (
               <li key={item.kind + ':' + item.key}>
-                <strong>{item.title}</strong>
+                <strong>{lossTitle(item)}</strong>
                 {lossAmount(item) && (
                   <p className={styles.muted}>
                     {item.kind === 'expense'
@@ -205,7 +206,7 @@ export function OperationDialog({ flow, car }: { flow: WriteFlow; car?: Car }) {
                   <ul className={styles.relatedLosses}>
                     {related.map((loss) => (
                       <li key={loss.kind + ':' + loss.key}>
-                        {loss.kind === 'expense' ? 'Связанный расход' : loss.title}
+                        {loss.kind === 'expense' ? 'Связанный расход' : lossTitle(loss)}
                         {' · '}
                         {lossAmount(loss)}
                         {loss.included === false ? ' · Не учитывается' : ''}

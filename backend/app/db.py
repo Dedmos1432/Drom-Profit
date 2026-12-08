@@ -1,6 +1,8 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+import logging
 from os import environ
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -11,14 +13,30 @@ from sqlalchemy.orm import Session
 from .errors import APIError
 
 
+def read_password_file(path: str | Path) -> str:
+    try:
+        password = Path(path).read_text(encoding="utf-8").rstrip("\r\n")
+    except (OSError, UnicodeError):
+        raise ValueError("Не удалось прочитать файл пароля PostgreSQL") from None
+    if not password:
+        raise ValueError("Файл пароля PostgreSQL пуст")
+    return password
+
+
 def database_url(value: str | URL | None = None) -> URL:
+    password_file = None
     if value is None:
         value = environ.get("DROM_DATABASE_URL")
+        password_file = environ.get("DROM_DATABASE_PASSWORD_FILE")
     if not value:
         raise ValueError("Задайте DROM_DATABASE_URL")
     url = make_url(value)
     if url.drivername != "postgresql+psycopg":
         raise ValueError("Требуется URL postgresql+psycopg")
+    if password_file:
+        if url.password is not None:
+            raise ValueError("Для файлового секрета требуется URL без пароля")
+        url = url.set(password=read_password_file(password_file))
     return url
 
 
@@ -41,6 +59,7 @@ def session_for(engine: Engine) -> Iterator[Session]:
         with Session(engine, expire_on_commit=False) as session:
             yield session
     except PoolTimeout as error:
+        logging.getLogger("uvicorn.error").warning("db_pool_timeout")
         raise APIError(500, "internal_error", "Нет свободного соединения с базой данных") from error
     except DBAPIError as error:
         state = getattr(error.orig, "sqlstate", None)
@@ -62,6 +81,10 @@ def session_for(engine: Engine) -> Iterator[Session]:
 def get_db(request: Request) -> Iterator[Session]:
     engine = request.app.state.read_engine if request.method == "GET" else request.app.state.engine
     with session_for(engine) as session:
+        session.info["analytics_enabled"] = request.app.state.analytics_enabled
+        platform = request.headers.get("X-Client-Platform")
+        if platform in {"web", "android"}:
+            session.info["client_platform"] = platform
         yield session
 
 

@@ -1,0 +1,228 @@
+name: drom-production
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app: &app
+  image: ${DROM_PROD_BACKEND_IMAGE:?Set DROM_PROD_BACKEND_IMAGE}
+  platform: linux/amd64
+  pull_policy: never
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  logging: *logging
+
+services:
+  nginx:
+    image: ${DROM_PROD_WEB_IMAGE:?Set DROM_PROD_WEB_IMAGE}
+    platform: linux/amd64
+    pull_policy: never
+    restart: unless-stopped
+    stop_signal: SIGQUIT
+    stop_grace_period: 50s
+    logging: *logging
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, KILL, SETGID, SETUID]
+    tmpfs:
+      - /etc/nginx/conf.d
+      - /var/cache/nginx
+      - /var/run
+    networks:
+      edge: {}
+      app:
+        ipv4_address: ${DROM_PROD_NGINX_APP_IP:-10.224.40.2}
+    ports:
+      - "127.0.0.1:${DROM_PROD_HTTP_PORT:-8080}:8080"
+      - "127.0.0.1:${DROM_PROD_HTTPS_PORT:-8443}:8443"
+    environment:
+      NGINX_ENVSUBST_FILTER: "^DROM_NGINX_"
+      DROM_NGINX_HTTP_PORT: ${DROM_PROD_HTTP_PORT:-8080}
+      DROM_NGINX_HTTPS_PORT: ${DROM_PROD_HTTPS_PORT:-8443}
+      DROM_NGINX_DRY_RUN: ${DROM_PROD_RATE_DRY_RUN:-off}
+      DROM_NGINX_IMPORT_MODE: ${DROM_PROD_IMPORT_MODE:-demo}
+      DROM_NGINX_CSP_MODE: ${DROM_PROD_CSP_MODE:-enforce}
+      DROM_NGINX_HSTS: ${DROM_PROD_HSTS:-off}
+    volumes:
+      - type: bind
+        source: ${DROM_PROD_TLS_DIR:?Set DROM_PROD_TLS_DIR}
+        target: /etc/drom-tls
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/ready"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+
+  backend:
+    <<: *app
+    restart: unless-stopped
+    stop_grace_period: 60s
+    networks: [app, database, cache]
+    secrets: [postgres_runtime, redis_url]
+    environment:
+      DROM_DATABASE_URL: postgresql+psycopg://drom_runtime@postgres:5432/drom_profit
+      DROM_DATABASE_PASSWORD_FILE: /run/secrets/postgres_runtime
+      DROM_DB_POOL_SIZE: ${DROM_DB_POOL_SIZE:-3}
+      DROM_DB_MAX_OVERFLOW: ${DROM_DB_MAX_OVERFLOW:-1}
+      DROM_LISTINGS_SOURCE: ${DROM_PROD_IMPORT_MODE:-demo}
+      DROM_LISTINGS_ACCESS_APPROVED: ${DROM_LISTINGS_ACCESS_APPROVED:-no}
+      DROM_ANALYTICS_ENABLED: ${DROM_ANALYTICS_ENABLED:-no}
+      DROM_LISTINGS_HOSTS: ${DROM_LISTINGS_HOSTS:-}
+      DROM_LISTINGS_REDIRECT_HOSTS: ${DROM_LISTINGS_REDIRECT_HOSTS:-}
+      DROM_LISTINGS_DESCRIPTION_ALLOWED: ${DROM_LISTINGS_DESCRIPTION_ALLOWED:-no}
+      DROM_LISTING_EGRESS_SCOPE: ${DROM_LISTING_EGRESS_SCOPE:-}
+      DROM_LISTING_EGRESS_GENERATION: ${DROM_LISTING_EGRESS_GENERATION:-}
+      DROM_REDIS_URL_FILE: /run/secrets/redis_url
+      DROM_REDIS_NAMESPACE: demo
+      DROM_LISTING_CACHE_TTL_SECONDS: "1800"
+      DROM_LISTINGS_PHOTO_HOSTS: ${DROM_LISTINGS_PHOTO_HOSTS:-}
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "${DROM_PROD_NGINX_APP_IP:-10.224.40.2}",
+              "--no-access-log", "--timeout-graceful-shutdown", "45"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.infra_health", "backend"]
+      interval: 15s
+      timeout: 12s
+      retries: 4
+      start_period: 15s
+
+  migrate:
+    <<: *app
+    restart: "no"
+    networks: [database]
+    secrets: [postgres_migration]
+    environment:
+      DROM_DATABASE_URL: postgresql+psycopg://drom_migration@postgres:5432/drom_profit
+      DROM_DATABASE_PASSWORD_FILE: /run/secrets/postgres_migration
+    command: ["python", "-m", "app.infra_postgres", "migrate"]
+    depends_on:
+      provision:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+
+  provision:
+    <<: *app
+    restart: "no"
+    networks: [database]
+    secrets: [postgres_password, postgres_migration, postgres_runtime, postgres_backup, postgres_observer]
+    environment:
+      DROM_DATABASE_URL: postgresql+psycopg://drom@postgres:5432/drom_profit
+      DROM_DATABASE_PASSWORD_FILE: /run/secrets/postgres_password
+    command: ["python", "-m", "app.infra_postgres", "provision"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
+    platform: linux/amd64
+    restart: unless-stopped
+    stop_grace_period: 60s
+    logging: *logging
+    networks: [database]
+    security_opt: ["no-new-privileges:true"]
+    command: ["postgres", "-c", "log_statement=none", "-c", "log_min_error_statement=panic",
+              "-c", "log_error_verbosity=terse", "-c", "log_parameter_max_length_on_error=0",
+              "-c", "shared_buffers=${DROM_PROD_PG_SHARED_BUFFERS:-128MB}",
+              "-c", "work_mem=${DROM_PROD_PG_WORK_MEM:-2MB}",
+              "-c", "maintenance_work_mem=${DROM_PROD_PG_MAINTENANCE_WORK_MEM:-32MB}",
+              "-c", "autovacuum_work_mem=${DROM_PROD_PG_AUTOVACUUM_WORK_MEM:-32MB}",
+              "-c", "max_connections=${DROM_PROD_PG_MAX_CONNECTIONS:-30}",
+              "-c", "autovacuum_max_workers=${DROM_PROD_PG_AUTOVACUUM_WORKERS:-2}",
+              "-c", "log_autovacuum_min_duration=1000"]
+    environment:
+      POSTGRES_USER: drom
+      POSTGRES_DB: drom_profit
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password, postgres_migration, postgres_backup, postgres_observer]
+    volumes: [postgres_data:/var/lib/postgresql/data]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          secret=$$(cat "$$POSTGRES_PASSWORD_FILE") && [ -n "$$secret" ] &&
+          PGPASSWORD="$$secret" psql -X -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Atqc 'SELECT 1'
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+
+  redis:
+    image: redis:7.4.8-bookworm@sha256:3e0669e42d4fe421c9dea0ba5fbc04d336b80b4f32a6c7d25bee3a1d089288a1
+    platform: linux/amd64
+    restart: unless-stopped
+    stop_grace_period: 60s
+    mem_limit: 192m
+    logging: *logging
+    networks: [cache]
+    security_opt: ["no-new-privileges:true"]
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    configs:
+      - source: redis_config
+        target: /usr/local/etc/redis/redis.conf
+    secrets: [redis_acl, redis_url, redis_observer]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - |
+          url=$$(cat /run/secrets/redis_url) &&
+          rest=$${url#redis://drom:} &&
+          [ "$$(REDISCLI_AUTH="$${rest%%@*}" redis-cli --user drom --raw ping)" = PONG ]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+
+networks:
+  edge: {}
+  app:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${DROM_PROD_APP_SUBNET:-10.224.40.0/27}
+          ip_range: ${DROM_PROD_APP_IP_RANGE:-10.224.40.16/28}
+  database:
+    internal: true
+  cache:
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+
+configs:
+  redis_config:
+    file: ../backend/redis.conf
+
+secrets:
+  postgres_password:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/postgres.password
+  postgres_migration:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/postgres.migration.password
+  postgres_runtime:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/postgres.runtime.password
+  postgres_backup:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/postgres.backup.password
+  postgres_observer:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/postgres.observer.password
+  redis_observer:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/redis.observer.password
+  redis_acl:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/redis.acl
+  redis_url:
+    file: ${DROM_PROD_SECRETS_DIR:?Set DROM_PROD_SECRETS_DIR}/redis.url

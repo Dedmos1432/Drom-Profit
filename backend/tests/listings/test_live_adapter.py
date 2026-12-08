@@ -82,7 +82,7 @@ def test_live_route_imports_through_core_then_uses_cache_for_other_owner(monkeyp
     worker(monkeypatch, [(302, {"location": redirect}), (200, {"content-type": "text/html"})], body)
 
     with TestClient(create_app(db_url)) as client:
-        adapter = client.app.state.parser
+        adapter = client.app.state.parser.live
         assert isinstance(adapter, LiveImportAdapter) and adapter.limits.max_redirects == 1
         starts = []
         actual_start = adapter.coordinator.start
@@ -164,7 +164,7 @@ def test_legacy_gallery_cache_hit_expires_without_changing_saved_cards(monkeypat
 
     monkeypatch.setattr("app.services.listings.live_adapter.guarded_get_html", no_fetch)
     with TestClient(create_app(db_url)) as client:
-        adapter = client.app.state.parser
+        adapter = client.app.state.parser.live
         cache = adapter.coordinator.cache
         key = cache.key(target)
         first = "Bearer " + client.post("/api/session").json()["token"]
@@ -233,7 +233,7 @@ def test_invalid_live_config_preserves_api_without_transport(monkeypatch, db_url
     monkeypatch.setattr("app.services.listings.live_adapter.guarded_get_html", forbidden)
     with TestClient(create_app(db_url)) as client:
         assert client.get("/openapi.json").status_code == 200
-        assert not isinstance(client.app.state.parser, LiveImportAdapter)
+        assert not isinstance(client.app.state.parser.live, LiveImportAdapter)
         rejected = post_import(client)
         assert rejected.status_code == 503 and rejected.json()["code"] == "source_unavailable"
 
@@ -244,7 +244,7 @@ def test_live_startup_without_ready_authority_blocks_transport(monkeypatch, db_u
 
     monkeypatch.setattr("app.services.listings.live_adapter.guarded_get_html", forbidden)
     with TestClient(create_app(db_url)) as client:
-        assert isinstance(client.app.state.parser, LiveImportAdapter)
+        assert isinstance(client.app.state.parser.live, LiveImportAdapter)
         assert post_import(client).status_code == 503
         assert post_import(client, url="https://auto.drom.ru/demo/990000001.html").status_code == 400
         assert post_import(client, url=HYBRID.replace("auto.", "other.")).json()["code"] == "unsupported_source"
@@ -387,7 +387,7 @@ def test_live_photo_cdn_survives_cache_and_saved_card(
         assert listing["image_urls"] == ([expected] if expected else [])
         assert client.get("/api/cars/" + car["id"], headers={"Authorization": owner}).json() == car
 
-        adapter = client.app.state.parser
+        adapter = client.app.state.parser.live
         cache = adapter.coordinator.cache
         target = adapter.canonicalize(HYBRID)
         assert cache.get(target) == listing

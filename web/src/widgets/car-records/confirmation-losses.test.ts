@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { demoCars } from '@/mocks/demo';
 import type { Car, Confirmation, Schema } from '@/entities/comparison/contract';
-import { confirmationLosses } from './confirmation-losses';
+import { legalLabels, partNames, usageLabels } from '@/entities/comparison/presentation';
+import { confirmationLosses, lossTitle } from './confirmation-losses';
 
 type Loss = Schema['LossItem'];
 const carFixture = (index = 0) => demoCars('showcase')[index]!;
@@ -22,6 +23,18 @@ const plan = (car: Car, items: Loss[]): Confirmation => ({
 });
 
 describe('confirmation consequences', () => {
+  it('localizes every typed category and body part without exposing unknown keys', () => {
+    for (const [key, labels] of Object.entries(legalLabels))
+      expect(lossTitle(loss('legal_category', key, key))).toBe(labels[1]);
+    for (const [key, labels] of Object.entries(usageLabels))
+      expect(lossTitle(loss('usage_category', key, key))).toBe(labels[1]);
+    for (const [key, title] of Object.entries(partNames))
+      expect(lossTitle(loss('body_part', key, key))).toContain(title);
+    expect(lossTitle(loss('legal_category', 'pledge', 'pledge'))).toBe('Залог');
+    expect(lossTitle(loss('usage_category', 'future-key', 'future-key'))).toBe('Категория истории эксплуатации');
+    expect(lossTitle({ ...loss('car', 'unknown-key', 'internal'), kind: 'new_kind' })).toBe('Связанная запись');
+  });
+
   it('keeps equal titles as separate defects and attaches each expense by its source ID', () => {
     const car = carFixture();
     const [first, second] = car.defects;

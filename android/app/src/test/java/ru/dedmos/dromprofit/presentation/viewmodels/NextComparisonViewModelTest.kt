@@ -136,6 +136,52 @@ class NextComparisonViewModelTest {
     }
 
     @Test
+    fun staleConfirmationCannotBeRetriedAndExplicitSaveRequestsCurrentPlan() = runTest {
+        val repository = FakeRepository()
+        val model = NextComparisonViewModel(NextComparisonUseCases(repository))
+        advanceUntilIdle()
+        val command = WriteCommand("PUT", "api/cars/car-1/legal",
+            mapOf("status" to "unchecked", "categories" to emptyList<String>()), "car-1")
+        val oldPlan = ConfirmationPlan(1L, emptyList(), 100L, 100L, "old", "2099-01-01T00:00:00Z")
+        val currentPlan = oldPlan.copy(revision = 2L, token = "current")
+        model.open(model.state.value.cars.single(), "legal")
+        repository.onWrite = {
+            when (repository.attempts.size) {
+                1 -> throw ComparisonApiException("confirmation_required", "План", 409, oldPlan)
+                2 -> {
+                    repository.cars = listOf(car(2L))
+                    throw ComparisonApiException("revision_conflict", "Конфликт", 409)
+                }
+                3 -> throw ComparisonApiException("confirmation_required", "План", 409, currentPlan)
+                4 -> car(3L)
+                else -> error("Unexpected write")
+            }
+        }
+        model.write(command) { error("Premature write") }
+        advanceUntilIdle()
+        model.confirm()
+        advanceUntilIdle()
+        assertNull(model.state.value.confirmation)
+        assertEquals(2L, model.state.value.cars.single().revision)
+        assertEquals(NextDialog("car-1", "legal"), model.state.value.dialog)
+        model.confirm()
+        advanceUntilIdle()
+        assertEquals(2, repository.attempts.size)
+        var saved = false
+        model.write(command) { saved = true }
+        advanceUntilIdle()
+        assertEquals(currentPlan, model.state.value.confirmation)
+        assertFalse(saved)
+        model.confirm()
+        advanceUntilIdle()
+        assertTrue(saved)
+        assertEquals(listOf(1L, 1L, 2L, 2L), repository.attempts.map { it.revision })
+        assertEquals(listOf(null, "old", null, "current"), repository.attempts.map { it.confirmationToken })
+        assertEquals(4, repository.attempts.map { it.key }.toSet().size)
+        assertTrue(repository.attempts.all { it.command == command })
+    }
+
+    @Test
     fun delayedListCannotRestoreDeletedCar() = runTest {
         val repository = FakeRepository()
         val model = NextComparisonViewModel(NextComparisonUseCases(repository))

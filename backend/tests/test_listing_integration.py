@@ -45,8 +45,11 @@ def test_import_rejects_invalid_request_body(db_url, body):
         assert client.get("/api/cars", headers=owner).json() == []
 
 
-@pytest.mark.parametrize("url", [URL, "https://auto.drom.ru/toyota/camry/12345678.html"])
-def test_live_import_never_calls_unintegrated_provider(db_url, monkeypatch, url):
+@pytest.mark.parametrize("url,status,code", [
+    (URL, 400, "unsupported_source"),
+    ("https://auto.drom.ru/toyota/camry/12345678.html", 503, "source_unavailable"),
+])
+def test_live_import_never_calls_unintegrated_provider(db_url, monkeypatch, url, status, code):
     monkeypatch.setenv("DROM_LISTINGS_SOURCE", "live")
 
     class ForbiddenSource(DemoParser):
@@ -56,5 +59,5 @@ def test_live_import_never_calls_unintegrated_provider(db_url, monkeypatch, url)
     with TestClient(create_app(db_url, importer=ForbiddenSource())) as client:
         owner = {"Authorization": "Bearer " + client.post("/api/session").json()["token"]}
         result = client.post("/api/cars/import", headers=command_headers(owner), json={"url": url})
-        assert result.status_code == 503 and result.json()["code"] == "source_unavailable"
+        assert (result.status_code, result.json()["code"]) == (status, code)
         assert client.get("/api/cars", headers=owner).json() == []

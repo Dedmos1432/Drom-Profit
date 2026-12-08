@@ -1,0 +1,36 @@
+# D7.2 bridge and ports. Apply only on the prepared VPS.
+services:
+  nginx:
+    ports: !override
+      - "${DROM_PROD_PUBLIC_IPV4:?Set the approved IPv4}:80:8080"
+      - "${DROM_PROD_PUBLIC_IPV4:?Set the approved IPv4}:443:8443"
+    environment:
+      DROM_NGINX_HTTP_PORT: "80"
+      DROM_NGINX_HTTPS_PORT: "443"
+      DROM_NGINX_PUBLIC_ACCESS: ${DROM_PROD_PUBLIC_ACCESS:-off}
+      DROM_NGINX_ACCEPTANCE_IPV4: ${DROM_PROD_ACCEPTANCE_IPV4:-192.0.2.1}
+    volumes:
+      - type: bind
+        source: ./nginx.production-edge.conf
+        target: /etc/nginx/templates/default.conf.template
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /srv/drom/ops/acme-webroot
+        target: /var/www/acme
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      edge:
+        ipv4_address: 10.224.41.2
+
+networks:
+  edge:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: drom-edge0
+    ipam:
+      config:
+        - subnet: 10.224.41.0/28

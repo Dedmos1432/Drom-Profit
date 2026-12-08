@@ -1,8 +1,8 @@
 # Дром Профит
 
-## MVP 2.0
+## MVP 2.1.0 · пользовательский пилот
 
-В ветке `feature/mvp-next-import` Web и FastAPI работают по [OpenAPI 2.0.0](shared/openapi.yaml). Backend хранит выборки и записи в PostgreSQL, а Redis обслуживает кеш снимков и координацию внешнего импорта. Alembic head — `0005_negotiation_v2`. В demo используются синтетические объявления.
+Web, Android и FastAPI используют [OpenAPI 2.1.0](shared/openapi.yaml) с 36 операциями. Backend хранит выборки и записи в PostgreSQL, а Redis обслуживает кеш снимков и координацию внешнего импорта. Alembic head — `0006_product_analytics`. В Demo используются синтетические объявления. [Финальная интеграция MVP](docs/mvp-final-integration.md)
 
 ### Локальный запуск для приёмки
 
@@ -10,22 +10,24 @@
 2. Запустите Web с `VITE_API_MODE=real` и укажите адрес локального API в `VITE_API_BASE_URL`. В отдельном браузерном профиле импортируйте любое из [синтетических объявлений](shared/fixtures/import-snapshots.json). [Команды Web](web/README.md#подключение-core)
 3. Для проверки перезапуска используйте именованные тома demo-проекта. Тестовый PostgreSQL использует временное хранилище. [Миграции и тестирование](backend/README.md#миграции)
 
+Для технического показа используйте Showcase или автономный Demo. [Запуск, ссылки и фотографии](docs/DEMO_SHOWCASE.md)
+
 ### Границы релиза
 
-- Android остаётся клиентом исторического API 0.3.0. Адаптация к 2.0.0 запланирована отдельно. [Совместимость Android](docs/ANDROID_INTEGRATION.md)
+- Android по умолчанию использует production API. Распространяемый APK проходит отдельную подпись и приёмку на устройстве. Для автономного показа доступен явный debug-профиль Demo. [Сборка Android](android/README.md)
 - Live-импорт требует согласованного доступа, настроенного Redis-контура и разрешения на каждый HTTP hop. [Условия live-импорта](backend/app/services/listings/LIVE-STAND.md)
-- Исследовательский режим и production-конфигурация относятся к следующим этапам. [Рекомендации для VPS](docs/vps-resource-plan.md)
+- Production D8 открыт для ограниченного пилота на [drom-profit.ru](https://drom-profit.ru/) в режиме Showcase. Состояние аналитики, Live-описаний и границы пилота зафиксированы в [приёмке D8](docs/production-deployment-final-acceptance-d8.md).
 
 ### Спецификация и интеграция
 
 - [Требования продукта и 50 критериев](docs/product-specification.md) · [Техническая спецификация](docs/technical-specification.md) · [План](docs/implementation-plan.md)
 - [OpenAPI](shared/openapi.yaml) · [Parser–Core](docs/parser-core.md) · [PostgreSQL](docs/data-model.md) · [Redis](docs/redis-operations.md)
 - [Общие fixtures](shared/fixtures/README.md) · [Команды проверок](tools/README.md) · [Интеграционные сценарии](docs/integration-tests.md)
-- [Статус G1, владельцы и ветки](docs/contract-workflow.md) · [Закрытие REV-01–16](docs/technical-review-resolution.md)
+- [Порядок интеграции G1 и владельцы](docs/contract-workflow.md) · [Интеграция R4](docs/release-integration-acceptance-r4.md) · [Финальная интеграция и работа от main](docs/mvp-final-integration.md)
 
 ### Локальный стенд Listing Import и согласованный Live
 
-Для ветки `feature/mvp-next-import` поднимите отдельный Compose-проект с собственными томами PostgreSQL и Redis. Начните с Demo. Используйте loopback-порты `8001` для API и `5174` для Web. На новом устройстве создайте локальную конфигурацию заново. Каталог `backend/.local/` исключён из Git. [Запуск стенда и инициализация Redis](backend/app/services/listings/LIVE-STAND.md)
+Поднимите отдельный Compose-проект с собственными томами PostgreSQL и Redis. Начните с Demo. Используйте loopback-порты `8001` для API и `5174` для Web. На новом устройстве создайте локальную конфигурацию заново. Каталог `backend/.local/` исключён из Git. [Запуск стенда и инициализация Redis](backend/app/services/listings/LIVE-STAND.md)
 
 Для локальной обёртки ручного запуска создайте `backend/.local/import-live/access.json`. Начните с отключённого допуска.
 
@@ -37,7 +39,7 @@
 }
 ```
 
-До согласования доступа используйте `access_approved: false`. Указывайте только точные согласованные имена хостов. Для штатного Compose сопоставьте `listing_hosts` с `DROM_LISTINGS_HOSTS`, а `photo_hosts` — с `DROM_LISTINGS_PHOTO_HOSTS`. Для галереи и JSON-LD доступны `s12.auto.drom.ru` и `s31.auto.drom.ru`, а `s.auto.drom.ru` используется только для резервного `og:image`. При допуске всех трёх хостов укажите `DROM_LISTINGS_PHOTO_HOSTS=s12.auto.drom.ru,s31.auto.drom.ru,s.auto.drom.ru` и добавьте те же точные HTTPS origins в существующий `img-src`. CSP действующего развёртывания задаётся при хостинге, в этой ветке нет общего правила `img-src` для Web.
+До согласования доступа используйте `access_approved: false`. Указывайте только точные согласованные имена хостов. Для штатного Compose сопоставьте `listing_hosts` с `DROM_LISTINGS_HOSTS`, а `photo_hosts` — с `DROM_LISTINGS_PHOTO_HOSTS`. Для галереи и JSON-LD доступны `s12.auto.drom.ru` и `s31.auto.drom.ru`, а `s.auto.drom.ru` используется только для резервного `og:image`. При допуске всех трёх хостов укажите `DROM_LISTINGS_PHOTO_HOSTS=s12.auto.drom.ru,s31.auto.drom.ru,s.auto.drom.ru` и добавьте те же точные HTTPS origins в существующий `img-src`. Политика CSP для production задаётся в конфигурации Nginx. [Развёртывание](docs/production-deployment.md)
 
 ## Первоначальный MVP · историческая справка
 
@@ -69,35 +71,11 @@ Web на React, TypeScript и Vite обращается по REST JSON к FastAP
 
 `P` — цена автомобиля, `R` — сумма известных необходимых расходов, `B` — сумма известной персональной ценности преимуществ. `C = P + R` — предполагаемые затраты на приобретение. `E = C − B` — скорректированная стоимость для сравнения. E зависит от введённых пользователем сумм. Фактическая цена сделки определяется условиями покупки, а рыночная оценка требует отдельных данных. Неизвестная сумма хранится как `null`. Ноль означает явно заявленное нулевое значение. При неизвестных суммах или неподтверждённых группах оценка предварительная. [Правила расчёта](docs/calculation-rules.md) · [Денежный контракт](docs/MONEY_CONTRACT.md)
 
-### Быстрый запуск на Windows
+### Демонстрация MVP 2.0
 
-Нужны Docker Desktop с Linux-контейнерами, Compose 2.33.1+, Chrome, npm и Node.js из диапазона в `web/package.json`. Проверьте свободные loopback-порты 8000 и 5174. При первом запуске создайте локальный `showcase.env` и отдельный профиль Chrome по инструкции. [Подготовка с нуля](docs/DEMO_SHOWCASE.md#запуск-на-windows)
+Актуальный показ использует настоящие Web и Backend в Showcase или автономном Demo. [Запуск, ссылки и фотографии](docs/DEMO_SHOWCASE.md) · [Сценарий показа](docs/PRODUCT_DEMO.md)
 
-Из каталога `backend`:
-
-```powershell
-$demoEnv = Join-Path $env:LOCALAPPDATA 'DromProfit\showcase.env'
-Remove-Item Env:POSTGRES_PASSWORD -ErrorAction SilentlyContinue
-$env:DROM_LISTINGS_SOURCE = 'demo'
-$env:DROM_LISTINGS_EXTRA_FIXTURE = '/srv/shared/fixtures/demo-showcase.json'
-$env:DROM_CORS_ORIGINS = 'http://127.0.0.1:5174'
-docker compose --env-file $demoEnv -p drom-mvp-demo up --build -d --wait api-loopback
-```
-
-Во втором терминале из каталога `web`:
-
-```powershell
-npm.cmd ci
-$env:VITE_API_MODE = 'real'
-$env:VITE_API_BASE_URL = 'http://127.0.0.1:8000'
-npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
-```
-
-В отдельном профиле Chrome откройте [подготовку витрины](http://127.0.0.1:5174/demo-showcase.html). Нажмите **Подготовить витрину**, дождитесь сообщения об успехе и откройте выборку. Для повтора используйте тот же профиль, адрес и PostgreSQL-том. [Повторный запуск и остановка](docs/INTEGRATION_RUNBOOK.md#быстрый-демонстрационный-запуск)
-
-### Демонстрационная витрина
-
-Toyota Camry, Honda Accord, Mazda 6, Nissan X-Trail и Toyota RAV4 имеют по три локальные иллюстрации. Подготовка записывает оценки через API в отдельной сессии. Для изменения данных во время показа используйте тестовую карточку в другом профиле Chrome. [Контрольные результаты](docs/DEMO_SHOWCASE.md) · [Сценарий на 5–7 минут](docs/PRODUCT_DEMO.md)
+Команды старого MVP доступны в историческом снимке API 0.3.0. [Исторический снимок](https://github.com/Dedmos1432/Drom-Profit/tree/b75ea2e189cebd70136e8a3031b95155b95f6a99)
 
 ### API и тестирование
 

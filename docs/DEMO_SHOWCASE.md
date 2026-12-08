@@ -1,138 +1,92 @@
-# Дром Профит · Демонстрационная витрина
+# Дром Профит · Демонстрация R1
 
-Витрина INT-13 работает с Web в режиме real, Backend FastAPI и отдельной PostgreSQL. Demo Provider читает синтетические объявления из локальных файлов. Карточки, галереи и введённая оценка сохраняются через публичный API. Суммы и статусы приходят из серверных Summary и Comparison.
+## Режимы импорта
 
-## Автомобили
+| Сценарий | Сервер | Доступ к источнику |
+| --- | --- | --- |
+| Основной Showcase | `DROM_PROD_IMPORT_MODE=showcase` | Demo и согласованный Live в одной сессии. Параметр `DROM_LISTINGS_ACCESS_APPROVED=no` по умолчанию. |
+| Автономный Demo | `DROM_PROD_IMPORT_MODE=demo` | Только шесть локальных объявлений. Для автономного запуска достаточно Nginx, FastAPI и PostgreSQL. |
+| Live | `DROM_PROD_IMPORT_MODE=live`, прежний `drom` поддерживается | Только разрешённые ссылки Дрома. Для реального импорта требуется отдельный действующий допуск и подготовленная Redis authority. |
 
-| Автомобиль | Ссылка импорта | Год | Цена, ₽ | Пробег, км | Комплектация | Двигатель | Коробка | Привод | Город |
-|---|---|---:|---:|---:|---|---|---|---|---|
-| Toyota Camry | `https://auto.drom.ru/demo/101.html` | 2015 | 1 200 000 | 145 000 | Элеганс | Бензин, 2,5 л, 181 л. с. | Автомат | Передний | Владивосток |
-| Honda Accord | `https://auto.drom.ru/demo/102.html` | 2016 | 1 350 000 | 130 000 | Touring | Бензин, 3,5 л, 278 л. с. | Автомат | Передний | Хабаровск |
-| Mazda 6 | `https://auto.drom.ru/demo/103.html` | 2017 | 1 450 000 | 112 000 | Active | Бензин, 2,0 л, 150 л. с. | Автомат | Передний | Красноярск |
-| Nissan X-Trail | `https://auto.drom.ru/demo/104.html` | 2015 | 1 550 000 | 160 000 | SE | Бензин, 2,0 л, 144 л. с. | Вариатор | Полный | Иркутск |
-| Toyota RAV4 | `https://auto.drom.ru/demo/105.html` | 2016 | 1 850 000 | 98 000 | Комфорт | Бензин, 2,0 л, 146 л. с. | Вариатор | Полный | Новосибирск |
+Сборка Web в каждом случае использует настоящий same-origin API 2.0.0. MSW нужен при разработке. Параметры открытого live требуют согласования scope, generation, точных хостов, политики и сети. R1 проверяет соответствующую ветку синтетически. Переход на Demo при ошибке выполняется вводом demo-ссылки в уже открытую форму. [Правила Redis](redis-operations.md) · [Эксплуатация](production-deployment.md)
 
-Вставляйте ссылки в форму импорта Web. Каждый автомобиль имеет три локальные иллюстрации модели. Первая фотография в `image_urls` совпадает с `image_url`. Web загружает существующие JPEG из `web/public/demo/vehicles`. В README Web указаны авторы, источники и лицензии Wikimedia Commons. Во всех пяти объявлениях `market_valuation: null`. [Фото и атрибуция](../web/README.md) · [Контракт галереи](PHOTO_GALLERY_CONTRACT.md)
+Для последующего разрешённого подключения используется `deploy/compose.approved-listings.yaml` с явным `DROM_PROD_LISTING_EGRESS_NETWORK`, `DROM_LISTINGS_ACCESS_APPROVED=yes`, точными `DROM_LISTINGS_HOSTS` и отдельно подготовленными `DROM_LISTING_EGRESS_SCOPE` и `DROM_LISTING_EGRESS_GENERATION`. До включения согласуйте сеть и проверьте authority штатной read-only пробой. [Политика допуска](redis-operations.md)
 
-Характеристики и порядок фотографий общие для Demo Provider и Mock Showcase. Штатный набор Demo Provider обслуживает ссылки `1–3`. При включении витрины к нему добавляются пять объявлений, а `/demo/404.html` по-прежнему возвращает `404 listing_unavailable`. [Данные объявлений](../shared/fixtures/demo-showcase.json)
+## Каталог
 
-## Что внесено в подготовленную сессию
+| Автомобиль | Каноническая ссылка | Алиас | Локальный файл в `web/public/demo/vehicles/` |
+| --- | --- | --- | --- |
+| Toyota Camry | `https://auto.drom.ru/demo/990000001.html` | `demo/101.html` | `camry-xv50-silver.jpg` |
+| Mazda 6 | `https://auto.drom.ru/demo/990000002.html` | `demo/103.html` | `mazda6-gj.jpg` |
+| Kia Optima | `https://auto.drom.ru/demo/990000003.html` | — | `kia-optima-jf-2018.jpg` |
+| Honda Accord | `https://auto.drom.ru/demo/990000004.html` | `demo/102.html` | `accord-ix.jpg` |
+| Toyota RAV4 | `https://auto.drom.ru/demo/990000005.html` | `demo/105.html` | `rav4-xa40.jpg` |
+| Nissan X-Trail | `https://auto.drom.ru/demo/990000006.html` | `demo/104.html` | `x-trail-t32.jpg` |
 
-Все записи о состоянии автомобилей, вложениях и преимуществах вымышлены. Названия вводятся свободно. Заметки не участвуют в расчёте.
+Алиасы ведут к текущим снимкам с каноническими ID. Например, `101` и `990000001` представляют одну карточку с актуальными синтетическими полями. Три короткие ссылки из API 0.3.0 относились к трём другим снимкам Camry и остались историческими. Изображения переиспользованы из комплекта проекта. Web разрешает только точный путь к локальному JPEG у демонстрационного photo origin `assets.example.test` и загружает его с Nginx того же сайта. Значение `https://assets.example.test/...` сохраняет формат HTTPS URI действующего контракта. [Единый каталог](../shared/fixtures/import-snapshots.json) · [Алиасы](../shared/fixtures/demo-aliases.json) · [Исходная атрибуция](../android/app/src/debug/assets/demo/vehicles/ATTRIBUTION.md)
 
-| Автомобиль | Расходы, ₽ | Преимущества, ₽ | Заметки | Подтверждения |
-|---|---|---|---|---|
-| Toyota Camry | Колодки 12 000, масло и фильтры 9 000, стойки стабилизатора 8 000 | Зимняя резина 30 000, сигнализация с автозапуском 15 000 | Проверить тормоза и кондиционер на пробной поездке | Обе группы |
-| Honda Accord | Подвеска 65 000, обслуживание коробки 25 000, кузовной ремонт 40 000 | Комплект колёс 25 000 | Провести диагностику подвески и коробки передач | Обе группы |
-| Mazda 6 | Кондиционер — стоимость неизвестна, технические жидкости 15 000 | Камера заднего вида 12 000 | Уточнить стоимость ремонта кондиционера | Только преимущества |
-| Nissan X-Trail | Пустой список | Багажник 20 000, предпусковой подогреватель 35 000 | Существенных расходов по итогам демонстрационного осмотра не выявлено | Обе группы, включая пустые расходы |
-| Toyota RAV4 | Пустой список | Пустой список | Осмотр подвески, история эксплуатации, комплектность у продавца | Обе группы открыты |
+## Подготовка образов
 
-[Данные для заполнения через API](../shared/fixtures/demo-showcase-assessments.json)
+Нужны Docker Engine / Docker Desktop с Linux amd64 и Compose 2.33.1+. Для первой сборки нужны доступ к реестру и пакетному кешу. Перед выходом в автономный режим проверьте наличие четырёх готовых образов и подготовьте секреты и тестовый TLS на ноутбуке. Node 24.11.1 и npm 11.6.2 проверены локально. Образ сборки фиксирует Node 24.23.0, npm 11.21.3 и digest. Python 3.14.10, production-lock Python и образы Nginx, PostgreSQL и Redis сохранены. [Процедура переноса архивов и проверка digest](production-deployment.md#сборка-вне-vps)
 
-## Контрольные результаты
+Из корня репозитория в PowerShell или Linux выполните:
 
-| Автомобиль | Цена P, ₽ | Расходы R, ₽ | Преимущества B, ₽ | Затраты C, ₽ | Скорректированная стоимость E, ₽ | Оценка |
-|---|---:|---:|---:|---:|---:|---|
-| Toyota Camry | 1 200 000 | 29 000 | 45 000 | 1 229 000 | 1 184 000 | Завершена |
-| Honda Accord | 1 350 000 | 130 000 | 25 000 | 1 480 000 | 1 455 000 | Завершена |
-| Mazda 6 | 1 450 000 | 15 000 | 12 000 | 1 465 000 | 1 453 000 | Предварительная, один расход с неизвестной стоимостью |
-| Nissan X-Trail | 1 550 000 | 0 | 55 000 | 1 550 000 | 1 495 000 | Завершена |
-| Toyota RAV4 | 1 850 000 | 0 | 0 | 1 850 000 | 1 850 000 | Предварительная, обе группы открыты |
+~~~sh
+docker build --platform linux/amd64 -t drom-profit-r1-web:local -f deploy/Dockerfile.web .
+docker build --platform linux/amd64 --build-context release_shared=shared --build-arg REQUIREMENTS_FILE=requirements-production.txt --target production -t drom-profit-r1-backend:local -f backend/Dockerfile backend
+~~~
 
-Сравнение Camry и Accord окончательное. Сравнение всех пяти предварительное. Минимальная скорректированная стоимость в обоих случаях у Camry. [Правила расчёта](calculation-rules.md)
+Проверьте PostgreSQL и Redis по digest из `deploy/compose.yaml` заранее. Держите готовые слои на устройстве до отключения сети. Команды запуска используют `--no-build --pull never`.
+
+## Запуск на Linux
+
+~~~sh
+show="$HOME/.config/drom-profit/r1-showcase"
+demo="$HOME/.config/drom-profit/r1-demo"
+sh deploy/prepare-demo.sh showcase "$show"
+sh deploy/prepare-demo.sh demo "$demo"
+
+# Основной сценарий
+docker compose -p drom-r1-showcase --env-file "$show/compose.env" -f deploy/compose.yaml up -d --no-build --pull never --wait nginx redis
+# Резервный сценарий, когда основной контур недоступен
+docker compose -p drom-r1-demo --env-file "$demo/compose.env" -f deploy/compose.yaml up -d --no-build --pull never --wait nginx
+~~~
 
 ## Запуск на Windows
 
-Нужны Docker Desktop в режиме Linux containers, Node.js из диапазона в `web/package.json` и Chrome. Освободите порты 8000 и 5174. Выделенный проект `drom-mvp-demo` использует свой том `drom-mvp-demo_postgres_data` и публикует только API на loopback.
-
-### Терминал 1 · Backend и PostgreSQL
-
-Локальный файл настроек и пароль сохраняются между запусками. Применяются существующие миграции по `0003_car_gallery` включительно.
+Из PowerShell в корне репозитория. Git for Windows используется для генерации файлов секрета и локального TLS.
 
 ~~~powershell
-Set-Location 'C:\DromProfit\Drom-Profit-integration\backend'
-$demoDir = Join-Path $env:LOCALAPPDATA 'DromProfit'
-$demoEnv = Join-Path $demoDir 'showcase.env'
-if (-not (Test-Path -LiteralPath $demoEnv)) {
-    New-Item -ItemType Directory -Path $demoDir -Force | Out-Null
-    $demoSecret = New-Object byte[] 32
-    $demoRng = [Security.Cryptography.RandomNumberGenerator]::Create()
-    try { $demoRng.GetBytes($demoSecret) } finally { $demoRng.Dispose() }
-    $demoPasswordLine = 'POSTGRES_PASSWORD=' + (-join ($demoSecret | ForEach-Object { $_.ToString('x2') }))
-    Set-Content -LiteralPath $demoEnv -Value $demoPasswordLine -Encoding ascii
-    Remove-Variable demoSecret, demoPasswordLine
-}
-Remove-Item Env:POSTGRES_PASSWORD -ErrorAction SilentlyContinue
-$env:DROM_LISTINGS_SOURCE = 'demo'
-$env:DROM_LISTINGS_EXTRA_FIXTURE = '/srv/shared/fixtures/demo-showcase.json'
-$env:DROM_CORS_ORIGINS = 'http://127.0.0.1:5174'
-docker compose --env-file $demoEnv -p drom-mvp-demo up --build -d --wait api-loopback
-(Invoke-RestMethod 'http://127.0.0.1:8000/openapi.json').info.version
+$bash = 'C:/Program Files/Git/bin/bash.exe'
+$show = "$env:LOCALAPPDATA/DromProfit/r1-showcase".Replace('\','/')
+$demo = "$env:LOCALAPPDATA/DromProfit/r1-demo".Replace('\','/')
+$env:MSYS_NO_PATHCONV = '1'
+& $bash deploy/prepare-demo.sh showcase $show
+& $bash deploy/prepare-demo.sh demo $demo
+
+docker compose -p drom-r1-showcase --env-file "$show/compose.env" -f deploy/compose.yaml up -d --no-build --pull never --wait nginx redis
+# По необходимости запускается автономный резерв.
+docker compose -p drom-r1-demo --env-file "$demo/compose.env" -f deploy/compose.yaml up -d --no-build --pull never --wait nginx
 ~~~
 
-### Терминал 2 · Web в режиме real
+Подготовка выполняется один раз. В следующих запусках переиспользуйте частный каталог, имя и том. Ожидаемые порты Showcase — 18448/18449, Demo — 19448/19449. На VPS используйте один контур. Если автоматические IPv4-пулы Docker исчерпаны, задайте свободные непересекающиеся подсети для `edge`, `database` и `cache` отдельным compose override текущего проекта, сохранив `internal: true` для последних двух.
 
-~~~powershell
-Set-Location 'C:\DromProfit\Drom-Profit-integration\web'
-npm.cmd ci
-$env:VITE_API_MODE = 'real'
-$env:VITE_API_BASE_URL = 'http://127.0.0.1:8000'
-npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
+## Проверка и показ
+
+Используйте `docker compose … ps` с теми же `-p`, `--env-file` и `-f`. PostgreSQL, Backend и Nginx должны быть healthy, а provision и migrate завершены с кодом 0. В автономном резерве Redis не запускается. Пример строгой локальной проверки TLS для Showcase:
+
+~~~sh
+curl --cacert "$show/ca.pem" --resolve drom-profit.ru:18449:127.0.0.1 -fsS https://drom-profit.ru:18449/demo-showcase.html
 ~~~
 
-### Chrome · подготовка отдельной сессии
+Откройте `https://drom-profit.ru:18449/` (основной) или `https://drom-profit.ru:19449/` (резерв). Для локальной проверки разрешите имя `drom-profit.ru` на `127.0.0.1` в отдельном браузерном профиле и доверяйте только сертификату своего проверенного стенда. Например, Chrome принимает `--host-resolver-rules="MAP drom-profit.ru 127.0.0.1"` и `--ignore-certificate-errors-spki-list=…` с SHA-256 публичного ключа локального leaf. Ключ проверяется командой `openssl x509 -in "$show/tls/fullchain.pem" -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64 -A`. Используйте отдельный `--user-data-dir`. Профиль резерва полностью работоспособен с выключенной внешней сетью.
 
-Запустите Chrome с отдельным профилем. Сначала откройте страницу подготовки, так как главная страница создаёт обычную пустую сессию.
+Для пустой сессии откройте главную страницу в новом профиле. Для заполнения зайдите на `/demo-showcase.html`, нажмите **Подготовить витрину** и откройте выборку в том же профиле. Витрина сохраняет шесть машин через тот же Backend. Пользовательские записи в обычном импорте начинаются пустыми. [Сценарий показа](PRODUCT_DEMO.md)
 
-~~~powershell
-$demoProfile = Join-Path $env:LOCALAPPDATA 'DromProfit\demo-chrome'
-$demoChrome = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
-if (-not (Test-Path -LiteralPath $demoChrome)) {
-    $demoChrome = Join-Path ${env:ProgramFiles(x86)} 'Google\Chrome\Application\chrome.exe'
-}
-& $demoChrome "--user-data-dir=$demoProfile" 'http://127.0.0.1:5174/demo-showcase.html'
-~~~
+### Отказ источника
 
-1. Нажмите **Подготовить витрину**. Страница создаст анонимную сессию, получит пять предпросмотров и запишет карточки, записи и флаги через API. Дождитесь сообщения о проверке Summary и Comparison.
-2. Нажмите **Открыть выборку**. Web восстановит ту же сессию из локального хранилища. Токен передаётся к API в заголовке Authorization и остаётся в профиле браузера.
-3. Для следующих показов открывайте главную страницу с тем же профилем, адресом Web и томом PostgreSQL. Повторное нажатие после подготовки сохраняет правки, удалённые позиции и дополнительные карточки в их текущем состоянии.
-4. Если после начала записи подготовка прервётся, откройте частично заполненную выборку и заполните остаток вручную либо запустите Chrome с новым каталогом профиля и подготовьте отдельную сессию. Если сбой произошёл на предпросмотре, исправьте настройки Backend и повторите нажатие. Если в профиле уже есть обычная сессия, страница предложит другой профиль.
+В Showcase оставьте текущую вкладку и вставьте зарегистрированную demo-ссылку. При проблеме Redis карточки и запись остаются доступны. Наличие Redis проверяет `app.infra_health redis`, готовность authority — `app.infra_health egress`. При корпоративном DNS/VPN посмотрите в защищённом журнале `listing_import reason=source_dns_non_public_ip` или `source_dns_failure`. Проверку подготовьте синтетическим сценарием перед звонком. В работающем согласованном контуре наблюдайте код причины и условия допуска. При 429 уважайте указанный интервал. [Наблюдение и действия](production-monitoring.md)
 
-Страница подготовки доступна в локальном Vite. При ручной подготовке откройте главную страницу в отдельном профиле, сохраните каждый из пяти предпросмотров и внесите записи и подтверждения из таблицы.
+### Остановка
 
-## Чек-лист показа и приёмки
-
-1. В подготовленной выборке проверьте пять карточек, иллюстрации и рассчитанные суммы. Откройте галерею и переключите все три изображения. На Camry покажите завершённую оценку. На Mazda проверьте неизвестную стоимость кондиционера. На Nissan покажите подтверждённые пустые расходы. На RAV4 откройте три заметки и проверьте начальную оценку.
-2. Выберите Camry и Accord и нажмите **Сравнить автомобили**. Сверьте две скорректированные стоимости. Вернитесь в выборку, нажмите **Выбрать все** и сравните пять машин. Проверьте отметку предварительного сравнения, суммы и прокрутку таблицы на ширине 390 px.
-3. Для проверки импорта и редактирования используйте второй каталог профиля Chrome. Обычная выборка начинается пустой. Импортируйте любую из пяти ссылок, проверьте предпросмотр, сохраните карточку, измените комплектацию, добавьте расход, преимущество и заметку. Обновите страницу, затем удалите эту копию. Подготовленная сессия доступна в первом профиле.
-4. В Chrome DevTools на вкладке Network проверьте, что запросы `/api/` обслуживает `http://127.0.0.1:8000`, а фотографии загружаются с локального Web. На вкладке Application проверьте отсутствие зарегистрированного Mock Service Worker.
-5. В первом терминале выполните команду перезапуска ниже. После ответа `/openapi.json` обновите страницу и повторно проверьте карточки, галереи и сравнение.
-
-~~~powershell
-docker compose --env-file $demoEnv -p drom-mvp-demo restart backend
-docker compose --env-file $demoEnv -p drom-mvp-demo up --no-build -d --wait api-loopback
-(Invoke-RestMethod 'http://127.0.0.1:8000/openapi.json').info.version
-~~~
-
-## Результаты проверки
-
-- Linux Docker и PostgreSQL 17.6. Пройдены 445 серверных тестов. Read-only сверка подтвердила миграцию 0003_car_gallery, порядок трёх путей у каждого автомобиля, связи оценок с карточками, подтверждения и NULL у неизвестного расхода Mazda. Новые обычные сессии пусты и изолированы.
-- Chrome real на desktop 1440 px и мобильной ширине 390 px. В отдельной сессии проверены все пять предпросмотров и сохранений, карточки, галереи, редактирование, добавление расходов, преимуществ и заметки, подтверждения, удаление и обновление страницы. Сравнение двух и пяти автомобилей соответствует контрольным значениям. После перезапуска Backend подготовленная сессия, галерея и сравнение сохранились. Запросы API обслужил локальный Backend, регистраций Mock Service Worker и запросов к Дрому не было.
-- Web. Пройдены 111 тестов с командой npm run test -- --maxWorkers=2. Также прошли typecheck, lint и production build.
-
-## Наблюдения для этапов 8.6.4.2–8.6.4.4
-
-- При показе предпросмотра с фотографиями галерея и форма используют одинаковый React key. В режиме разработки появляется предупреждение о дублирующихся ключах. Импорт и сохранение работают.
-- Подсказка в форме импорта показывает штатные примеры 1–3. Дополнительные ссылки витрины перечислены в этой инструкции.
-- На 390 px рядом с закреплёнными названиями показателей полностью виден один автомобиль. Чтобы просмотреть остальные, прокрутите таблицу по горизонтали.
-
-## Остановка
-
-Остановите Vite через Ctrl+C во втором терминале. Затем остановите Compose в первом. Именованный том сохраняется. Для следующего запуска используйте те же имя проекта, файл настроек и профиль Chrome.
-
-~~~powershell
-Set-Location 'C:\DromProfit\Drom-Profit-integration\backend'
-$demoEnv = Join-Path $env:LOCALAPPDATA 'DromProfit\showcase.env'
-docker compose --env-file $demoEnv -p drom-mvp-demo down
-~~~
+Выполните `compose down` с тем же точным проектом и конфигурацией. Например, `docker compose -p drom-r1-demo --env-file "$demo/compose.env" -f deploy/compose.yaml down`. Именованные тома и частный каталог с сертификатом сохраняются. [Порядок резервирования и восстановления](production-backup-recovery.md)

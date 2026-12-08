@@ -2,7 +2,7 @@
 
 - comparison-six.json — шесть CarDetail с прежними числовыми эталонами. Они не претендуют на точное воспроизведение каждой ячейки Figma.
 - negative-total.json — отдельный CarDetail с итогом −50 000 ₽. empty-comparison.json — пустой список.
-- import-snapshots.json — шесть нормализованных снимков для нового demo provider. import-clean-partial.json — пример 201 с частичными данными, без пользовательских записей и с 13 unchecked деталей. Идентификаторы и даты синтетические. URL на /demo/ не отправлять в сеть.
+- import-snapshots.json — шесть нормализованных снимков Demo и Showcase с форматом фото `https://assets.example.test/demo/vehicles/…`. Web сопоставляет этот origin с локальной статикой. `demo-aliases.json` содержит ровно пять совместимых ссылок на эти же снимки. import-clean-partial.json — пример 201 с частичными данными, без пользовательских записей и с 13 unchecked деталей. Идентификаторы и даты синтетические. URL на /demo/ не отправлять в сеть.
 - http-contract-vectors.json — статус, headers, body и положительные/отрицательные ответы.
 - override-vectors.json, validation-vectors.json, aggregate-vectors.json — поля, nullable, decimal, бизнес-валидация и инварианты CarDetail.
 - parser-core-vectors.json — проверяемые исходы внутреннего адаптера.

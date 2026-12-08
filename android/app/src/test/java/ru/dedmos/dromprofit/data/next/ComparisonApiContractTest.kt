@@ -1,15 +1,20 @@
 package ru.dedmos.dromprofit.data.next
 
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
+import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
@@ -17,6 +22,11 @@ import ru.dedmos.dromprofit.data.TextFile
 import ru.dedmos.dromprofit.domain.next.ComparisonApiException
 import ru.dedmos.dromprofit.domain.next.WriteAttempt
 import ru.dedmos.dromprofit.domain.next.WriteCommand
+import ru.dedmos.dromprofit.data.next.api.ApiJson
+import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
 
 class ComparisonApiContractTest {
     @Test
@@ -42,7 +52,7 @@ class ComparisonApiContractTest {
             200 to car
         }
         val attempt = WriteAttempt(
-            WriteCommand("PUT", "/api/cars/car-1/negotiation", mapOf("negotiated_price" to 2_270_000L), "car-1"),
+            WriteCommand("PUT", "/api/cars/$ApiCarId/negotiation", mapOf("negotiated_price" to 2_270_000L), ApiCarId),
             key = "5a760955-83d6-43ae-bbdd-a54144700c87", revision = 7,
             confirmationToken = "confirmation-token",
         )
@@ -50,7 +60,7 @@ class ComparisonApiContractTest {
         repository.execute(attempt)
         assertEquals(2, received.size)
         received.forEach {
-            assertEquals("/prefix/api/cars/car-1/negotiation", it.url.encodedPath)
+            assertEquals("/prefix/api/cars/$ApiCarId/negotiation", it.url.encodedPath)
             assertEquals("PUT", it.method)
             assertEquals("Bearer saved", it.header("Authorization"))
             assertEquals(attempt.key, it.header("Idempotency-Key"))
@@ -66,18 +76,17 @@ class ComparisonApiContractTest {
     fun deletesNegotiationWithoutDeletingTheCar() = runTest {
         val repository = repository { request ->
             assertEquals("DELETE", request.method)
-            assertEquals("/prefix/api/cars/car-1/negotiation", request.url.encodedPath)
+            assertEquals("/prefix/api/cars/$ApiCarId/negotiation", request.url.encodedPath)
             assertNull(request.body)
-            200 to """{"id":"car-1","revision":9,"listing":{"price":2300000},
-                "negotiation":{"negotiated_price":null,"seller_discount":null},
-                "economy":{"purchase_price":2300000,"target_purchase_price":2350000,"target_price_gap":-50000}}"""
+            200 to apiCarJson(null).toString()
         }
         val updated = requireNotNull(repository.execute(WriteAttempt(
-            WriteCommand("DELETE", "api/cars/car-1/negotiation", carId = "car-1"), revision = 8,
+            WriteCommand("DELETE", "api/cars/$ApiCarId/negotiation", carId = ApiCarId), revision = 8,
         )))
-        assertEquals("car-1", updated.id)
+        assertEquals(ApiCarId, updated.id)
         assertNull(updated.negotiation.long("negotiated_price"))
-        assertEquals(-50_000L, updated.economy.long("target_price_gap"))
+        assertNull(updated.negotiation.long("seller_discount"))
+        assertEquals(0L, updated.economy.long("target_price_gap"))
     }
 
     @Test
@@ -87,7 +96,7 @@ class ComparisonApiContractTest {
           "confirmation":{"revision":7,"items":[{"kind":"benefit","key":"benefit-1","title":"Люк","amount":1000000000000,"included":true}],
           "before_total":-999999999999,"after_total":null,"confirmation_token":"plan-1","expires_at":"2026-12-03T10:00:00Z"}}
         """ }
-        val error = runCatching { repository.execute(WriteAttempt(WriteCommand("DELETE", "api/cars/car-1", carId = "car-1"), revision = 7)) }
+        val error = runCatching { repository.execute(WriteAttempt(WriteCommand("DELETE", "api/cars/$ApiCarId", carId = ApiCarId), revision = 7)) }
             .exceptionOrNull() as ComparisonApiException
         assertEquals("confirmation_required", error.code)
         assertEquals(-999_999_999_999L, error.confirmation?.beforeTotal)
@@ -101,7 +110,7 @@ class ComparisonApiContractTest {
         val repository = repository { 204 to "" }
         val error = runCatching {
             repository.execute(WriteAttempt(
-                WriteCommand("PUT", "api/cars/car-1/negotiation", mapOf("negotiated_price" to 500_000L), "car-1"), revision = 7,
+                WriteCommand("PUT", "api/cars/$ApiCarId/negotiation", mapOf("negotiated_price" to 500_000L), ApiCarId), revision = 7,
             ))
         }.exceptionOrNull() as ComparisonApiException
         assertEquals("invalid_response", error.code)
@@ -131,13 +140,44 @@ class ComparisonApiContractTest {
         assertTrue(repository.getCars().isEmpty())
     }
 
+    @Test
+    fun connectionRecoveryIsEnabledOnlyForGet() {
+        val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+        val unavailable = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 2))
+        val server = HttpServer.create(InetSocketAddress(loopback, 0), 0)
+        server.createContext("/") { exchange ->
+            try {
+                exchange.sendResponseHeaders(204, -1)
+            } finally {
+                exchange.close()
+            }
+        }
+        server.start()
+        try {
+            val client = endpointClient().newBuilder()
+                .proxy(Proxy.NO_PROXY)
+                .dns(object : Dns {
+                    override fun lookup(hostname: String): List<InetAddress> = listOf(unavailable, loopback)
+                })
+                .build()
+            val calls = comparisonCalls(client)
+            val request = Request.Builder().url("http://dromprofit.test:" + server.address.port + "/api/cars")
+            val write = request.put("{}".toRequestBody("application/json".toMediaType())).build()
+            assertThrows(IOException::class.java) { calls.newCall(write).execute().close() }
+            calls.newCall(request.get().build()).execute().use { assertEquals(204, it.code) }
+        } finally {
+            server.stop(0)
+        }
+    }
+
     private fun repository(token: MemoryToken = MemoryToken("saved"), respond: (okhttp3.Request) -> Pair<Int, String>): NetworkComparisonRepository {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             val (status, body) = respond(chain.request())
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(status).message("Test")
                 .body(body.toResponseBody("application/json".toMediaType())).build()
         }.build()
-        val api = Retrofit.Builder().baseUrl("https://example.test/prefix/").client(client).build().create(NextApi::class.java)
+        val api = Retrofit.Builder().baseUrl("https://example.test/prefix/").client(client)
+            .addConverterFactory(ApiJson.converter).build().create(NextApi::class.java)
         return NetworkComparisonRepository(api, token, MemorySnapshots(), "test")
     }
 
@@ -153,7 +193,5 @@ class ComparisonApiContractTest {
         override suspend fun clear(scope: String) { entries.remove(scope) }
     }
 
-    private val car = """{"id":"car-1","revision":8,"listing":{"price":2300000},
-        "negotiation":{"negotiated_price":2270000,"seller_discount":30000},
-        "economy":{"comparison_total":2270000,"purchase_price":2270000,"target_purchase_price":2300000,"target_price_gap":-30000}}"""
+    private val car = apiCarJson().toString()
 }

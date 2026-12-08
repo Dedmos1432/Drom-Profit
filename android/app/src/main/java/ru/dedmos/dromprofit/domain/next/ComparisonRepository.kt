@@ -86,6 +86,7 @@ interface ComparisonRepository {
     val isDemo: Boolean
     val requiresNewSession: StateFlow<Boolean>
     suspend fun getCars(): List<CarDetail>
+    suspend fun getCar(id: String): CarDetail = getCars().single { it.id == id }
     suspend fun execute(attempt: WriteAttempt): CarDetail?
     suspend fun restartSession()
 }

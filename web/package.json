@@ -4,17 +4,17 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": "^20.19.0 || ^22.13.0 || >=24"
+    "node": "24.11.1 || 24.23.0"
   },
   "scripts": {
-    "predev": "npm run tokens:generate",
+    "predev": "node scripts/check-node.mjs && npm run tokens:generate",
     "dev": "vite",
     "dev:demo": "node scripts/dev-mock.mjs seeded",
     "dev:showcase": "node scripts/dev-mock.mjs showcase",
     "dev:empty": "node scripts/dev-mock.mjs empty",
     "dev:economy": "node scripts/dev-mock.mjs economy",
     "dev:negative": "node scripts/dev-mock.mjs negative",
-    "prebuild": "npm run tokens:generate",
+    "prebuild": "node scripts/check-node.mjs && npm run tokens:generate",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "lint": "eslint .",

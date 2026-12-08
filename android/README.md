@@ -1,6 +1,6 @@
 # Дром Профит для Android
 
-Нативный Kotlin/Compose-клиент MVP с [REST API 2.0.0](../shared/openapi.yaml).
+Нативный Kotlin/Compose-клиент MVP с [REST API 2.1.0](../shared/openapi.yaml) и 36 операциями.
 
 ## Сборка
 
@@ -35,7 +35,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## Демо
 
-В debug с пустым dromProfitApiBaseUrl работает локальный репозиторий Room. Обычный запуск из Android Studio сразу открывает шесть демонстрационных автомобилей с фотографиями, осмотром, расходами, преимуществами и заметками. Изменения сохраняются на устройстве. Параметр dromProfitDemoScenario выбирает отдельную сохраняемую выборку.
+Обычный запуск из Android Studio подключается к Backend. Для локальной демонстрации соберите debug с `-PdromProfitDemoScenario=showcase` или `-PdromProfitApiBaseUrl=`. Демо открывает шесть синтетических автомобилей с фотографиями, осмотром, расходами, преимуществами и заметками. Room хранит изменения на устройстве. Параметр `dromProfitDemoScenario` выбирает отдельную сохраняемую выборку.
 
 | Значение | Первое открытие |
 | --- | --- |
@@ -52,6 +52,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Фотографии моделей хранятся в debug-ресурсах. Лицензии перечислены в app/src/debug/assets/demo/vehicles/ATTRIBUTION.md.
 
 ## API
+
+По умолчанию debug и release используют `https://drom-profit.ru/`. Сетевой режим начинает с серверного списка своей анонимной сессии. Для закрытой приёмки на настроенном телефоне включите профиль `Drom-Profit` в WireGuard. При сетевой ошибке приложение показывает сообщение и сохраняет уже открытое сравнение.
 
 Соберите сетевой debug для локального API на компьютере
 
@@ -78,3 +80,41 @@ Retrofit создаёт анонимную сессию через POST /api/ses
 - di/NextDataModule — связывание слоёв.
 
 Старые компоненты сохранены для существующего кода. Активный вход приложения использует новый экран сравнения.
+
+## Проверка R2 с Backend R1
+
+Проверенный кандидат Backend — `575d4f203efe96d44cbd9a0daf56ffa8f59b4110` из `feature/review-fixes`. Полный аудит активного и исторического сетевого слоя, версии, результаты и закрытый стенд описаны в [отчёте R2](../docs/android-integration-acceptance-r2.md). [Матрица 35 операций](docs/api-operations-r2.md)
+
+Активный `ComparisonApi` и DTO генерируются из общего OpenAPI. Gson сохранён, обязательные/nullable поля, целые рубли, decimal и enum валидируются на сетевой границе. `NextJson` остаётся форматом Room и мостом в существующие доменные модели. Сервер рассчитывает сохранённую экономику. Предпросмотр введённой цены явно помечен как несохранённый.
+
+Для обновления моделей из корня создайте отдельное Python-окружение и выполните
+
+```powershell
+python -m venv android/.gradle/contract-venv
+android/.gradle/contract-venv/Scripts/python.exe -m pip install -r android/tools/requirements-contract.txt
+android/.gradle/contract-venv/Scripts/python.exe android/tools/generate_api.py
+android/.gradle/contract-venv/Scripts/python.exe android/tools/generate_api.py --check
+```
+
+Сетевой debug для отдельного HTTPS-стенда с частным CA, из `android`
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest `
+  '-PdromProfitApiBaseUrl=https://drom-profit.ru:20449/' `
+  '-PdromProfitTestIp=10.0.2.2' `
+  "-PdromProfitTestCa=$env:LOCALAPPDATA/DromProfit/android-r2-575d4f2/ca.pem"
+```
+
+Имя `drom-profit.ru` сохраняется для SNI, Host и проверки сертификата. Только debug с явно заданным `dromProfitTestIp` направляет это имя на локальный стенд и блокирует другие DNS-имена. Тестовый CA доверяется только для этого hostname и не входит в release. В обычной HTTPS-сборке эти два тестовых параметра не нужны.
+
+Фото шести Showcase-машин загружаются с `/demo/vehicles/` того же origin и HTTPS-порта. `assets.example.test` распознаётся как маркер известных фото. Сетевой профиль показывает ошибку API и сохраняет пользовательский черновик. Для автономной демонстрации используйте debug с `-PdromProfitDemoScenario=showcase`.
+
+Instrumented классы R2 пропускаются в стандартной регрессии. Для закрытого стенда включаются аргументы `r2Backend=true`, `r2Ui=true`, а при явно остановленном Redis — `r2RedisDown=true`. `r2Mode=demo/live` проверяет соответствующий режим сервера. `R2UiRestartAcceptanceTest` использует последовательные фазы `r2Restart=conflict`, `verify-and-delete`, `verify-deleted` с force-stop между проверками сохранности. Основной UI-сценарий запускается на отдельном устройстве с пустыми данными приложения. Команды и разграничение HTTP/UI проверок приведены в отчёте.
+
+Release без публикации
+
+```powershell
+.\gradlew.bat :app:assembleRelease
+```
+
+APK с production origin создаётся в `app/build/outputs/apk/release/app-release-unsigned.apk`. Статус подписи и приёмки на устройстве приведён в [финальной интеграции](../docs/mvp-final-integration.md).

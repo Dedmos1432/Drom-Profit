@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from 'msw';
 import type { ZodType } from 'zod';
-import snapshotsFixture from '../../../shared/fixtures/import-snapshots.json';
+import demoAliases from '../../../shared/fixtures/demo-aliases.json';
 import { apiUrl } from '@/shared/api/client';
 import { MONEY_INPUT_FIELDS, parseMoneyJson } from '@/shared/api/money';
 import type { AppConfig } from '@/shared/config/env';
@@ -8,9 +8,9 @@ import type { Car, Command, Confirmation, Schema } from '@/entities/comparison/c
 import { inputs, isField, overrideInput } from '@/entities/comparison/validation';
 import { losses, partNames, project } from './aggregate';
 import { change } from './commands';
-import { cleanDemoCar, demoCars } from './demo';
+import { cleanDemoCar, demoCars, demoSnapshots } from './demo';
 
-const snapshots = snapshotsFixture as Schema['ListingSnapshot'][];
+const aliases: Record<string, string> = demoAliases;
 const replayMs = 24 * 60 * 60 * 1000;
 const confirmationMs = 5 * 60 * 1000;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -25,7 +25,7 @@ type Replay = {
 type Store = {
   cars: Car[];
   replay: Record<string, Replay>;
-  plans: Record<string, { command: string; expires: number }>;
+  plans: Record<string, { command: string; expires: number; initialKey: string }>;
 };
 
 const response = <T extends Parameters<typeof HttpResponse.json>[0]>(
@@ -71,6 +71,7 @@ function failure(
     confirmation?: Confirmation;
     current_revision?: number;
   },
+  override?: string,
 ) {
   const [status, message] = errors[code];
   const headers: HeadersInit | undefined =
@@ -79,7 +80,7 @@ function failure(
       : code === 'source_rate_limited'
         ? { 'Retry-After': '12' }
         : undefined;
-  return response({ code, message, ...details }, status, headers);
+  return response({ code, message: override ?? message, ...details }, status, headers);
 }
 
 function invalid(
@@ -100,13 +101,17 @@ const errorListings: Record<string, ErrorCode> = {
 };
 
 function normalizeListing(value: string) {
-  if (!/^https?:\/\//i.test(value)) return 'invalid_url';
+  if (!/^https:\/\//i.test(value) || /[^\x21-\x7e]/.test(value) || value.includes('\\')) return 'invalid_url';
   const url = URL.parse(value);
-  if (!url || url.username || url.password || url.port) return 'invalid_url';
-  if (url.hostname !== 'auto.drom.ru') return 'unsupported_source';
-  const id = /\/(\d+)\.html$/.exec(url.pathname)?.[1];
-  if (!id) return 'invalid_url';
-  return id.replace(/^0+(?=\d)/, '');
+  const authority = /^https:\/\/([^/?#]+)/i.exec(value)?.[1];
+  if (!url || !authority || authority.toLowerCase() !== url.hostname) return 'invalid_url';
+  const demo = /^\/demo\/([1-9][0-9]{0,11})\.html(?=[?#]|$)/.exec(value.slice(8 + authority.length));
+  if (demo) return url.hostname === 'auto.drom.ru' ? (aliases[demo[1]!] ?? demo[1]!) : 'unsupported_source';
+  const livePath = /^(?:\/[A-Za-z0-9_-]+){2,3}\/[1-9][0-9]{3,11}\.html$/;
+  if (!/^[a-z0-9-]+\.drom\.ru$/.test(url.hostname)) return 'unsupported_source';
+  if (!url.pathname.toLowerCase().startsWith('/demo/') && livePath.test(url.pathname))
+    return 'demo_only';
+  return 'invalid_url';
 }
 
 function canonical(value: unknown): string {
@@ -174,6 +179,16 @@ export function mvpHandlers(
       const cars = demoCars(config.scenario);
       save(token, { cars, replay: {}, plans: {} });
       return response({ token, token_type: 'bearer' }, 201);
+    }),
+    http.post(apiUrl(config.baseUrl, '/api/analytics/events'), async ({ request }) => {
+      const token = request.headers.get('Authorization')?.match(/^Bearer (mock-[a-f\d-]+)$/)?.[1];
+      if (!token || !load(token)) return failure('unauthorized');
+      const body: unknown = await request.json().catch(() => undefined);
+      if (!body || typeof body !== 'object' || !('version' in body) || body.version !== 1 ||
+          !('platform' in body) || !['web', 'android'].includes(String(body.platform)) ||
+          !('events' in body) || !Array.isArray(body.events) || !body.events.length || body.events.length > 20)
+        return invalid('body');
+      return new HttpResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store', 'X-Product-Analytics': 'off' } });
     }),
     http.all(apiUrl(config.baseUrl, '/api/cars/*'), handle),
     http.all(apiUrl(config.baseUrl, '/api/cars'), handle),
@@ -281,7 +296,9 @@ export function mvpHandlers(
       : undefined;
     if (importedId === 'invalid_url' || importedId === 'unsupported_source')
       return failure(importedId);
-    const digest = canonical([request.method, path, importing ? importedId : body, revision]);
+    if (importedId === 'demo_only')
+      return failure('unsupported_source', undefined, 'Импорт реальных объявлений недоступен в демонстрационном режиме');
+    const digest = canonical([request.method, path, body, revision]);
     const fingerprint = canonical([digest, confirmation]);
     const pendingKey = token + '/' + key;
     const running = pending.get(pendingKey);
@@ -324,8 +341,8 @@ export function mvpHandlers(
           return failure('duplicate_listing');
         const code = errorListings[importedId];
         if (code) return failure(code);
-        const snapshot = snapshots.find((value) => value.listing_id === importedId);
-        if (!snapshot) return failure('listing_unavailable');
+        const snapshot = demoSnapshots.find((value) => value.listing_id === importedId);
+        if (!snapshot) return failure('listing_unavailable', undefined, 'Демонстрационное объявление не найдено');
         const car = {
           ...structuredClone(cleanDemoCar),
           listing: snapshot,
@@ -370,10 +387,11 @@ export function mvpHandlers(
       }
 
       const items = losses(current, next, section);
-      if (items.length && data.plans[confirmation]?.command !== digest) {
+      const plan = data.plans[confirmation];
+      if (items.length && (!plan?.initialKey || plan.command !== digest || plan.initialKey === key)) {
         const confirmation_token = crypto.randomUUID();
         const expires = now + confirmationMs;
-        data.plans[confirmation_token] = { command: digest, expires };
+        data.plans[confirmation_token] = { command: digest, expires, initialKey: key };
         save(token, data);
         return failure('confirmation_required', {
           confirmation: {

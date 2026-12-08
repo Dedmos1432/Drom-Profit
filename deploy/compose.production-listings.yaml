@@ -1,0 +1,10 @@
+# Apply after compose.approved-listings.yaml on the closed production pilot.
+services:
+  backend:
+    environment:
+      DROM_REDIS_NAMESPACE: production
+      DROM_LISTINGS_MAX_REDIRECTS: "0"
+      DROM_LISTING_HTTP_MAX_INFLIGHT: "1"
+      DROM_LISTING_HTTP_MIN_INTERVAL_MS: "3000"
+      DROM_LISTING_SINGLE_FLIGHT_TTL_MS: "35000"
+      DROM_LISTING_FALLBACK_COOLDOWN_SECONDS: "60"

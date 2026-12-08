@@ -1,6 +1,8 @@
 """HTTP entry points. Writes return the response committed with their replay."""
 from fastapi import APIRouter, Request, Response
-from . import store, wire
+from . import analytics, store, wire
+from .analytics_types import AnalyticsBatch
+from .errors import APIError
 from .http_support import (Owner, Database, CarId, ItemId, PartId, OverrideField, Key, Revision, Confirm, ExactJSONRoute, responses)
 
 router = APIRouter(route_class=ExactJSONRoute)
@@ -86,7 +88,25 @@ def listCars(db: Database, owner: Owner):
             responses=responses(IMPORTCAR_ERRORS, 201))
 def importCar(key: Key, body: wire.ImportRequest, request: Request, db: Database, owner: Owner):
     parser = request.app.state.parser
-    return store.import_car(db, owner, key, body.url, parser.canonicalize, parser.snapshot)[1]
+    started = analytics.utcnow() if analytics.enabled(db) else None
+    try:
+        return store.import_car(db, owner, key, body.url, parser.canonicalize, parser.snapshot, started=started)[1]
+    except Exception as error:
+        if started is not None:
+            analytics.record_import_failure(db, owner, key, started,
+                                            error.code if isinstance(error, APIError) else "internal_error")
+        raise
+
+
+@router.post("/api/analytics/events", operation_id="recordAnalyticsEvents", status_code=204, response_model=None,
+             responses=responses({
+                 400: wire.ErrorInvalidRequest, 401: wire.ErrorUnauthorized, 413: wire.ErrorInvalidRequest,
+                 422: wire.ErrorValidationError, 500: wire.ErrorInternalError,
+             }, 204))
+def recordAnalyticsEvents(body: AnalyticsBatch, db: Database, owner: Owner):
+    if analytics.enabled(db) and not analytics.ingest(db, body):
+        raise APIError(500, "internal_error", "Аналитические события не сохранены")
+    return Response(status_code=204)
 
 @router.get("/api/cars/{car_id}", operation_id="getCar", status_code=200, response_model=wire.CarDetail,
             responses=responses(GETCAR_ERRORS, 200))

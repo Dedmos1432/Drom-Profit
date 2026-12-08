@@ -63,6 +63,11 @@ export const bodyStatus = {
   replaced: 'Заменена',
 };
 
+export function isDemoListing(url: string) {
+  const listing = URL.parse(url);
+  return listing?.origin === 'https://auto.drom.ru' && /^\/demo\/[1-9][0-9]{0,11}\.html$/.test(listing.pathname);
+}
+
 export const legalLabels = {
   registration_restrictions: ['Ограничения на регистрационные действия', 'Ограничения'],
   pledge: ['Наличие залога', 'Залог'],
@@ -70,7 +75,7 @@ export const legalLabels = {
   wanted: ['Нахождение в розыске', 'Розыск'],
   document_issues: ['Проблемы с документами', 'Проблемы с документами'],
   other: ['Другое', 'Другие риски'],
-} as const;
+} as const satisfies Record<NonNullable<Car['legal']['categories']>[number], readonly [string, string]>;
 
 export const usageLabels = {
   taxi: ['Использование в такси', 'Такси'],
@@ -78,7 +83,7 @@ export const usageLabels = {
   commercial: ['Коммерческая эксплуатация', 'Коммерческая эксплуатация'],
   driving_school: ['Эксплуатация в автошколе', 'Автошкола'],
   other: ['Другое', 'Другие особенности'],
-} as const;
+} as const satisfies Record<NonNullable<Car['usage']['categories']>[number], readonly [string, string]>;
 
 export type Section =
   | 'all'

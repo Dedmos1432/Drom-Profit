@@ -197,8 +197,12 @@ internal class NextComparisonViewModel @Inject constructor(
                         confirmationAttempt = null
                         current.update { it.copy(confirmation = null, confirmationCommand = null) }
                         try {
-                            val cars = useCases.load()
-                            current.update { it.copy(cars = merge(cars, it.cars)) }
+                            if (problem?.code == "revision_conflict" && attempt.command.carId != null) {
+                                replace(useCases.car(attempt.command.carId))
+                            } else {
+                                val cars = useCases.load()
+                                current.update { it.copy(cars = merge(cars, it.cars)) }
+                            }
                         } catch (cancel: CancellationException) {
                             throw cancel
                         } catch (_: Exception) { }
@@ -213,7 +217,7 @@ internal class NextComparisonViewModel @Inject constructor(
 
     private fun replace(car: CarDetail) = current.update { state ->
         val previous = state.cars.find { it.id == car.id }
-        if (previous != null && previous.revision > car.revision) state
+        if (car.id in removedCars || previous != null && previous.revision > car.revision) state
         else state.copy(cars = if (previous == null) state.cars + car else state.cars.map { if (it.id == car.id) car else it })
     }
 
@@ -240,24 +244,16 @@ internal class NextComparisonViewModel @Inject constructor(
     private fun uncertain(error: Exception): Boolean =
         error is ComparisonApiException && (error.uncertain || error.code == "operation_in_progress" || (error.status ?: 0) >= 500)
 
-    private fun message(error: Exception): String = when ((error as? ComparisonApiException)?.code) {
-        "revision_conflict", "replay_invalidated" -> "Данные изменились. Проверьте обновлённые сведения и повторите действие."
-        "operation_in_progress" -> "Запрос ещё выполняется. Повторите позже."
-        else -> error.message ?: "Не удалось связаться с сервером. Повторите попытку."
-    }
+    private fun message(error: Exception): String = comparisonErrorMessage(error)
+    private fun importMessage(error: Exception): String = comparisonErrorMessage(error)
+}
 
-    private fun importMessage(error: Exception): String {
-        val problem = error as? ComparisonApiException
-        val text = when (problem?.code) {
-            "invalid_url" -> "Укажите корректную ссылку на объявление."
-            "unsupported_source" -> "Укажите ссылку на объявление Дрома."
-            "duplicate_listing" -> "Этот автомобиль уже добавлен в сравнение."
-            "missing_price" -> "Не удалось получить цену автомобиля из объявления."
-            "listing_unavailable", "source_forbidden", "source_invalid_response", "source_identity_mismatch" ->
-                "Не удалось получить данные объявления. Проверьте ссылку."
-            "source_rate_limited" -> "Источник временно ограничил загрузку объявлений."
-            else -> message(error)
-        }
-        return if (problem?.retryAfter != null) "$text Повторите через ${problem.retryAfter} сек." else text
+internal fun comparisonErrorMessage(error: Exception): String {
+    val problem = error as? ComparisonApiException
+    val text = when (problem?.code) {
+        "revision_conflict", "replay_invalidated" -> "Данные изменились. Проверьте обновлённые сведения и повторите действие."
+        else -> problem?.message?.filter { it >= ' ' || it == '\n' }?.trim()?.take(1000)
+            ?.takeIf(String::isNotEmpty) ?: "Не удалось связаться с сервером. Повторите попытку."
     }
+    return problem?.retryAfter?.let { "$text Повторите через $it сек." } ?: text
 }

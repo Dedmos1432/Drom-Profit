@@ -1,8 +1,11 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 import logging
 from os import environ
 
-from fastapi import FastAPI
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -18,6 +21,7 @@ from .http_support import safe_field
 from .redis_connection import RedisSettings
 from .routes import router
 from .services.demo_adapter import DemoParser, ImportAdapter
+from .services.import_modes import ImportRouter, import_mode
 from .services.listing_cache import ListingCache
 from .services.listings.live_adapter import LiveImportAdapter
 
@@ -34,13 +38,19 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 cache = ListingCache(client, settings)
         except ValueError:
             logging.getLogger("uvicorn.error.listing_cache").warning("listing_cache outcome=configuration_fault")
-        mode = environ.get("DROM_LISTINGS_SOURCE", "demo")
-        app.state.parser = ImportAdapter(importer or (DemoParser() if mode == "demo" else None), mode, cache)
-        if mode == "drom" and importer is None:
+        mode = import_mode(environ.get("DROM_LISTINGS_SOURCE", "demo"))
+        live = None
+        if mode in {"live", "showcase"} and environ.get("DROM_LISTINGS_ACCESS_APPROVED") == "yes":
             try:
-                app.state.parser = LiveImportAdapter.from_env(cache)
+                live = LiveImportAdapter.from_env(cache)
             except ValueError:
                 logging.getLogger("uvicorn.error.listing_egress").warning("listing_egress outcome=configuration_fault")
+        catalog = DemoParser()
+        # Showcase demo traffic never reads or writes the Redis used by live.
+        demo_parser = importer if importer is not None and mode == "demo" else catalog
+        demo = ImportAdapter(demo_parser, "demo", cache if mode == "demo" else None)
+        app.state.parser = ImportRouter(mode, demo, live, {listing_id for listing_id, _ in catalog.index},
+                                       environ.get("DROM_LISTINGS_HOSTS", ""))
         engine = make_engine(db_url)
         app.state.engine = engine
         app.state.read_engine = engine.execution_options(
@@ -48,28 +58,40 @@ def create_app(db_url=None, importer=None) -> FastAPI:
         )
 
         def check_schema():
+            config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+            expected_head = ScriptDirectory.from_config(config).get_current_head()
+            if expected_head is None:
+                raise RuntimeError("Alembic head is missing")
             with engine.connect() as conn:
                 conn.execute(text("SELECT revision, negotiated_price FROM cars LIMIT 0"))
             with session_for(engine) as db:
                 store.prune_expired(db)
+            return expected_head
 
         try:
-            await run_in_threadpool(check_schema)
+            try:
+                app.state.alembic_head = await run_in_threadpool(check_schema)
+            except Exception as error:
+                logging.getLogger("uvicorn.error").error(
+                    "startup_database_failed exception_type=%s", type(error).__name__
+                )
+                raise RuntimeError("Backend storage unavailable at startup") from None
             yield
         finally:
             if client is not None:
                 await run_in_threadpool(client.close)
             await run_in_threadpool(engine.dispose)
 
-    app = FastAPI(title="Drom Profit", version="2.0.0", lifespan=lifespan)
+    app = FastAPI(title="Drom Profit", version="2.1.0", lifespan=lifespan)
+    app.state.analytics_enabled = environ.get("DROM_ANALYTICS_ENABLED", "no") == "yes"
     origins = [v.strip() for v in environ.get("DROM_CORS_ORIGINS", "").split(",") if v.strip()]
     if "*" in origins:
         raise ValueError("DROM_CORS_ORIGINS требует список точных origins")
-    exposed_headers = ["Retry-After", "WWW-Authenticate", "Cache-Control"]
+    exposed_headers = ["Retry-After", "WWW-Authenticate", "Cache-Control", "X-Product-Analytics"]
     app.add_middleware(CORSMiddleware, allow_origins=origins,
                        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
                        allow_headers=["Authorization", "Content-Type", "Idempotency-Key",
-                                      "X-Car-Revision", "X-Confirmation-Token"],
+                                      "X-Car-Revision", "X-Confirmation-Token", "X-Client-Platform"],
                        expose_headers=exposed_headers)
 
     @app.middleware("http")
@@ -86,6 +108,8 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 headers["Access-Control-Expose-Headers"] = ", ".join(exposed_headers)
             response = JSONResponse({"code": "internal_error", "message": "Внутренняя ошибка сервера"}, 500, headers)
         response.headers["Cache-Control"] = "no-store"
+        if request.url.path.startswith("/api/"):
+            response.headers["X-Product-Analytics"] = "on" if app.state.analytics_enabled else "off"
         return response
 
     @app.exception_handler(DomainError)
@@ -129,6 +153,14 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                     reason = "invalid_value"
             errors.append({"field": safe_field(field), "reason": reason, "message": "Проверьте поле"})
         return JSONResponse({"code": code, "message": "Проверьте поля запроса", "field_errors": errors}, 422)
+
+    @app.get("/healthz", include_in_schema=False)
+    def readiness(request: Request):
+        if request.client is None or request.client.host not in ("127.0.0.1", "::1"):
+            return Response(status_code=404)
+        with request.app.state.engine.connect() as connection:
+            revisions = connection.execute(text("SELECT version_num FROM alembic_version")).scalars().all()
+        return Response(status_code=204 if revisions == [request.app.state.alembic_head] else 503)
 
     app.include_router(router)
     return app

@@ -1,13 +1,83 @@
 openapi: 3.0.3
 info:
   title: Drom Profit — целевой API обновлённого MVP
-  version: 2.0.0
-  description: Контракт экономики API 2.0.0. Правила перехода описаны в docs/technical-specification.md, § 9.
+  version: 2.1.0
+  description: >-
+    Совместимое расширение API 2.0.0 для продуктовой телеметрии.
+    Ответ GET /api/cars передаёт X-Product-Analytics (on или off).
+    Клиенты указывают X-Client-Platform (web или android) для классификации серверных действий.
 servers:
 - url: /
 security:
 - SessionBearer: []
 paths:
+  /api/analytics/events:
+    post:
+      operationId: recordAnalyticsEvents
+      summary: Принять пакет продуктовых событий интерфейса
+      description: Пакет до 20 событий и 8192 байт. При выключенной аналитике корректный пакет получает 204 без записи.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyticsBatch'
+      responses:
+        '204':
+          description: Пакет принят или сбор выключен
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '400':
+          description: Некорректный JSON
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInvalidRequest'
+        '401':
+          description: Требуется сессия
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            WWW-Authenticate:
+              required: true
+              schema:
+                type: string
+                enum: [Bearer]
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorUnauthorized'
+        '413':
+          description: Размер тела превышает 8192 байта
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInvalidRequest'
+        '422':
+          description: Недопустимое событие или пакет
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorValidationError'
+        '500':
+          description: Временный отказ аналитической записи
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorInternalError'
   /api/session:
     post:
       operationId: createSession
@@ -3043,6 +3113,58 @@ components:
         maxLength: 2048
       description: Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key.
   schemas:
+    AnalyticsBatch:
+      type: object
+      additionalProperties: false
+      required: [version, platform, events]
+      properties:
+        version:
+          type: integer
+          enum: [1]
+        platform:
+          type: string
+          enum: [web, android]
+        events:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/ClientAnalyticsEvent'
+    ClientAnalyticsEvent:
+      type: object
+      additionalProperties: false
+      required: [id, occurred_at, event]
+      properties:
+        id:
+          type: string
+          minLength: 36
+          maxLength: 36
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+        occurred_at:
+          type: string
+          minLength: 20
+          maxLength: 24
+          pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{3})?Z$'
+        event:
+          type: string
+          enum: [app_opened, import_submitted, feature_opened]
+        feature:
+          type: string
+          nullable: true
+          description: Обязательно только для feature_opened.
+          enum: [add_car, description, history_report, overrides, accidents, legal, usage, body, technical, expenses, benefits, notes, negotiation, economy, all_records]
+        study:
+          type: string
+          nullable: true
+          maxLength: 11
+          pattern: '^(pilot|study)[0-9]{2,6}$'
+          description: Только для первого app_opened сессии.
+        participant:
+          type: string
+          nullable: true
+          maxLength: 7
+          pattern: '^R[0-9]{2,6}$'
+          description: Допустимо только вместе со study.
     Characteristics:
       type: object
       additionalProperties: false

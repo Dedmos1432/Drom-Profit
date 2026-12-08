@@ -95,7 +95,7 @@ def test_corrupt_stale_and_incompatible_entries_are_misses(cache, caplog):
         json.dumps(valid | {"fetched_at": "2020-01-01T00:00:00Z"}),
         json.dumps(valid | {"payload": valid["payload"] | {"listing_id": "990000002"}}),
         json.dumps(valid | {"payload": valid["payload"] | {"price": "2300000"}}),
-        json.dumps(valid | {"payload": valid["payload"] | {"description_status": "available"}}),
+        json.dumps(valid | {"payload": valid["payload"] | {"description_status": "available", "description": None}}),
         json.dumps(valid | {"payload": valid["payload"] | {"brand": "\x00"}}),
     ]
     for bad in cases:
@@ -167,13 +167,18 @@ def test_saved_data_replay_and_demo_when_redis_is_stopped(db_url, redis_settings
     assert "outcome=redis_fault" in caplog.text
     caplog.clear()
     monkeypatch.setenv("DROM_LISTINGS_SOURCE", "live")
+    monkeypatch.setenv("DROM_LISTINGS_ACCESS_APPROVED", "yes")
+    monkeypatch.setenv("DROM_LISTINGS_HOSTS", "auto.drom.ru")
+    monkeypatch.setenv("DROM_LISTING_EGRESS_SCOPE", "r1-redis-off")
+    monkeypatch.setenv("DROM_LISTING_EGRESS_GENERATION", "r1-redis-off")
     with TestClient(create_app(db_url)) as live:
         assert live.get("/api/cars", headers=owner).json() == [first]
         assert import_car(live, owner, key=key) == first
         failed = live.post("/api/cars/import", headers=command_headers(owner),
-                           json={"url": SNAPSHOTS[1]["listing_url"]})
+                           json={"url": "https://auto.drom.ru/example/synthetic/990199001.html"})
         assert failed.status_code == 503 and failed.json()["code"] == "source_unavailable"
-    assert "listing_cache" not in caplog.text
+        assert "ранее добавленными" in failed.json()["message"]
+    assert "redis_fault" in caplog.text
 
 
 def redis_is_ready():

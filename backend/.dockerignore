@@ -1,5 +1,6 @@
 **
 !requirements.txt
+!requirements-production.txt
 !requirements-dev.txt
 !alembic.ini
 !app/

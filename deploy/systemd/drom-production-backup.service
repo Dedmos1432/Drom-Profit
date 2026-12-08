@@ -1,0 +1,11 @@
+[Unit]
+Description=Drom Profit encrypted production snapshot
+Requires=docker.service
+After=docker.service
+ConditionFileNotEmpty=/srv/drom/ops/backup-recipient.txt
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/srv/drom/ops/daily-backup.sh

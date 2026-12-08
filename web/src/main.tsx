@@ -1,3 +1,4 @@
+import '@/shared/config/deployment';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app/App';
@@ -11,7 +12,7 @@ const root = createRoot(element);
 
 async function start() {
   const config = readConfig();
-  if (config.mode === 'mock') {
+  if (import.meta.env.MODE !== 'deployment' && config.mode === 'mock') {
     const { startMockApi } = await import('@/mocks/browser');
     await startMockApi(config);
   }

@@ -349,11 +349,13 @@ export function RecordsDialog({
   initial,
   flow,
   close,
+  onSectionOpen,
 }: {
   car: Car;
   initial: Entry;
   flow: WriteFlow;
   close: () => void;
+  onSectionOpen?: (section: Section) => void;
 }) {
   const [target, setTarget] = useState(() => defaults(car, initial));
   const [dirty, setDirty] = useState(false);
@@ -392,6 +394,7 @@ export function RecordsDialog({
       baseRevision.current = car.revision;
       returnToPartSelect.current = focusPartSelect;
       setDirty(false);
+      if (destination.section !== section) onSectionOpen?.(destination.section);
       setTarget(destination);
     });
   }

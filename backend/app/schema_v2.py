@@ -3,12 +3,14 @@
 from sqlalchemy import BigInteger, CheckConstraint, Column, DefaultClause, MetaData, text
 
 from . import schema_v1
+from .analytics_schema_v1 import table as analytics_events
 
 FIELDS = schema_v1.FIELDS
 PARTS = schema_v1.PARTS
 metadata = MetaData()
 for table in schema_v1.metadata.sorted_tables:
     table.to_metadata(metadata)
+analytics_events.to_metadata(metadata)
 
 sessions = metadata.tables["sessions"]
 cars = metadata.tables["cars"]

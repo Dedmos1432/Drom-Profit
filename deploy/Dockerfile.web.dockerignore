@@ -1,0 +1,14 @@
+**
+!web/
+!web/**
+!assets/
+!assets/body/
+!assets/body/**
+!shared/
+!shared/**
+!deploy/
+!deploy/nginx.conf
+web/node_modules/
+web/dist/
+web/.env*
+web/.npmrc

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ByRoleOptions } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -19,19 +20,36 @@ beforeEach(() => {
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
+// Build the DOM error once if the wait expires, while keeping role and name matching.
+function waitForRole(role: string, options?: ByRoleOptions, container = document.body) {
+  const scope = within(container);
+  return waitFor(() => {
+    const element = scope.queryByRole(role, options);
+    if (!element) throw new Error(`Waiting for role "${role}" with name "${options?.name ?? ''}"`);
+    return element;
+  }, { container });
+}
+
 async function add(id: number) {
   const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
-  await userEvent.clear(field);
+  const form = within(field.closest('form')!);
   fireEvent.change(field, { target: { value: `https://auto.drom.ru/demo/${id}.html` } });
-  await userEvent.click(screen.getByRole('button', { name: 'Добавить' }));
+  await userEvent.click(form.getByRole('button', { name: 'Добавить' }));
+}
+
+function overviewGroup(editor: ReturnType<typeof within>, name: RegExp) {
+  return within(editor.getByRole('heading', { level: 3, name }).closest('section')!);
 }
 
 function comparisonRow(table: ReturnType<typeof within>, label: string) {
-  return table.getByRole('rowheader', { name: label }).closest('tr')!;
+  const title = table.getByText(label, { selector: 'th[scope="row"], th[scope="row"] > button' });
+  const row = title.closest('tr')!;
+  within(row).getByRole('rowheader', { name: label });
+  return row;
 }
 
 function comparisonDisclosure(table: ReturnType<typeof within>, label: string) {
-  const header = table.getByRole('rowheader', { name: label });
+  const header = within(comparisonRow(table, label)).getByRole('rowheader', { name: label });
   return within(header).getByRole('button', { name: label });
 }
 
@@ -43,23 +61,25 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Добавить' })).toBeDisabled();
   await add(990000001);
-  expect(await screen.findByRole('link', { name: 'Toyota Camry' })).toBeVisible();
-  const viewport = screen.getByRole('region', { name: 'Таблица сравнения' }).parentElement!;
+  expect(await waitForRole('link', { name: 'Toyota Camry' })).toBeVisible();
+  const comparison = screen.getByRole('region', { name: 'Таблица сравнения' });
+  const viewport = comparison.parentElement!;
+  const header = within(comparison.querySelector('thead')!);
   const fill = () => viewport.style.getPropertyValue('--car-fill');
   expect(fill()).toBe('0.5');
-  expect(screen.getAllByRole('columnheader')).toHaveLength(2);
+  expect(header.getAllByRole('columnheader')).toHaveLength(2);
   expect(intro).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
   await waitFor(() => expect(field).toHaveFocus());
   await add(990000002);
-  const secondLink = await screen.findByRole('link', { name: 'Mazda 6' });
+  const secondLink = await waitForRole('link', { name: 'Mazda 6' }, comparison);
   expect(secondLink).toBeVisible();
   expect(secondLink.closest('th')).not.toHaveTextContent(/₽|Рыночная оценка/);
   expect(fill()).toBe('1');
   expect(viewport.style.getPropertyValue('--car-count')).toBe('2');
   expect(screen.getByRole('textbox', { name: 'Ссылка на объявление' })).toBe(field);
   expect(field).toHaveValue('');
-  const table = within(screen.getByRole('table', { name: 'Сравнение автомобилей' }));
+  const table = within(within(comparison).getByRole('table', { name: 'Сравнение автомобилей' }));
   const notes = comparisonDisclosure(table, 'Заметки');
   const economy = comparisonDisclosure(table, 'Итоговая стоимость');
   const features = comparisonDisclosure(table, 'Дополнительные характеристики');
@@ -100,8 +120,8 @@ it('starts empty, imports two cars, preserves independent disclosures and namesp
   }
 
   await add(990000001);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Этот автомобиль уже добавлен');
-  expect(screen.getAllByRole('columnheader')).toHaveLength(3);
+  expect(await waitForRole('alert')).toHaveTextContent('Этот автомобиль уже добавлен');
+  expect(header.getAllByRole('columnheader')).toHaveLength(3);
 });
 
 it('switches the visual header when the photo boundary crosses the viewport', async () => {
@@ -124,7 +144,7 @@ it('switches the visual header when the photo boundary crosses the viewport', as
     await screen.findByText('Добавьте первый автомобиль');
     await add(990000001);
 
-    const region = await screen.findByRole('region', { name: 'Таблица сравнения' });
+    const region = await waitForRole('region', { name: 'Таблица сравнения' });
     const viewport = region.parentElement!;
     const compactHeader = region.previousElementSibling!;
     const fullLink = screen.getByRole('link', { name: 'Toyota Camry' });
@@ -139,6 +159,9 @@ it('switches the visual header when the photo boundary crosses the viewport', as
     expect(compactHeader).toHaveAttribute('inert');
     expect(fullHeader).not.toHaveTextContent(/₽|Рыночная оценка/);
     const card = within(fullHeader);
+    const demoPhoto = card.getByTitle('Демонстрационное фото модели');
+    expect(demoPhoto).toHaveAttribute('src', '/demo/vehicles/camry-xv50-silver.jpg');
+    fireEvent.error(demoPhoto);
     expect(card.getByRole('img', { name: 'Нет фотографии' })).toBeVisible();
     expect(card.getByRole('button', { name: 'Удалить Toyota Camry' })).toBeVisible();
     expect(card.getByRole('button', { name: '2018' })).toBeVisible();
@@ -176,9 +199,14 @@ function renderDemo() {
 
 async function openDemoRecords(name = 'Toyota Camry') {
   renderDemo();
-  const buttons = await screen.findAllByText('Все записи', { selector: 'button' });
-  fireEvent.click(buttons[name === 'Mazda 6' ? 1 : 0]!);
-  return screen.findByRole('dialog', { name });
+  const index = name === 'Mazda 6' ? 1 : 0;
+  const opener = await waitFor(() => {
+    const button = screen.queryAllByText('Все записи', { selector: 'button' })[index];
+    if (!button) throw new Error(`Waiting for the records opener for ${name}`);
+    return button;
+  });
+  fireEvent.click(opener);
+  return waitForRole('dialog', { name });
 }
 
 it('saves the negotiated purchase price and updates the total through MSW', async () => {
@@ -211,7 +239,7 @@ it.each([
   'opens the selected car from its total without changing disclosure ($key)',
   async ({ expanded, key }) => {
     renderDemo();
-    const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
+    const table = within(await waitForRole('table', { name: 'Сравнение автомобилей' }));
     const disclosure = comparisonDisclosure(table, 'Итоговая стоимость');
     if (expanded) fireEvent.click(disclosure);
     const total = within(comparisonRow(table, 'Итоговая стоимость')).getByRole('button', {
@@ -219,7 +247,7 @@ it.each([
     });
     total.focus();
     await userEvent.keyboard(key);
-    const dialog = within(await screen.findByRole('dialog', { name: 'Mazda 6' }));
+    const dialog = within(await waitForRole('dialog', { name: 'Mazda 6' }));
     expect(dialog.getByRole('heading', { name: 'Цена и торг' })).toBeVisible();
     expect(dialog.getByRole('textbox', { name: 'Цена после переговоров, ₽' })).toHaveFocus();
     await userEvent.click(dialog.getByRole('button', { name: 'Закрыть диалог' }));
@@ -238,9 +266,9 @@ it.each([
   const demo = { ...config, scenario: 'economy' } as const;
   server.use(...mvpHandlers(demo, localStorage, undefined, 0));
   render(<App config={demo} />);
-  const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
+  const table = within(await waitForRole('table', { name: 'Сравнение автомобилей' }));
   fireEvent.click(table.getByRole('button', { name }));
-  const dialog = within(await screen.findByRole('dialog'));
+  const dialog = within(await waitForRole('dialog'));
   expect(
     dialog.getByRole('heading', {
       name: provisional ? 'Предварительная оценка предложения' : 'Оценка предложения',
@@ -330,8 +358,8 @@ it('shows only saved groups and retains explicitly clear checks for other cars',
 
 it('shows only the empty guidance for a car without saved records', async () => {
   renderDemo();
-  fireEvent.click(await screen.findByRole('button', { name: 'Добавить информацию' }));
-  const kia = within(await screen.findByRole('dialog', { name: 'Kia Optima' }));
+  fireEvent.click(await waitForRole('button', { name: 'Добавить информацию' }));
+  const kia = within(await waitForRole('dialog', { name: 'Kia Optima' }));
   expect(kia.getByRole('heading', { name: 'Добавьте информацию об автомобиле' })).toBeVisible();
   expect(kia.queryByRole('button', { expanded: true })).not.toBeInTheDocument();
   expect(kia.queryByRole('button', { name: 'Свернуть всё' })).not.toBeInTheDocument();
@@ -339,16 +367,20 @@ it('shows only the empty guidance for a car without saved records', async () => 
 
 it('opens the exact body part, editable characteristic and legal category from the overview', async () => {
   const editor = within(await openDemoRecords());
-  const back = editor.getByRole('button', { name: 'Все записи' });
-  await userEvent.click(editor.getByRole('button', { name: 'Задний бампер' }));
+  const navigation = within(editor.getByRole('navigation', { name: 'Разделы записей' }));
+  const back = navigation.getByRole('button', { name: 'Все записи' });
+  const body = overviewGroup(editor, /^Состояние кузова/);
+  await userEvent.click(body.getByRole('button', { name: 'Задний бампер' }));
   const part = editor.getByRole('combobox', { name: 'Деталь кузова' });
   expect(part).toHaveValue('rear-bumper');
   expect(part).toHaveFocus();
   await userEvent.click(back);
-  await userEvent.click(editor.getByRole('button', { name: 'Пробег' }));
+  const overrides = overviewGroup(editor, /^Уточнения/);
+  await userEvent.click(overrides.getByRole('button', { name: 'Пробег' }));
   expect(editor.getByRole('combobox', { name: 'Характеристика' })).toHaveValue('mileage_km');
   await userEvent.click(back);
-  await userEvent.click(editor.getByRole('button', { name: 'Проблемы с документами' }));
+  const legal = overviewGroup(editor, /^Юридическая информация/);
+  await userEvent.click(legal.getByRole('button', { name: 'Проблемы с документами' }));
   const category = editor.getByRole('checkbox', { name: 'Проблемы с документами' });
   expect(category).toBeChecked();
   expect(category).toHaveFocus();
@@ -394,7 +426,7 @@ it('shows each lost defect once and retains its related expense in the confirmat
   await userEvent.click(editor.getByRole('radio', { name: 'Без замечаний' }));
   await userEvent.click(editor.getByRole('button', { name: 'Сохранить' }));
   const dialog = within(
-    await screen.findByRole('dialog', { name: 'Изменить результат проверки?' }),
+    await waitForRole('dialog', { name: 'Изменить результат проверки?' }),
   );
   expect(dialog.getAllByText('Износ сайлентблоков')).toHaveLength(1);
   expect(dialog.getByText(/Связанный расход · 12\s000/)).toBeVisible();
@@ -406,9 +438,9 @@ it('preserves a dirty note on navigation and a failed save, then restores it aft
   const app = render(<App config={config} />);
   await screen.findByText('Добавьте первый автомобиль');
   await add(990000001);
-  const opener = await screen.findByRole('button', { name: '+ Заметка' });
+  const opener = await waitForRole('button', { name: '+ Заметка' });
   await userEvent.click(opener);
-  const editor = await screen.findByRole('dialog', { name: 'Toyota Camry' });
+  const editor = await waitForRole('dialog', { name: 'Toyota Camry' });
   const text = within(editor).getByRole('textbox', { name: 'Текст заметки' });
   fireEvent.change(text, { target: { value: 'Осмотреть.\n\nПроверить ещё раз.' } });
   await userEvent.click(within(editor).getByRole('button', { name: 'Расходы' }));
@@ -434,11 +466,11 @@ it('preserves a dirty note on navigation and a failed save, then restores it aft
   await userEvent.click(save);
   await waitFor(() => expect(text).not.toBeInTheDocument());
   await userEvent.click(within(editor).getByRole('button', { name: 'Закрыть диалог' }));
-  expect(await screen.findByRole('button', { name: 'Текстовые (1)' })).toBeVisible();
+  expect(await waitForRole('button', { name: 'Текстовые (1)' })).toBeVisible();
 
   app.unmount();
   render(<App config={config} />);
-  expect(await screen.findByRole('button', { name: 'Текстовые (1)' })).toBeVisible();
+  expect(await waitForRole('button', { name: 'Текстовые (1)' })).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Текстовые (1)' }));
   expect(
     await within(screen.getByRole('dialog')).findByText(/Осмотреть.*Проверить/s),
@@ -450,19 +482,19 @@ it('requests one confirmation for removing a car and focuses the import after de
   await screen.findByText('Добавьте первый автомобиль');
   const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
   await add(990000001);
-  await screen.findByRole('link', { name: 'Toyota Camry' });
+  await waitForRole('link', { name: 'Toyota Camry' });
   await add(990000002);
-  await screen.findByRole('link', { name: 'Mazda 6' });
-  const remove = await screen.findByRole('button', { name: 'Удалить Toyota Camry' });
+  await waitForRole('link', { name: 'Mazda 6' });
+  const remove = await waitForRole('button', { name: 'Удалить Toyota Camry' });
   await userEvent.click(remove);
-  const dialog = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
+  const dialog = await waitForRole('dialog', { name: 'Удалить автомобиль?' });
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   const cancel = within(dialog).getByRole('button', { name: 'Отмена' });
   expect(cancel).toHaveFocus();
   await userEvent.click(cancel);
   expect(remove).toHaveFocus();
   await userEvent.click(remove);
-  const opened = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
+  const opened = await waitForRole('dialog', { name: 'Удалить автомобиль?' });
   await userEvent.click(within(opened).getByRole('button', { name: 'Удалить' }));
   await waitFor(() => expect(screen.queryByRole('link', { name: 'Toyota Camry' })).toBeNull());
   const viewport = screen.getByRole('region', { name: 'Таблица сравнения' }).parentElement!;
@@ -471,7 +503,7 @@ it('requests one confirmation for removing a car and focuses the import after de
   expect(screen.getByRole('link', { name: 'Mazda 6' })).toBeVisible();
 
   await userEvent.click(screen.getByRole('button', { name: 'Удалить Mazda 6' }));
-  const last = await screen.findByRole('dialog', { name: 'Удалить автомобиль?' });
+  const last = await waitForRole('dialog', { name: 'Удалить автомобиль?' });
   await userEvent.click(within(last).getByRole('button', { name: 'Удалить' }));
   expect(await screen.findByText('Добавьте первый автомобиль')).toBeVisible();
   expect(screen.getByText(/^Добавляйте автомобили по ссылке/)).toBeVisible();
@@ -481,7 +513,7 @@ it('requests one confirmation for removing a car and focuses the import after de
 
 it('keeps the existing table and link through a failed compact import and retries the same request', async () => {
   renderDemo();
-  const table = await screen.findByRole('table', { name: 'Сравнение автомобилей' });
+  const table = await waitForRole('table', { name: 'Сравнение автомобилей' });
   let releaseFailure!: () => void;
   const pendingFailure = new Promise<void>((resolve) => {
     releaseFailure = resolve;
@@ -503,17 +535,19 @@ it('keeps the existing table and link through a failed compact import and retrie
   );
 
   const field = screen.getByRole('textbox', { name: 'Ссылка на объявление' });
+  const formElement = field.closest('form')!;
+  const form = within(formElement);
   const url = 'https://auto.drom.ru/demo/990000006.html';
   fireEvent.change(field, { target: { value: url } });
-  fireEvent.click(screen.getByRole('button', { name: 'Добавить' }));
+  fireEvent.click(form.getByRole('button', { name: 'Добавить' }));
   try {
-    expect(await screen.findByRole('button', { name: 'Добавляем…' })).toBeDisabled();
+    expect(await waitForRole('button', { name: 'Добавляем…' }, formElement)).toBeDisabled();
     expect(field).toHaveValue(url);
     expect(table).toBeVisible();
   } finally {
     releaseFailure();
   }
-  const alert = await screen.findByRole('alert');
+  const alert = await waitForRole('alert');
   expect(alert).toHaveTextContent('Не удалось загрузить объявление');
   expect(field).toHaveValue(url);
   expect(table).toBeInTheDocument();
@@ -527,8 +561,8 @@ it('keeps the existing table and link through a failed compact import and retrie
       { once: true },
     ),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Добавить' }));
-  expect(await screen.findByRole('link', { name: 'Nissan X-Trail' })).toBeVisible();
+  fireEvent.click(form.getByRole('button', { name: 'Добавить' }));
+  expect(await waitForRole('link', { name: 'Nissan X-Trail' })).toBeVisible();
   expect(firstKey).toBeTruthy();
   expect(retryKey).toBe(firstKey);
   expect(field).toHaveValue('');
@@ -556,11 +590,15 @@ it('reports a rejected cached session and creates another only after an explicit
 
 it('opens provisional negotiation from the table, saves zero discount and removes the overview entry', async () => {
   renderDemo();
-  const table = within(await screen.findByRole('table', { name: 'Сравнение автомобилей' }));
-  fireEvent.click(comparisonDisclosure(table, 'Итоговая стоимость'));
-  const row = within(comparisonRow(table, 'Цена после переговоров'));
-  fireEvent.click(row.getByRole('button', { name: /2\s250\s000/ }));
-  const widget = await screen.findByRole('dialog', { name: 'Toyota Camry' });
+  const disclosure = await screen.findByText('Итоговая стоимость', {
+    selector: 'th[scope="row"] > button',
+  });
+  const table = within(disclosure.closest('table')!);
+  fireEvent.click(disclosure);
+  const title = table.getByText('Цена после переговоров', { selector: 'th[scope="row"]' });
+  const row = within(title.closest('tr')!);
+  fireEvent.click(row.getByText(/2\s250\s000/, { selector: 'button' }));
+  const widget = await waitForRole('dialog', { name: 'Toyota Camry' });
   const modal = within(widget);
   const input = modal.getByLabelText('Цена после переговоров, ₽');
   await waitFor(() => expect(input).toHaveFocus(), { container: widget });
@@ -574,24 +612,22 @@ it('opens provisional negotiation from the table, saves zero discount and remove
   fireEvent.change(input, { target: { value: '2300000' } });
   expect(save).toBeEnabled();
   fireEvent.click(save);
-  expect(await row.findByRole('button', { name: /2\s300\s000/ })).toBeVisible();
+  expect(await row.findByText(/2\s300\s000/, { selector: 'button' })).toBeVisible();
 
   const nav = within(modal.getByRole('navigation'));
   fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
-  expect(
-    modal.getByRole('button', { name: /Цена после переговоров Скидка продавца 0 ₽/ }),
-  ).toBeVisible();
+  const savedPrice = () =>
+    overviewGroup(modal, /^Цена и торг/).getByRole('button', {
+      name: /Цена после переговоров Скидка продавца 0 ₽/,
+    });
+  expect(savedPrice()).toBeVisible();
   fireEvent.click(nav.getByRole('button', { name: 'Преимущества' }));
   expect(modal.queryByText('Торг с продавцом')).not.toBeInTheDocument();
   fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
-  fireEvent.click(
-    modal.getByRole('button', { name: /Цена после переговоров Скидка продавца 0 ₽/ }),
-  );
-  fireEvent.click(modal.getByRole('button', { name: 'Удалить указанную цену' }));
-  await waitFor(
-    () => expect(modal.queryByRole('button', { name: 'Удалить указанную цену' })).toBeNull(),
-    { container: widget },
-  );
+  fireEvent.click(savedPrice());
+  const remove = modal.getByText('Удалить указанную цену', { selector: 'button' });
+  fireEvent.click(remove);
+  await waitFor(() => expect(remove).not.toBeInTheDocument(), { container: widget });
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
   fireEvent.click(nav.getByRole('button', { name: 'Все записи' }));
   expect(modal.queryByRole('heading', { name: 'Цена и торг' })).toBeNull();

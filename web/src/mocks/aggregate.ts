@@ -179,84 +179,73 @@ export function mockEconomy({
   };
 }
 
-export function losses(before: Car, after: Car | undefined, route: string) {
-  const items: Schema['LossItem'][] = [];
-  const add = (kind: Schema['LossItem']['kind'], key: string, title: string) =>
-    items.push({ kind, key, title, amount: null, included: null });
-  if (!after) {
-    add('car', before.id, before.listing.brand + ' ' + before.listing.model);
-    return items;
-  }
-  const statusChanged = route.endsWith('-status');
-  if (statusChanged) {
-    for (const record of before.accidents) {
-      if (!after.accidents.some((item) => item.id === record.id))
-        add('accident', record.id, record.date_or_period ?? 'ДТП');
-    }
-    for (const record of before.defects) {
-      if (!after.defects.some((item) => item.id === record.id))
-        add('defect', record.id, record.title);
-    }
-    if (before.accident_status === 'clear' && after.accident_status === 'unchecked')
-      add('inspection', 'accidents', 'Результат проверки ДТП');
-    if (before.technical_status === 'clear' && after.technical_status === 'unchecked')
-      add('inspection', 'technical', 'Результат технической проверки');
-  }
-  for (const kind of ['legal', 'usage'] as const) {
-    if (before[kind].status === after[kind].status) continue;
-    for (const category of before[kind].categories) {
-      add(
-        kind === 'legal' ? 'legal_category' : 'usage_category',
-        category,
-        categoryLabels[category],
-      );
-    }
-    if (after[kind].status === 'unchecked' && before[kind].status !== 'unchecked') {
-      add('inspection', kind, kind === 'legal' ? 'Юридическая проверка' : 'История эксплуатации');
-    }
-  }
-  const expenses = before.expenses.filter(
-    (item) =>
-      item.origin !== 'manual' &&
-      !after.expenses.some((value) => value.id === item.id) &&
-      (item.amount !== null || statusChanged),
-  );
-  for (const item of expenses)
-    items.push({
-      kind: 'expense',
-      key: item.id,
-      title: item.title,
-      amount: item.amount,
-      included: item.included,
-    });
-  const benefits = before.benefits.filter(
-    (item) =>
-      item.origin === 'automatic' &&
-      item.included &&
-      item.amount !== null &&
-      item.amount > 0 &&
-      !after.benefits.some((value) => value.id === item.id),
-  );
-  for (const item of benefits)
-    items.push({
-      kind: 'benefit',
-      key: item.id,
-      title: item.title,
-      amount: item.amount,
-      included: item.included,
-    });
-  return items;
-}
+const checkLosses = [
+  { route: 'accident-status', section: 'accidents', label: 'Проверка ДТП' },
+  { route: 'technical-status', section: 'defects', label: 'Техническое состояние' },
+  { route: 'legal', section: 'legal', label: 'Юридическая проверка' },
+  { route: 'usage', section: 'usage', label: 'История эксплуатации' },
+] as const;
 
-const categoryLabels = {
-  registration_restrictions: 'Ограничения на регистрационные действия',
-  pledge: 'Наличие залога',
-  arrest: 'Арест имущества',
-  wanted: 'Нахождение в розыске',
-  document_issues: 'Проблемы с документами',
-  other: 'Другое',
-  taxi: 'Использование в такси',
-  carsharing: 'Использование в каршеринге',
-  commercial: 'Коммерческая эксплуатация',
-  driving_school: 'Эксплуатация в автошколе',
-};
+export function losses(before: Car, after: Car | undefined, route: string) {
+  type Loss = Schema['LossItem'];
+  const items: Loss[] = [];
+  let required = !after;
+  const add = (
+    kind: Loss['kind'],
+    key: string,
+    title: string,
+    amount: Loss['amount'] = null,
+    included: Loss['included'] = null,
+  ) => items.push({ kind, key, title, amount, included });
+
+  if (!after) add('car', before.id, before.listing.brand + ' ' + before.listing.model);
+
+  for (const [group, kind] of [['expenses', 'expense'], ['benefits', 'benefit']] as const) {
+    const surviving = new Set(after?.[group].map((item) => item.id));
+    for (const item of before[group]) {
+      if (surviving.has(item.id) || (after && item.origin === 'manual')) continue;
+      add(kind, item.id, item.title, item.amount, item.included);
+      if (kind === 'expense' ? item.amount !== null : item.included && (item.amount ?? 0) > 0) {
+        required = true;
+      }
+    }
+  }
+
+  for (const check of checkLosses) {
+    if (after && check.route !== route) continue;
+    const { section, label } = check;
+    if (section === 'legal' || section === 'usage') {
+      const previous = before[section];
+      const current = after?.[section];
+      const commentLost = current && previous.comment !== null && current.comment === null;
+      if (previous.status === 'unchecked' || current?.status === previous.status) continue;
+      if (current?.status === 'found' && !commentLost) continue;
+      required = true;
+      add('inspection', section, label);
+      if (commentLost) add('inspection', section + '.comment', 'Комментарий к проверке');
+      for (const category of previous.categories) {
+        add(section === 'legal' ? 'legal_category' : 'usage_category', category, category);
+      }
+    } else {
+      const status = section === 'accidents' ? 'accident_status' : 'technical_status';
+      if (before[status] === 'unchecked' || after?.[status] === before[status]) continue;
+      if (after?.[status] === 'found') continue;
+      required = true;
+      add('inspection', section, label);
+      if (section === 'accidents') {
+        for (const event of before.accidents) {
+          add('accident', event.id, event.date_or_period || event.description || 'ДТП');
+        }
+      } else {
+        for (const defect of before.defects) add('defect', defect.id, defect.title);
+      }
+    }
+  }
+
+  if (!after) {
+    for (const part of before.body_parts) {
+      if (part.status !== 'unchecked') add('body_part', part.part_id, 'Осмотр ' + partNames[part.part_id]);
+    }
+  }
+  return required ? items : [];
+}

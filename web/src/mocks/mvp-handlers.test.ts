@@ -1,6 +1,7 @@
 import { offerAssessment } from '@/entities/comparison/economy';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
+import openapi from '../../../shared/openapi.yaml?raw';
 import vectors from '../../../shared/proposals/negotiation-2.0.0/vectors.json';
 import { cleanDemoCar, demoCars } from './demo';
 import overrideVectors from '../../../shared/fixtures/override-vectors.json';
@@ -34,7 +35,7 @@ async function session() {
   return createApiClient({ baseUrl, getToken: () => token });
 }
 
-describe('MSW OpenAPI 1.0', () => {
+describe('MSW OpenAPI 2.0', () => {
   it.each(overrideVectors)('validates the shared override case $case', (vector) => {
     if (!isField(vector.field)) throw new Error(vector.field);
     const body =
@@ -61,8 +62,11 @@ describe('MSW OpenAPI 1.0', () => {
     expect(car.body_parts).toHaveLength(13);
     expect(await send(api, request)).toEqual(car);
     await expect(
-      send(api, attempt(importCommand('https://auto.drom.ru/demo/0990000003.html?o=1#data'))),
+      send(api, attempt(importCommand('https://auto.drom.ru/demo/990000003.html?o=1#data'))),
     ).rejects.toMatchObject({ code: 'duplicate_listing' });
+    await expect(
+      send(api, attempt(importCommand('https://auto.drom.ru/demo/0990000003.html'))),
+    ).rejects.toMatchObject({ status: 400, code: 'invalid_url' });
     await expect(
       send(api, { ...request, command: importCommand(demo(990000001)) }),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
@@ -79,6 +83,57 @@ describe('MSW OpenAPI 1.0', () => {
     const other = await session();
     expect(await other.request<Car[]>('/api/cars')).toEqual([]);
     await expect(other.request(`/api/cars/${car.id}`)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('matches Demo source errors and resolves historical aliases to the same snapshot', async () => {
+    const api = await session();
+    const imported = await send(api, attempt(importCommand(demo(101))));
+    expect(imported?.listing).toMatchObject({
+      listing_id: '990000001',
+      image_url: 'https://assets.example.test/demo/vehicles/camry-xv50-silver.jpg',
+    });
+    await expect(send(api, attempt(importCommand(demo(990000001))))).rejects.toMatchObject({
+      status: 409, code: 'duplicate_listing',
+    });
+    for (const url of [demo(999), 'https://auto.drom.ru/example/hybrid/990100001.html']) {
+      const expected = url === demo(999) ? [404, 'listing_unavailable'] : [400, 'unsupported_source'];
+      await expect(send(api, attempt(importCommand(url)))).rejects.toMatchObject({
+        status: expected[0], code: expected[1],
+      });
+    }
+  });
+
+  it('exposes every OpenAPI operation and checks authentication or command headers', async () => {
+    const { token } = await createApiClient({ baseUrl }).request<Schema['Session']>('/api/session', { method: 'POST' });
+    const api = createApiClient({ baseUrl, getToken: () => token });
+    const car = (await send(api, attempt(importCommand(demo(990000001)))))!;
+    const item = '00000000-0000-4000-8000-000000000001';
+    const params: Record<string, string> = { car_id: car.id, item_id: item, part_id: 'hood', field: 'mileage_km' };
+    let path = '';
+    let count = 0;
+    for (const line of openapi.split(/\r?\n/)) {
+      const match = /^ {2}(\/api\/[^:]+):$/.exec(line);
+      if (match) path = match[1]!;
+      if (line === 'components:') break;
+      const verb = /^ {4}(get|post|put|delete):$/.exec(line)?.[1]?.toUpperCase();
+      if (!verb) continue;
+      const address = path.replace(/\{([^}]+)\}/g, (_, key: string) => params[key]!);
+      const response = await fetch(baseUrl + address, {
+        method: verb,
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Idempotency-Key': crypto.randomUUID(),
+          'X-Car-Revision': '0',
+          'Content-Type': 'application/json',
+        },
+        body: verb === 'POST' || verb === 'PUT' ? '{}' : undefined,
+      });
+      const expected = path === '/api/session' ? 201 : verb === 'GET' ? 200 : 422;
+      expect(response.status, verb + ' ' + path).toBe(expected);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      count++;
+    }
+    expect(count).toBe(36);
   });
 
   it('keeps expense identity, inclusion and explicit zero through edits and confirms a single destructive change', async () => {
@@ -134,9 +189,13 @@ describe('MSW OpenAPI 1.0', () => {
     const plan = error.details?.confirmation;
     expect(error.code).toBe('confirmation_required');
     expect(plan?.items).toMatchObject([
-      { kind: 'defect' },
-      { kind: 'expense', amount: 0, included: false },
+      { kind: 'expense', key: expense!.id, amount: 0, included: false },
+      { kind: 'inspection', key: 'defects' },
+      { kind: 'defect', key: car.defects[0]!.id },
     ]);
+    await expect(send(api, { ...first, token: plan!.confirmation_token })).rejects.toMatchObject({
+      code: 'confirmation_required',
+    });
     expect(plan?.after_total).toBe(plan?.before_total);
     const confirmed = attempt(command, car.revision, plan!.confirmation_token);
     expect(confirmed.key).not.toBe(first.key);

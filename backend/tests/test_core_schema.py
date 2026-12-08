@@ -71,7 +71,7 @@ def test_car_state_constraints(cars):
         ({"negotiated_price": 0}, "ck_cars_negotiated_price"),
         ({"revision": 0}, "ck_cars_revision"),
         ({"market_valuation": 0}, "ck_cars_market_valuation_money"),
-        ({"description_status": "available"}, "ck_cars_description"),
+        ({"description_status": "available", "description": None}, "ck_cars_description"),
         ({"image_urls": [None]}, "ck_cars_gallery"),
         ({"image_urls": ["https://images.example.test/photo.jpg"]}, "ck_cars_gallery"),
         ({"image_urls": text("'[2:2]={https://images.example.test/photo.jpg}'::varchar[]")}, "ck_cars_gallery"),

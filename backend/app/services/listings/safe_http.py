@@ -248,7 +248,7 @@ class SafeHttpClient:
 
     def _request(self, target: ListingUrl, deadline: float) -> tuple[int, dict[str, str], bytes]:
         if self._clock() >= deadline:
-            raise ListingImportError("source_unavailable", "общий таймаут")
+            raise ListingImportError("source_unavailable", "общий таймаут", reason="source_timeout")
         address = self._resolve(target.host)
         headers = {
             "Host": target.host,
@@ -263,9 +263,9 @@ class SafeHttpClient:
         except ListingImportError:
             raise
         except (TimeoutError, socket.timeout):
-            raise ListingImportError("source_unavailable", "таймаут") from None
+            raise ListingImportError("source_unavailable", "таймаут", reason="source_timeout") from None
         except (OSError, http.client.HTTPException) as error:
-            raise ListingImportError("source_unavailable", type(error).__name__) from None
+            raise ListingImportError("source_unavailable", reason="source_connection_failure") from None
         known = False
         retry = None
         try:
@@ -296,11 +296,11 @@ class SafeHttpClient:
         try:
             addresses = self._resolver(host)
         except (OSError, UnicodeError):
-            raise ListingImportError("source_unavailable", "DNS не разрешился") from None
+            raise ListingImportError("source_unavailable", "DNS не разрешился", reason="source_dns_failure") from None
         if not addresses:
-            raise ListingImportError("source_unavailable", "DNS не вернул адресов")
+            raise ListingImportError("source_unavailable", "DNS не вернул адресов", reason="source_dns_failure")
         if not all(is_public_address(address) for address in addresses):
-            raise ListingImportError("source_unavailable", "DNS указывает на непубличный адрес")
+            raise ListingImportError("source_unavailable", "DNS указывает на непубличный адрес", reason="source_dns_non_public_ip")
         return addresses[0]
 
     def _read_body(self, raw: RawResponse, deadline: float) -> bytes:
@@ -321,13 +321,13 @@ class SafeHttpClient:
                 if len(body) > limit:
                     raise ListingImportError(self._invalid_response, "ответ превышает допустимый размер")
                 if self._clock() > deadline:
-                    raise ListingImportError("source_unavailable", "общий таймаут")
+                    raise ListingImportError("source_unavailable", "общий таймаут", reason="source_timeout")
         except ListingImportError:
             raise
         except (TimeoutError, socket.timeout):
-            raise ListingImportError("source_unavailable", "таймаут чтения") from None
+            raise ListingImportError("source_unavailable", "таймаут чтения", reason="source_timeout") from None
         except (OSError, http.client.HTTPException) as error:
-            raise ListingImportError("source_unavailable", type(error).__name__) from None
+            raise ListingImportError("source_unavailable", reason="source_connection_failure") from None
         return bytes(body)
 
 

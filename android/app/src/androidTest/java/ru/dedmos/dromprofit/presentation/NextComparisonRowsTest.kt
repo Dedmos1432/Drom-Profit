@@ -39,6 +39,33 @@ class NextComparisonRowsTest {
     }
 
     @Test
+    fun inspectionTableDistinguishesUncheckedClearAndFound() {
+        var status by mutableStateOf("unchecked")
+        val expansion = ComparisonRowExpansion().apply { expandAll() }
+        compose.setContent {
+            DromProfitTheme {
+                NextComparisonTable(
+                    cars = listOf(car.copy(fields = car.fields + mapOf(
+                        "accident_status" to status,
+                        "accidents" to if (status == "found") listOf(mapOf("severity" to "minor")) else emptyList(),
+                    ))),
+                    importedCarId = null, modifier = Modifier.fillMaxSize(), headerExpanded = true,
+                    hiddenRows = emptyList(), expansion = expansion,
+                    onToggleHeader = {}, onShowRows = {}, open = { _, _ -> },
+                )
+            }
+        }
+        compose.onNodeWithText(ComparisonRow.ACCIDENTS.label).performScrollTo()
+        compose.onNodeWithText("Не обнаружены").assertDoesNotExist()
+        compose.runOnIdle { status = "clear" }
+        compose.onNodeWithText("Не обнаружены").assertExists()
+        compose.onNodeWithText("Некритичные · 1").assertDoesNotExist()
+        compose.runOnIdle { status = "found" }
+        compose.onNodeWithText("Не обнаружены").assertDoesNotExist()
+        compose.onNodeWithText("Некритичные · 1").assertExists()
+    }
+
+    @Test
     fun collapsedRowsHideValuesAndKeepTheirOwnStateWhenParentIsReopened() {
         val expansion = ComparisonRowExpansion()
         showTable(expansion)
