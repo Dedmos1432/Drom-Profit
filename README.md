@@ -1,8 +1,8 @@
 # Дром Профит
 
-## MVP 2.0
+## MVP 2.1.0 · пользовательский пилот
 
-В ветке `feature/mvp-next-import` Web и FastAPI работают по [OpenAPI 2.0.0](shared/openapi.yaml). Backend хранит выборки и записи в PostgreSQL, а Redis обслуживает кеш снимков и координацию внешнего импорта. Alembic head — `0005_negotiation_v2`. В demo используются синтетические объявления.
+Web, Android и FastAPI используют [OpenAPI 2.1.0](shared/openapi.yaml) с 36 операциями. Backend хранит выборки и записи в PostgreSQL, а Redis обслуживает кеш снимков и координацию внешнего импорта. Alembic head — `0006_product_analytics`. В Demo используются синтетические объявления. [Финальная интеграция MVP](docs/mvp-final-integration.md)
 
 ### Локальный запуск для приёмки
 
@@ -14,20 +14,20 @@
 
 ### Границы релиза
 
-- Android остаётся клиентом исторического API 0.3.0. Адаптация к 2.0.0 запланирована отдельно. [Совместимость Android](docs/ANDROID_INTEGRATION.md)
+- Android по умолчанию использует production API. Распространяемый APK проходит отдельную подпись и приёмку на устройстве. Для автономного показа доступен явный debug-профиль Demo. [Сборка Android](android/README.md)
 - Live-импорт требует согласованного доступа, настроенного Redis-контура и разрешения на каждый HTTP hop. [Условия live-импорта](backend/app/services/listings/LIVE-STAND.md)
-- Исследовательский режим и production-конфигурация относятся к следующим этапам. [Рекомендации для VPS](docs/vps-resource-plan.md)
+- Production D8 открыт для ограниченного пилота на [drom-profit.ru](https://drom-profit.ru/) в режиме Showcase. Состояние аналитики, Live-описаний и границы пилота зафиксированы в [приёмке D8](docs/production-deployment-final-acceptance-d8.md).
 
 ### Спецификация и интеграция
 
 - [Требования продукта и 50 критериев](docs/product-specification.md) · [Техническая спецификация](docs/technical-specification.md) · [План](docs/implementation-plan.md)
 - [OpenAPI](shared/openapi.yaml) · [Parser–Core](docs/parser-core.md) · [PostgreSQL](docs/data-model.md) · [Redis](docs/redis-operations.md)
 - [Общие fixtures](shared/fixtures/README.md) · [Команды проверок](tools/README.md) · [Интеграционные сценарии](docs/integration-tests.md)
-- [Статус G1, владельцы и ветки](docs/contract-workflow.md) · [Закрытие REV-01–16](docs/technical-review-resolution.md)
+- [Порядок интеграции G1 и владельцы](docs/contract-workflow.md) · [Интеграция R4](docs/release-integration-acceptance-r4.md) · [Финальная интеграция и работа от main](docs/mvp-final-integration.md)
 
 ### Локальный стенд Listing Import и согласованный Live
 
-Для ветки `feature/mvp-next-import` поднимите отдельный Compose-проект с собственными томами PostgreSQL и Redis. Начните с Demo. Используйте loopback-порты `8001` для API и `5174` для Web. На новом устройстве создайте локальную конфигурацию заново. Каталог `backend/.local/` исключён из Git. [Запуск стенда и инициализация Redis](backend/app/services/listings/LIVE-STAND.md)
+Поднимите отдельный Compose-проект с собственными томами PostgreSQL и Redis. Начните с Demo. Используйте loopback-порты `8001` для API и `5174` для Web. На новом устройстве создайте локальную конфигурацию заново. Каталог `backend/.local/` исключён из Git. [Запуск стенда и инициализация Redis](backend/app/services/listings/LIVE-STAND.md)
 
 Для локальной обёртки ручного запуска создайте `backend/.local/import-live/access.json`. Начните с отключённого допуска.
 
@@ -39,7 +39,7 @@
 }
 ```
 
-До согласования доступа используйте `access_approved: false`. Указывайте только точные согласованные имена хостов. Для штатного Compose сопоставьте `listing_hosts` с `DROM_LISTINGS_HOSTS`, а `photo_hosts` — с `DROM_LISTINGS_PHOTO_HOSTS`. Для галереи и JSON-LD доступны `s12.auto.drom.ru` и `s31.auto.drom.ru`, а `s.auto.drom.ru` используется только для резервного `og:image`. При допуске всех трёх хостов укажите `DROM_LISTINGS_PHOTO_HOSTS=s12.auto.drom.ru,s31.auto.drom.ru,s.auto.drom.ru` и добавьте те же точные HTTPS origins в существующий `img-src`. CSP действующего развёртывания задаётся при хостинге, в этой ветке нет общего правила `img-src` для Web.
+До согласования доступа используйте `access_approved: false`. Указывайте только точные согласованные имена хостов. Для штатного Compose сопоставьте `listing_hosts` с `DROM_LISTINGS_HOSTS`, а `photo_hosts` — с `DROM_LISTINGS_PHOTO_HOSTS`. Для галереи и JSON-LD доступны `s12.auto.drom.ru` и `s31.auto.drom.ru`, а `s.auto.drom.ru` используется только для резервного `og:image`. При допуске всех трёх хостов укажите `DROM_LISTINGS_PHOTO_HOSTS=s12.auto.drom.ru,s31.auto.drom.ru,s.auto.drom.ru` и добавьте те же точные HTTPS origins в существующий `img-src`. Политика CSP для production задаётся в конфигурации Nginx. [Развёртывание](docs/production-deployment.md)
 
 ## Первоначальный MVP · историческая справка
 

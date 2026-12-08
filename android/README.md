@@ -1,6 +1,6 @@
 # Дром Профит для Android
 
-Нативный Kotlin/Compose-клиент MVP с [REST API 2.0.0](../shared/openapi.yaml).
+Нативный Kotlin/Compose-клиент MVP с [REST API 2.1.0](../shared/openapi.yaml) и 36 операциями.
 
 ## Сборка
 
@@ -107,14 +107,14 @@ android/.gradle/contract-venv/Scripts/python.exe android/tools/generate_api.py -
 
 Имя `drom-profit.ru` сохраняется для SNI, Host и проверки сертификата. Только debug с явно заданным `dromProfitTestIp` направляет это имя на локальный стенд и блокирует другие DNS-имена. Тестовый CA доверяется только для этого hostname и не входит в release. В обычной HTTPS-сборке эти два тестовых параметра не нужны.
 
-Фото шести Showcase-машин загружаются с `/demo/vehicles/` того же origin и HTTPS-порта. `assets.example.test` распознаётся только как точный маркер известных фото, запросы к нему не отправляются. Для автономной демонстрации используйте debug с `-PdromProfitDemoScenario=showcase`.
+Фото шести Showcase-машин загружаются с `/demo/vehicles/` того же origin и HTTPS-порта. `assets.example.test` распознаётся как маркер известных фото. Сетевой профиль показывает ошибку API и сохраняет пользовательский черновик. Для автономной демонстрации используйте debug с `-PdromProfitDemoScenario=showcase`.
 
 Instrumented классы R2 пропускаются в стандартной регрессии. Для закрытого стенда включаются аргументы `r2Backend=true`, `r2Ui=true`, а при явно остановленном Redis — `r2RedisDown=true`. `r2Mode=demo/live` проверяет соответствующий режим сервера. `R2UiRestartAcceptanceTest` использует последовательные фазы `r2Restart=conflict`, `verify-and-delete`, `verify-deleted` с force-stop между проверками сохранности. Основной UI-сценарий запускается на отдельном устройстве с пустыми данными приложения. Команды и разграничение HTTP/UI проверок приведены в отчёте.
 
 Release без публикации
 
 ```powershell
-.\gradlew.bat :app:assembleRelease '-PdromProfitApiBaseUrl=https://your-approved-backend.example/'
+.\gradlew.bat :app:assembleRelease
 ```
 
-APK создаётся в `app/build/outputs/apk/release/app-release-unsigned.apk`. Подпись и публикация выполняются отдельной согласованной процедурой.
+APK с production origin создаётся в `app/build/outputs/apk/release/app-release-unsigned.apk`. Статус подписи и приёмки на устройстве приведён в [финальной интеграции](../docs/mvp-final-integration.md).
