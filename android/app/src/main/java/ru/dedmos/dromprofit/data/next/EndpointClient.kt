@@ -1,5 +1,6 @@
 package ru.dedmos.dromprofit.data.next
 
+import okhttp3.Call
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -24,4 +25,11 @@ internal fun endpointClient(): OkHttpClient {
         })
     }
     return builder.build()
+}
+
+internal fun comparisonCalls(client: OkHttpClient): Call.Factory {
+    val readClient = client.newBuilder().retryOnConnectionFailure(true).build()
+    return Call.Factory { request ->
+        if (request.method == "GET") readClient.newCall(request) else client.newCall(request)
+    }
 }

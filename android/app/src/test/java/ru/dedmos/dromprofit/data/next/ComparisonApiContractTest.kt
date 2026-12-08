@@ -1,15 +1,19 @@
 package ru.dedmos.dromprofit.data.next
 
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
@@ -18,6 +22,10 @@ import ru.dedmos.dromprofit.domain.next.ComparisonApiException
 import ru.dedmos.dromprofit.domain.next.WriteAttempt
 import ru.dedmos.dromprofit.domain.next.WriteCommand
 import ru.dedmos.dromprofit.data.next.api.ApiJson
+import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
 
 class ComparisonApiContractTest {
     @Test
@@ -129,6 +137,32 @@ class ComparisonApiContractTest {
         assertFalse(repository.requiresNewSession.value)
         assertEquals(1, issued)
         assertTrue(repository.getCars().isEmpty())
+    }
+
+    @Test
+    fun connectionRecoveryIsEnabledOnlyForGet() {
+        val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+        val unavailable = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 2))
+        val server = HttpServer.create(InetSocketAddress(loopback, 0), 0)
+        server.createContext("/") { exchange ->
+            try {
+                exchange.sendResponseHeaders(204, -1)
+            } finally {
+                exchange.close()
+            }
+        }
+        server.start()
+        try {
+            val client = endpointClient().newBuilder()
+                .proxy(Proxy.NO_PROXY).dns { listOf(unavailable, loopback) }.build()
+            val calls = comparisonCalls(client)
+            val request = Request.Builder().url("http://dromprofit.test:" + server.address.port + "/api/cars")
+            val write = request.put("{}".toRequestBody("application/json".toMediaType())).build()
+            assertThrows(IOException::class.java) { calls.newCall(write).execute().close() }
+            calls.newCall(request.get().build()).execute().use { assertEquals(204, it.code) }
+        } finally {
+            server.stop(0)
+        }
     }
 
     private fun repository(token: MemoryToken = MemoryToken("saved"), respond: (okhttp3.Request) -> Pair<Int, String>): NetworkComparisonRepository {
