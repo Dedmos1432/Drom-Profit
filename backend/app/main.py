@@ -66,6 +66,10 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 revisions = conn.execute(text("SELECT version_num FROM alembic_version")).scalars().all()
                 if revisions != [expected_head]:
                     raise RuntimeError("Backend requires the current Alembic head")
+                # Resolve the critical columns without reading user rows.
+                conn.execute(text("SELECT revision, negotiated_price FROM cars LIMIT 0"))
+                conn.execute(text("SELECT work_kind FROM body_part_inspections LIMIT 0"))
+                conn.execute(text("SELECT requires_remediation FROM technical_defects LIMIT 0"))
             with session_for(engine) as db:
                 store.prune_expired(db)
             return expected_head

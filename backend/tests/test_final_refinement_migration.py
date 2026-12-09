@@ -305,3 +305,32 @@ def test_startup_rejects_incompatible_revision_and_starts_after_migration(empty_
     with TestClient(create_app(engine.url), client=("127.0.0.1", 50000)) as client:
         assert client.get("/healthz").status_code == 204
         assert client.post("/api/session").status_code == 201
+
+
+@pytest.mark.parametrize(("table", "column"), [
+    ("cars", "revision"),
+    ("cars", "negotiated_price"),
+    ("body_part_inspections", "work_kind"),
+    ("technical_defects", "requires_remediation"),
+])
+def test_startup_rejects_missing_column_at_alembic_head(empty_migration_engine, table, column):
+    engine = empty_migration_engine
+    seed_0006(engine)
+    migrate(engine, alembic.upgrade, "head")
+
+    def change_column(source, target):
+        with engine.begin() as conn:
+            assert conn.scalar(text("SELECT version_num FROM alembic_version")) == HEAD
+            conn.execute(text(f"ALTER TABLE {table} RENAME COLUMN {source} TO {target}"))
+
+    renamed = f"damaged_{column}"
+    change_column(column, renamed)
+    with pytest.raises(RuntimeError, match="Backend storage unavailable at startup"):
+        with TestClient(create_app(engine.url), client=("127.0.0.1", 50000)):
+            pytest.fail("Incomplete schema allowed HTTP startup")
+
+    change_column(renamed, column)
+    with TestClient(create_app(engine.url), client=("127.0.0.1", 50000)) as client:
+        assert client.get("/healthz").status_code == 204
+        reply = client.get(f"/api/cars/{CAR}", headers=AUTH)
+        assert reply.status_code == 200 and reply.json()["revision"] == 8
