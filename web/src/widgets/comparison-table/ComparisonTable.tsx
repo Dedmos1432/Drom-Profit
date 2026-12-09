@@ -1,6 +1,5 @@
 import {
   ChevronDown,
-  ExternalLink,
   FileText,
   Info,
   Layers,
@@ -54,7 +53,7 @@ function ListingLink({ car }: { car: Car }) {
 }
 
 type Open = (car: Car, target: Entry | 'description' | 'report' | 'remove') => void;
-type Tone = 'neutral' | 'warning' | 'positive' | 'danger' | 'info';
+type Tone = 'neutral' | 'warning' | 'positive' | 'danger' | 'info' | 'painted' | 'replaced' | 'bodyRepair';
 type Block = 'economy' | 'notes' | 'features';
 type Column = (car: Car) => ReactNode;
 
@@ -64,7 +63,7 @@ export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: R
 
 function WrapMoney({ text }: { text: string }) {
   // Break at the digit-group boundaries when a very large amount reaches 230 px.
-  return text.split(/(?<=[\u00a0\u202f])/u).map((part, index) => (
+  return text.replace(/ (?=₽)/u, '\u00a0').split(/(?<=[\u00a0\u202f])(?=\d)/u).map((part, index) => (
     <Fragment key={index}>
       {index !== 0 && <wbr />}
       {part}
@@ -72,15 +71,46 @@ function WrapMoney({ text }: { text: string }) {
   ));
 }
 
+function MoneyActions({ car, open }: { car: Car; open: Open }) {
+  const { economy } = car;
+  const knownExpense = car.expenses.some(({ included, amount }) => included && amount !== null);
+  const knownBenefit = car.benefits.some(({ included, amount }) => included && amount !== null);
+  const unknown = economy.unpriced_expense_count;
+  const unknownLabel = unknown ? unpricedExpenses(unknown) : undefined;
+  const expense = !car.expenses.length ? '+ Расходы'
+    : knownExpense ? (economy.red_tag_amount > 0 ? '+' : '') + rubles(economy.red_tag_amount)
+    : unknown ? 'Оценить расходы' : 'Расходы';
+  const benefit = !car.benefits.length ? '+ Преимущества'
+    : knownBenefit ? rubles(economy.green_tag_amount) : 'Преимущества';
+  return (
+    <>
+      <Action className={styles.expensePill}
+        label={[expense, 'Расходы', carName(car), unknownLabel].filter(Boolean).join(' · ')}
+        title={knownExpense ? undefined : unknownLabel}
+        onClick={() => open(car, { section: 'expenses' })}>
+        <span><WrapMoney text={expense} /></span>
+        {knownExpense && unknown > 0 && <small>{unknown} не оценено</small>}
+      </Action>
+      <Action className={styles.benefitPill}
+        label={benefit + ' · Преимущества · ' + carName(car)}
+        onClick={() => open(car, { section: 'benefits' })}>
+        <span><WrapMoney text={benefit} /></span>
+      </Action>
+    </>
+  );
+}
+
 function Action({
   children,
   onClick,
   label,
+  title,
   className = '',
 }: {
   children: ReactNode;
   onClick: () => void;
   label?: string;
+  title?: string;
   className?: string;
 }) {
   return (
@@ -88,6 +118,7 @@ function Action({
       type="button"
       className={`${styles.action} ${className}`}
       aria-label={label}
+      title={title}
       onClick={onClick}
     >
       {children}
@@ -157,7 +188,7 @@ function severityTags(
   if (status === 'unchecked') return <Badge>Не проверено</Badge>;
   if (status === 'clear')
     return (
-      <Badge tone="positive">{section === 'accidents' ? 'Не обнаружены' : 'Без замечаний'}</Badge>
+      <Badge tone="positive">{section === 'accidents' ? 'Не обнаружено' : 'Без замечаний'}</Badge>
     );
   return severities.map((severity) => {
     const count = list.filter((value) => value.severity === severity).length;
@@ -178,23 +209,25 @@ function bodyTags(car: Car) {
     painted_count: painted,
     replaced_count: replaced,
     repair_count: repairs,
+    replacement_required_count: replacements,
     all_clear: clear,
   } = car.body_summary;
   if (!checked) return <Badge>Не проверено</Badge>;
   return (
     <>
       {repairs > 0 && (
-        <Badge tone="danger">
+        <Badge tone="bodyRepair">
           Ремонт {repairs} {repairs === 1 ? 'детали' : 'деталей'}
         </Badge>
       )}
+      {replacements > 0 && <Badge tone="danger">Требуется замена: {replacements}</Badge>}
       {painted > 0 && (
-        <Badge tone="warning">
+        <Badge tone="painted">
           {painted} {painted === 1 ? 'окрашена' : 'окрашены'}
         </Badge>
       )}
       {replaced > 0 && (
-        <Badge tone="info">
+        <Badge tone="replaced">
           {replaced} {replaced === 1 ? 'заменена' : 'заменены'}
         </Badge>
       )}
@@ -203,6 +236,7 @@ function bodyTags(car: Car) {
       ) : (
         normal > 0 &&
         !repairs &&
+        !replacements &&
         !painted &&
         !replaced && (
           <Badge tone="positive">
@@ -215,11 +249,10 @@ function bodyTags(car: Car) {
   );
 }
 
-function Unpriced({ count }: { count: number }) {
-  if (!count) return null;
+function PreliminaryTotal() {
   return (
     <span className={styles.caption} title="Расходы без суммы не входят в числовой итог">
-      {unpricedExpenses(count)}{' '}
+      Предварительный итог{' '}
       <Info size={12} aria-label="Расходы без суммы не входят в числовой итог" />
     </span>
   );
@@ -501,8 +534,8 @@ export function ComparisonTable({
           {row('Отчёт', (car) =>
             car.report_url ? (
               <span className={styles.inline}>
-                <OutLink href={car.report_url}>
-                  Открыть отчёт <ExternalLink size={14} aria-hidden="true" />
+                <OutLink href={car.report_url} className={styles.reportButton}>
+                  Открыть отчёт
                 </OutLink>
                 <IconButton
                   icon={<Pencil />}
@@ -518,7 +551,8 @@ export function ComparisonTable({
           {row('Записи', (car) => (
             <Button
               className={styles.recordsButton}
-              variant="outline"
+              data-records={car.has_user_records}
+              variant="primary"
               icon={car.has_user_records ? <Layers /> : <Plus />}
               onClick={() => open(car, { section: 'all' })}
             >
@@ -579,21 +613,10 @@ export function ComparisonTable({
                       >
                         <WrapMoney text={amount} />
                       </Action>
-                      <Unpriced count={economy.unpriced_expense_count} />
+                      {economy.unpriced_expense_count > 0 && <PreliminaryTotal />}
                     </div>
                     <div className={styles.tagStack}>
-                      {economy.red_tag_amount > 0 && (
-                        <Badge tone="danger">
-                          <WrapMoney text={'+' + rubles(economy.red_tag_amount)} />
-                        </Badge>
-                      )}
-                      {economy.green_tag_amount > 0 && (
-                        <span className={styles.greenAmount} title="Ценность преимуществ">
-                          <Badge tone="positive">
-                            <WrapMoney text={'−' + rubles(economy.green_tag_amount)} />
-                          </Badge>
-                        </span>
-                      )}
+                      <MoneyActions car={car} open={open} />
                     </div>
                   </div>
                   {economy.comparison_total < 0 && (
@@ -688,7 +711,7 @@ export function ComparisonTable({
                 bold: true,
               })}
               {row(
-                'Целевая стоимость',
+                'Ориентир для торга',
                 (car) => (
                   <Action
                     className={styles.economicValue}
@@ -707,7 +730,7 @@ export function ComparisonTable({
                 { detail: true, priceDetail: true, emphasis: true },
               )}
               {row(
-                'Разница с целевой стоимостью',
+                'Разница с ориентиром для торга',
                 (car) => {
                   const { gap, direction } = offerAssessment(car);
                   return (
@@ -778,7 +801,7 @@ export function ComparisonTable({
               onClick={() => open(car, { section: 'body' })}
             >
               <BodyDiagram parts={car.body_parts} compact />
-              <span className={styles.tagStack}>{bodyTags(car)}</span>
+              <span className={styles.bodySummary}>{bodyTags(car)}</span>
             </button>
           ))}
           {row('Техническое состояние', (car) => (

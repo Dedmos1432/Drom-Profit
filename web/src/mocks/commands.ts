@@ -89,12 +89,21 @@ export function change(car: Car, cmd: Command): string | undefined {
       break;
     case '/api/cars/{car_id}/defects':
     case '/api/cars/{car_id}/defects/{item_id}': {
+      const defect = cmd.method === 'put'
+        ? car.defects.find(({ id }) => id === cmd.params.item_id)
+        : undefined;
+      if (cmd.method !== 'delete' && cmd.body.estimated_work_amount != null &&
+          !(cmd.body.requires_remediation ?? defect?.requires_remediation ?? true))
+        return 'estimated_work_amount';
       const updated =
         cmd.method === 'delete'
           ? changeCollection(car.defects, cmd)
           : changeCollection(car.defects, {
               ...cmd,
-              body: { ...cmd.body, comment: cmd.body.comment ?? null },
+              body: {
+                title: cmd.body.title, severity: cmd.body.severity, comment: cmd.body.comment ?? null,
+                requires_remediation: cmd.body.requires_remediation ?? defect?.requires_remediation ?? true,
+              },
             });
       if (!updated) return 'not_found';
       car.technical_status = car.defects.length ? 'found' : 'unchecked';
@@ -107,10 +116,17 @@ export function change(car: Car, cmd: Command): string | undefined {
     case '/api/cars/{car_id}/body/{part_id}': {
       const index = car.body_parts.findIndex((value) => value.part_id === cmd.params.part_id);
       if (index < 0) return 'not_found';
+      const previous = car.body_parts[index]!;
+      const { status, paint_thickness_um, comment, repair_required } = cmd.body;
+      const work = cmd.body.work_kind;
+      if (work === undefined && repair_required === false && status !== 'unchecked' &&
+          previous.work_kind === 'replace') return 'work_kind';
+      const work_kind = work !== undefined
+        ? work
+        : repair_required ? (previous.work_kind ?? 'repair') : null;
       car.body_parts[index] = {
-        ...car.body_parts[index]!,
-        ...cmd.body,
-        comment: cmd.body.comment ?? null,
+        ...previous, status, paint_thickness_um, comment: comment ?? null,
+        work_kind, repair_required: work_kind !== null,
       };
       break;
     }

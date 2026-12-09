@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
 import vectors from '../../../shared/fixtures/confirmation-plan-vectors.json';
+import { confirmationOverrides } from '../../../shared/fixtures/refinement-vectors.json';
 import type { Car, Schema } from '@/entities/comparison/contract';
 import { ApiError, createApiClient } from '@/shared/api/client';
 import { mvpHandlers } from './mvp-handlers';
@@ -16,7 +17,11 @@ afterAll(() => server.close());
 type Step = { method: string; path: string; body?: unknown; capture?: Record<string, string> };
 const groups = ['accidents', 'defects', 'expenses', 'benefits', 'notes'] as const;
 
-it.each(vectors)('matches Backend confirmation vector: $id', async (vector) => {
+const confirmationVectors = vectors.map((vector) => ({
+  ...vector,
+  ...confirmationOverrides.find(({ id }) => id === vector.id),
+}));
+it.each(confirmationVectors)('matches Backend confirmation vector: $id', async (vector) => {
   const anonymous = createApiClient({ baseUrl });
   const { token } = await anonymous.request<Schema['Session']>('/api/session', { method: 'POST' });
   const api = createApiClient({ baseUrl, getToken: () => token });

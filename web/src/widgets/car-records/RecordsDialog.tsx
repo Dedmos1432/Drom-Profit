@@ -20,7 +20,6 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Car, Command } from '@/entities/comparison/contract';
 import {
-  bodyStatus,
   fieldNames,
   partNames,
   plural,
@@ -30,10 +29,11 @@ import {
 import type { Entry, Section } from '@/entities/comparison/presentation';
 import { saveError } from '@/entities/comparison/useWrite';
 import type { WriteFlow } from '@/entities/comparison/useWrite';
-import { Alert, Button, IconButton, Select } from '@/shared/ui';
+import { Alert, Button, IconButton, Radio, Select } from '@/shared/ui';
 import { BodyDiagram } from './BodyDiagram';
-import diagramStyles from './BodyDiagram.module.css';
-import { deleteRecord, formFor, selectedPart, statusLabels } from './forms';
+import { checks } from '@/entities/comparison/validation';
+import type { Status } from '@/entities/comparison/contract';
+import { deleteRecord, formFor, selectedPart, severityLabels, statusLabels } from './forms';
 import { NegotiationPanel } from './NegotiationPanel';
 import { RecordForm } from './RecordForm';
 import { CarModal, useLeave } from './RecordDialogs';
@@ -114,7 +114,7 @@ function Card({
   onToggle?: () => void;
   overview?: boolean;
 }) {
-  const { entry, title, detail, source, sourceLabel, amount, included, change } = record;
+  const { entry, title, detail, source, sourceLabel, amount, included, change, severity } = record;
   return (
     <article className={`${styles.card} ${included === false ? styles.excluded : ''}`}>
       <div className={styles.cardText}>
@@ -134,6 +134,7 @@ function Card({
           </div>
         )}
         {detail && <p className={styles.recordText}>{detail}</p>}
+        {severity && <span className={styles.severityTag} data-severity={severity}>{severityLabels[severity]}</span>}
         {overview && source && sourceLabel && (
           <button
             type="button"
@@ -436,7 +437,7 @@ export function RecordsDialog({
     });
   }
 
-  function immediate(command: Command, remove = false) {
+  function immediate(command: Command, remove = false, onSaved?: () => void) {
     guard.leave(() => {
       if (dirty) {
         flow.clear();
@@ -445,6 +446,7 @@ export function RecordsDialog({
       deleting.current = remove;
       void flow.submit(command, car.revision, (result) => {
         baseRevision.current = result?.revision ?? car.revision;
+        onSaved?.();
       });
     });
   }
@@ -492,7 +494,24 @@ export function RecordsDialog({
       reveal={section !== 'body' && item !== 'status'}
     />
   );
+  const statusSection = section === 'accidents' || section === 'technical' ? section : undefined;
+  const hasStatusRecords = statusSection === 'accidents' ? car.accidents.length > 0 : car.defects.length > 0;
+  const status = statusSection === 'accidents' ? car.accident_status : car.technical_status;
   const empty = emptyMessages[section];
+  function chooseStatus(value: Status) {
+    if (!statusSection || busy || value === status) return;
+    if (value === 'found') {
+      move({ section: statusSection, item: 'new' });
+      return;
+    }
+    immediate({
+      route: statusSection === 'accidents' ? '/api/cars/{car_id}/accident-status' : '/api/cars/{car_id}/technical-status',
+      method: 'put', params: { car_id: car.id }, body: { status: value },
+    }, false, () => {
+      setDirty(false);
+      setTarget({ section: statusSection });
+    });
+  }
   const title =
     section === 'overrides'
       ? 'Уточнение характеристик'
@@ -662,20 +681,6 @@ export function RecordsDialog({
                         </div>
                         <span>Задняя часть</span>
                       </div>
-                      <ul className={styles.legend}>
-                        {Object.entries({ ...bodyStatus, repair: 'Требуется ремонт' }).map(
-                          ([value, name]) => (
-                            <li key={value}>
-                              <span
-                                className={diagramStyles.swatch}
-                                data-state={value}
-                                aria-hidden="true"
-                              />
-                              {name}
-                            </li>
-                          ),
-                        )}
-                      </ul>
                     </div>
                     {form}
                   </div>
@@ -708,7 +713,13 @@ export function RecordsDialog({
                           <strong className={styles.repairMetric}>
                             {car.body_summary.repair_count}
                           </strong>{' '}
-                          Требует ремонта
+                          Требует ремонта / покраски
+                        </span>
+                        <span>
+                          <strong className={styles.replacementMetric}>
+                            {car.body_summary.replacement_required_count}
+                          </strong>{' '}
+                          Требует замены
                         </span>
                       </div>
                     </div>
@@ -718,26 +729,25 @@ export function RecordsDialog({
 
               {(section === 'legal' || section === 'usage') && form}
 
-              {(section === 'accidents' || section === 'technical') && (
+              {statusSection && (
                 <>
-                  {item === 'status' ? (
-                    form
-                  ) : (
+                  <fieldset className={`${styles.choices} ${styles.statusChoices}`} disabled={busy || item === 'new'}>
+                    <legend>{statusSection === 'accidents' ? 'Сведения об авариях' : 'Сведения о технических недостатках'}</legend>
+                    {checks.map((value) => (
+                      <Radio
+                        key={value}
+                        name="inspection-status"
+                        data-record-trigger={value === 'found' && !hasStatusRecords ? '' : undefined}
+                        value={value}
+                        label={statusLabels[statusSection][value]}
+                        checked={value === status}
+                        onChange={() => chooseStatus(value)}
+                      />
+                    ))}
+                  </fieldset>
+                  {!hasStatusRecords && item !== 'new' && (
                     <div className={styles.summary}>
-                      <p>
-                        {
-                          statusLabels[section][
-                            section === 'accidents' ? car.accident_status : car.technical_status
-                          ]
-                        }
-                      </p>
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => move({ section, item: 'status' })}
-                      >
-                        Изменить статус
-                      </Button>
+                      <strong>{statusSection === 'accidents' ? 'ДТП пока не добавлены' : 'Недостатки пока не добавлены'}</strong>
                     </div>
                   )}
                   {editorFor(sectionRows.filter((record) => record.entry.item !== 'status'))}
@@ -795,6 +805,7 @@ export function RecordsDialog({
               {section === 'notes' && editorFor(sectionRows)}
               {item === 'new' && form}
               {empty &&
+                (!statusSection || hasStatusRecords) &&
                 item !== 'new' &&
                 (sectionRows.some((record) => record.entry.item !== 'status') ? (
                   <div>{addAction(empty[2])}</div>

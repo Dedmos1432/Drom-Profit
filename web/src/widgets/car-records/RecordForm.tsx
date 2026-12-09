@@ -5,6 +5,7 @@ import { Button, Checkbox, Input, Radio, Select, Textarea } from '@/shared/ui';
 import type { Command } from '@/entities/comparison/contract';
 import type { Draft, FormSpec } from './forms';
 import styles from './Records.module.css';
+import colors from './BodyDiagram.module.css';
 
 export function RecordForm({
   spec,
@@ -32,6 +33,7 @@ export function RecordForm({
   const {
     control,
     getValues,
+    setValue,
     reset,
     formState: { isDirty },
   } = useForm<Draft>({ defaultValues: spec.defaults });
@@ -92,6 +94,42 @@ export function RecordForm({
         {description && <p className={styles.muted}>{description}</p>}
         {spec.controls(values).map((definition) => {
           const { name, kind, label, options, placeholder, maxLength } = definition;
+          if (kind === 'body-states') {
+            const status = values.status;
+            const work = values.work_kind;
+            return (
+              <fieldset key={name} className={styles.choices}>
+                <legend>Состояние детали</legend>
+                <p className={styles.bodyChoiceHint}>{label}</p>
+                <div className={styles.bodyChoices}>
+                  {options?.map(([option, caption]) => {
+                    const isWork = option === 'repair' || option === 'replace';
+                    const standalone = option === 'unchecked' || option === 'original';
+                    const historical = status === 'painted' || status === 'replaced';
+                    const checked = isWork ? work === option : status === option && (!standalone || !work);
+                    return (
+                      <div key={option} data-state={option} className={colors.choice}>
+                        <Checkbox
+                          label={caption}
+                          name="status"
+                          checked={checked}
+                          disabled={!checked && (standalone ? Boolean(work) || historical
+                            : isWork ? Boolean(work) : historical)}
+                          onChange={() => {
+                            const nextStatus = isWork ? (status === 'unchecked' ? 'original' : status)
+                              : checked && !standalone ? 'original' : option;
+                            const nextWork = standalone ? '' : isWork ? (checked ? '' : option) : work;
+                            if (typeof nextStatus === 'string') setValue('status', nextStatus, { shouldDirty: true });
+                            if (typeof nextWork === 'string') setValue('work_kind', nextWork, { shouldDirty: true });
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            );
+          }
           return (
             <Controller
               key={name}

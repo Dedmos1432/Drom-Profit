@@ -1,6 +1,6 @@
 import type { Car, Schema } from '@/entities/comparison/contract';
 import {
-  bodyStatus,
+  bodyStateLabels,
   characteristic,
   fieldNames,
   legalLabels,
@@ -10,12 +10,13 @@ import {
   usageLabels,
 } from '@/entities/comparison/presentation';
 import type { Entry, Section } from '@/entities/comparison/presentation';
-import { severityLabels, statusLabels } from './forms';
+import { statusLabels } from './forms';
 
 export type RecordRow = {
   entry: Entry & { item: string };
   title: string;
   detail?: string;
+  severity?: Car['defects'][number]['severity'];
   amount?: number | null;
   included?: boolean;
   canDelete?: boolean;
@@ -91,8 +92,8 @@ export function rows(car: Car, section: Section): RecordRow[] {
           entry: entry(v.part_id),
           title: partNames[v.part_id],
           detail: [
-            bodyStatus[v.status],
-            v.repair_required ? 'Требуется ремонт' : '',
+            v.status !== 'original' || !v.work_kind ? bodyStateLabels[v.status] : '',
+            v.work_kind ? bodyStateLabels[v.work_kind] : '',
             v.paint_thickness_um === null ? '' : v.paint_thickness_um + ' мкм',
             v.comment,
           ]
@@ -108,13 +109,16 @@ export function rows(car: Car, section: Section): RecordRow[] {
             entry: entry(v.id),
             title: v.date_or_period ?? 'ДТП',
             canDelete: true,
-            detail: [severityLabels[v.severity], v.description].filter(Boolean).join(' · '),
+            detail: v.description ?? undefined,
+            severity: v.severity,
           }))
         : car.defects.map((v) => ({
             entry: entry(v.id),
             title: v.title,
             canDelete: true,
-            detail: [severityLabels[v.severity], v.comment].filter(Boolean).join(' · '),
+            detail: v.comment ?? undefined,
+            severity: v.severity,
+            amount: car.expenses.find((expense) => expense.technical_defect_id === v.id)?.amount,
           }));
       return status === 'clear'
         ? [{ entry: entry('status'), title: statusLabels[section].clear }]

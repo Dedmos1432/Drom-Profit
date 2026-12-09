@@ -163,7 +163,7 @@ export function NegotiationPanel({
       </section>
       <section className={styles.column}>
         <div>
-          <h3>Расчёт целевой стоимости</h3>
+          <h3>Расчёт ориентира для торга</h3>
           <div className={styles.calculation}>
             <div className={styles.factors}>
               <div>
@@ -198,7 +198,7 @@ export function NegotiationPanel({
                 >
                   {unpricedExpenses(economy.unpriced_expense_count)}
                 </button>
-                <p>Целевая стоимость может измениться после уточнения расходов</p>
+                <p>Ориентир для торга может измениться после уточнения расходов</p>
               </div>
             )}
             <div ref={target} tabIndex={-1} className={styles.target}>

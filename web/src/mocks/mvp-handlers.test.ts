@@ -3,6 +3,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { setupServer } from 'msw/node';
 import openapi from '../../../shared/openapi.yaml?raw';
 import vectors from '../../../shared/proposals/negotiation-2.0.0/vectors.json';
+import refinement from '../../../shared/fixtures/refinement-vectors.json';
+import { inputs } from '@/entities/comparison/validation';
 import { cleanDemoCar, demoCars } from './demo';
 import overrideVectors from '../../../shared/fixtures/override-vectors.json';
 import { createApiClient } from '@/shared/api/client';
@@ -35,7 +37,7 @@ async function session() {
   return createApiClient({ baseUrl, getToken: () => token });
 }
 
-describe('MSW OpenAPI 2.0', () => {
+describe('MSW OpenAPI 3.0', () => {
   it.each(overrideVectors)('validates the shared override case $case', (vector) => {
     if (!isField(vector.field)) throw new Error(vector.field);
     const body =
@@ -399,4 +401,57 @@ describe('MSW OpenAPI 2.0', () => {
         assessment_basis === 'listing',
       );
   });
+});
+
+
+it.each(refinement.wire)('validates refinement wire $schema / $body', ({ schema, body, valid }) => {
+  expect((schema === 'BodyPartInput' ? inputs.body : inputs.defects).safeParse(body).success).toBe(valid);
+});
+
+it.each(refinement.body.filter(({ id }) => /^body\.(unchecked|original|painted|replaced)\./.test(id)))(
+  'projects the agreed body state $id', async ({ input, expected }) => {
+    const api = await session();
+    const car = (await send(api, attempt(importCommand(demo(990000001)))))!;
+    const after = await api.request<Car>(`/api/cars/${car.id}/body/hood`, {
+      method: 'PUT', body: input, operation: { revision: car.revision, key: crypto.randomUUID() },
+    });
+    expect(after.body_parts.find(({ part_id }) => part_id === 'hood')).toMatchObject({
+      status: expected.status, work_kind: expected.work_kind,
+    });
+    expect(after.body_summary).toMatchObject({
+      checked_count: expected.checked_count, normal_count: expected.normal_count,
+      repair_count: expected.repair_count, replacement_required_count: expected.replacement_required_count,
+      painted_count: expected.painted_count, replaced_count: expected.replaced_count,
+    });
+    expect(after.expenses).toHaveLength(expected.linkedExpenseCount!);
+  },
+);
+
+it('updates the same linked expense from either form and confirms loss of an excluded zero', async () => {
+  const api = await session();
+  let car = (await send(api, attempt(importCommand(demo(990000001)))))!;
+  const write = (method: 'POST' | 'PUT', path: string, body: unknown, token?: string) =>
+    api.request<Car>(`/api/cars/${car.id}${path}`, { method, body,
+      operation: { key: crypto.randomUUID(), revision: car.revision, token } });
+  const create = { title: 'Тестовый недостаток', severity: 'minor', requires_remediation: false };
+  car = await write('POST', '/defects', create);
+  expect(car.expenses).toHaveLength(0);
+  const target = '/defects/' + car.defects[0]!.id;
+  car = await write('PUT', target, { ...create, requires_remediation: true });
+  const expense = car.expenses[0]!;
+  expect(expense.amount).toBeNull();
+  car = await write('PUT', '/expenses/' + expense.id + '/amount', { amount: 1500 });
+  car = await write('PUT', target, { title: 'После уточнения', severity: 'minor' });
+  expect(car.expenses[0]).toMatchObject({ id: expense.id, amount: 1500, title: 'После уточнения' });
+  car = await write('PUT', target, { ...create, requires_remediation: true, estimated_work_amount: 0 });
+  car = await write('PUT', '/expenses/' + expense.id + '/inclusion', { included: false });
+  const request = await write('PUT', target, create).catch((error: ApiError) => error);
+  if (!('details' in request)) throw new Error('Expected confirmation');
+  expect(request.details?.confirmation?.items).toEqual([
+    expect.objectContaining({ kind: 'expense', key: expense.id, amount: 0, included: false }),
+  ]);
+  expect((await api.request<Car>(`/api/cars/${car.id}`)).expenses).toHaveLength(1);
+  car = await write('PUT', target, create, request.details?.confirmation?.confirmation_token);
+  expect(car.expenses).toHaveLength(0);
+  expect(car.defects[0]?.requires_remediation).toBe(false);
 });

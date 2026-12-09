@@ -1,4 +1,6 @@
 import type { components, paths } from '@/shared/api/schema';
+import type { z } from 'zod';
+import type { inputs } from './validation';
 import type { createApiClient } from '@/shared/api/client';
 
 export type Schema = components['schemas'];
@@ -22,7 +24,7 @@ type CommandFor<Path extends CarPath, Verb extends Method> = undefined extends p
       (paths[Path][Verb] extends {
         requestBody: { content: { 'application/json': infer Body } };
       }
-        ? { body: Body }
+        ? { body: Path extends '/api/cars/{car_id}/body/{part_id}' ? z.output<typeof inputs.body> : Body }
         : { body?: never });
 
 export type Command = {
@@ -60,4 +62,4 @@ export function send(api: ReturnType<typeof createApiClient>, request: Attempt) 
   });
 }
 
-export const comparisonKey = ['session-data', 'comparison', '2.0.0'] as const;
+export const comparisonKey = ['session-data', 'comparison', '3.0.0'] as const;

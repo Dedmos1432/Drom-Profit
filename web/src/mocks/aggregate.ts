@@ -1,4 +1,4 @@
-import type { Car, Part, Schema } from '@/entities/comparison/contract';
+import type { Car, Command, Part, Schema } from '@/entities/comparison/contract';
 
 export const partNames: Record<Part['part_id'], string> = {
   'front-bumper': 'Передний бампер',
@@ -32,7 +32,13 @@ function stableOrder<T extends { id: string }>(before: T[], after: T[]) {
   );
 }
 
-export function project(car: Car) {
+export function project(car: Car, cmd?: Command) {
+  const partEstimate = cmd?.route === '/api/cars/{car_id}/body/{part_id}' ? cmd : undefined;
+  const defectEstimate = cmd?.route === '/api/cars/{car_id}/defects' ||
+    (cmd?.route === '/api/cars/{car_id}/defects/{item_id}' && cmd.method === 'put')
+    ? cmd : undefined;
+  const defectId = defectEstimate?.method === 'put'
+    ? defectEstimate.params.item_id : car.defects.at(-1)?.id;
   const { overrides, listing, body_parts, defects, accidents, notes, legal, usage } = car;
   car.effective_characteristics = { ...listing.characteristics };
   Object.assign(
@@ -41,14 +47,15 @@ export function project(car: Car) {
   );
 
   const count = (predicate: (part: Part) => boolean) => body_parts.filter(predicate).length;
-  const normal = count((p) => p.status === 'original' && !p.repair_required);
+  const normal = count((p) => p.status === 'original' && !p.work_kind);
   car.body_summary = {
     all_clear: normal === 13,
     checked_count: count((p) => p.status !== 'unchecked'),
     normal_count: normal,
     painted_count: count((p) => p.status === 'painted'),
     replaced_count: count((p) => p.status === 'replaced'),
-    repair_count: count((p) => p.repair_required),
+    repair_count: count((p) => p.work_kind === 'repair'),
+    replacement_required_count: count((p) => p.work_kind === 'replace'),
   };
 
   const previousExpenses = car.expenses;
@@ -59,6 +66,7 @@ export function project(car: Car) {
       Schema['Expense'],
       'title' | 'origin' | 'technical_defect_id' | 'body_part_id' | 'source_comment'
     >,
+    estimate?: number | null,
   ) => {
     const saved = previousExpenses.find(
       (value) =>
@@ -68,29 +76,28 @@ export function project(car: Car) {
     );
     car.expenses.push({
       id: saved?.id ?? crypto.randomUUID(),
-      amount: saved?.amount ?? null,
+      amount: estimate === undefined ? (saved?.amount ?? null) : estimate,
       included: saved?.included ?? true,
       ...source,
     });
   };
-  for (const defect of defects) {
+  for (const defect of defects.filter((item) => item.requires_remediation)) {
     expense({
       origin: 'technical_defect',
       technical_defect_id: defect.id,
       body_part_id: null,
       title: defect.title,
       source_comment: defect.comment,
-    });
+    }, defect.id === defectId ? defectEstimate?.body.estimated_work_amount : undefined);
   }
-  for (const part of body_parts.filter((p) => p.repair_required)) {
-    const saved = previousExpenses.find((item) => item.body_part_id === part.part_id);
+  for (const part of body_parts.filter((p) => p.work_kind)) {
     expense({
       origin: 'body_repair',
       technical_defect_id: null,
       body_part_id: part.part_id,
-      title: saved?.title ?? 'Ремонт: ' + partNames[part.part_id],
+      title: (part.work_kind === 'replace' ? 'Замена: ' : 'Ремонт: ') + partNames[part.part_id],
       source_comment: part.comment,
-    });
+    }, part.part_id === partEstimate?.params.part_id ? partEstimate.body.estimated_work_amount : undefined);
   }
   const sources = {
     sunroof: car.effective_characteristics.sunroof === 'yes',
@@ -230,7 +237,7 @@ export function losses(before: Car, after: Car | undefined, route: string) {
       const status = section === 'accidents' ? 'accident_status' : 'technical_status';
       if (before[status] === 'unchecked' || after?.[status] === before[status]) continue;
       if (after?.[status] === 'found') continue;
-      required = true;
+      if (before[section].length) required = true;
       add('inspection', section, label);
       if (section === 'accidents') {
         for (const event of before.accidents) {

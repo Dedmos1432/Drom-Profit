@@ -198,7 +198,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Изменить статус ДТП */
+        /**
+         * Изменить статус ДТП
+         * @description Для ДТП unchecked и clear сохраняются напрямую при отсутствии потерь, требующих подтверждения. Смена статуса с удалением записей или потерей учитываемого преимущества с положительной суммой требует подтверждения. found требует сохранённую запись. Первую запись создают через POST.
+         */
         put: operations["putAccidentStatus"];
         post?: never;
         delete?: never;
@@ -215,7 +218,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Изменить статус техсостояния */
+        /**
+         * Изменить статус техсостояния
+         * @description Для технического состояния unchecked и clear сохраняются напрямую при отсутствии потерь, требующих подтверждения. Смена статуса с удалением записей или потерей учитываемого преимущества с положительной суммой требует подтверждения. found требует сохранённую запись. Первую запись создают через POST.
+         */
         put: operations["putTechnicalStatus"];
         post?: never;
         delete?: never;
@@ -233,7 +239,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Создать запись accidents */
+        /**
+         * Создать запись accidents
+         * @description Первая запись (ДТП) сохраняется вместе со статусом found. При потере учитываемого преимущества с положительной суммой требуется существующий серверный план подтверждения.
+         */
         post: operations["createAccident"];
         delete?: never;
         options?: never;
@@ -268,7 +277,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Создать запись defects */
+        /**
+         * Создать запись defects
+         * @description Первая запись (недостаток) сохраняется вместе со статусом found. При потере учитываемого преимущества с положительной суммой требуется существующий серверный план подтверждения.
+         */
         post: operations["createDefect"];
         delete?: never;
         options?: never;
@@ -284,7 +296,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Изменить запись defects */
+        /**
+         * Изменить технический недостаток
+         * @description При отключении requires_remediation связанный расход удаляется. Удаление оценённого расхода, включая 0 ₽ и исключённую оценку, требует подтверждения.
+         */
         put: operations["updateDefect"];
         post?: never;
         /** Удалить запись defects */
@@ -337,7 +352,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Сохранить или сбросить деталь */
+        /**
+         * Сохранить или сбросить деталь
+         * @description Состояние, связанные работы и оценка изменяются одной командой. При смене вида работ сохраняется идентичность расхода. Сброс детали или снятие работ с потерей оценённого расхода требует подтверждения через X-Confirmation-Token.
+         */
         put: operations["putBodyPart"];
         post?: never;
         delete?: never;
@@ -680,6 +698,13 @@ export interface components {
             comment?: string | null;
             /** @enum {string} */
             severity: "minor" | "moderate" | "critical" | "unknown";
+            /** @description Для новых клиентов передаётся явно. Если поле отсутствует, при создании действует прежнее правило true, при изменении сохраняется текущий признак. false снимает необходимость работ. */
+            requires_remediation?: boolean;
+            /**
+             * Format: int64
+             * @description Только для команды. Отсутствие сохраняет текущую оценку при изменении существующей связи. Новый расход тогда без оценки. null очищает оценку. 0 и положительные целые устанавливают оценку в ₽ и требуют связанного расхода. Источник значения в ответе — expenses[].amount.
+             */
+            estimated_work_amount?: number | null;
         };
         Defect: {
             /** Format: uuid */
@@ -688,20 +713,45 @@ export interface components {
             comment: string | null;
             /** @enum {string} */
             severity: "minor" | "moderate" | "critical" | "unknown";
+            /** @description Для недостатка с этим признаком сервер поддерживает один связанный расход. */
+            requires_remediation: boolean;
         };
-        /** @description unchecked требует false/null/null; сервер очищает все поля при корректном reset payload. */
+        /** @description Передать work_kind или прежний repair_required. unchecked допускает только отсутствие работ, null ЛКП, отсутствие или null комментария и отсутствие или null оценки. Корректная команда очищает деталь. При checked состояние original означает отсутствие окраски и замены. painted и replaced могут сочетаться с одним видом необходимых работ. */
         BodyPartInput: {
             /** @enum {string} */
             status: "unchecked" | "original" | "painted" | "replaced";
-            repair_required: boolean;
+            /**
+             * @description Вид работ независим от исторического status. null снимает работы. Новые клиенты явно отправляют work_kind, в том числе null.
+             * @enum {string|null}
+             */
+            work_kind?: "repair" | "replace" | null;
+            /**
+             * @deprecated
+             * @description Прежний формат команды. При отсутствии work_kind true сохраняет существующий replace либо выбирает repair. false снимает repair или сбрасывает unchecked; для существующего replace в проверенной детали требуется явный work_kind. Если оба поля переданы, repair_required должен совпадать с (work_kind != null).
+             */
+            repair_required?: boolean;
+            /**
+             * Format: int64
+             * @description Только для команды. Отсутствие сохраняет текущую оценку при изменении существующей связи. Новый расход тогда без оценки. null очищает оценку. 0 и положительные целые устанавливают оценку в ₽ и требуют связанного расхода. Источник значения в ответе — expenses[].amount.
+             */
+            estimated_work_amount?: number | null;
             paint_thickness_um: number | null;
             comment?: string | null;
-        };
+        } | unknown | unknown;
         BodyPart: {
             /** @enum {string} */
             part_id: "front-bumper" | "hood" | "front-left-fender" | "front-right-fender" | "rear-left-door" | "front-right-door" | "rear-right-door" | "rear-left-fender" | "rear-right-fender" | "roof" | "trunk-lid" | "rear-bumper" | "front-left-door";
             /** @enum {string} */
             status: "unchecked" | "original" | "painted" | "replaced";
+            /**
+             * @description Необходимые работы. Для unchecked всегда null.
+             * @enum {string|null}
+             */
+            work_kind: "repair" | "replace" | null;
+            /**
+             * @deprecated
+             * @description Прежний признак. true для любого назначенного вида работ.
+             */
             repair_required: boolean;
             paint_thickness_um: number | null;
             comment: string | null;
@@ -715,8 +765,16 @@ export interface components {
             painted_count: number;
             /** Format: int32 */
             replaced_count: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Детали с work_kind repair, включая ранее окрашенные или заменённые.
+             */
             repair_count: number;
+            /**
+             * Format: int32
+             * @description Детали с work_kind replace. replaced_count учитывает историю.
+             */
+            replacement_required_count: number;
             all_clear: boolean;
         };
         ManualExpenseInput: {
@@ -2824,6 +2882,8 @@ export interface operations {
                 /** @description Один UUID на логическую попытку; повтор без изменений использует тот же ключ. */
                 "Idempotency-Key": components["parameters"]["OperationKey"];
                 "X-Car-Revision": components["parameters"]["Revision"];
+                /** @description Непрозрачный токен авторитетного плана. Подтверждённая команда использует новый Idempotency-Key. */
+                "X-Confirmation-Token"?: components["parameters"]["Confirm"];
             };
             path: {
                 car_id: components["parameters"]["CarId"];
@@ -2878,14 +2938,14 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorNotFound"];
                 };
             };
-            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict */
+            /** @description idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required */
             409: {
                 headers: {
                     "Cache-Control": components["headers"]["NoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"];
+                    "application/json": components["schemas"]["ErrorIdempotencyConflict"] | components["schemas"]["ErrorOperationInProgress"] | components["schemas"]["ErrorReplayInvalidated"] | components["schemas"]["ErrorRevisionConflict"] | components["schemas"]["ErrorConfirmationRequired"];
                 };
             };
             /** @description validation_error */

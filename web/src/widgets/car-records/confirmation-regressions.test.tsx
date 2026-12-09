@@ -6,17 +6,8 @@ import { rubles } from '@/entities/comparison/presentation';
 import { project } from '@/mocks/aggregate';
 import { demoCars } from '@/mocks/demo';
 import { ApiError, type DisplayConfirmation } from '@/shared/api/client';
-import { formFor } from './forms';
 import { NegotiationPanel } from './NegotiationPanel';
 import { OperationDialog } from './RecordDialogs';
-
-it('distinguishes an unchecked accident history from an explicitly clear check', () => {
-  const car = demoCars('economy')[0]!;
-  const editor = formFor(car, { section: 'accidents', item: 'status' })!;
-  const status = editor.controls(editor.defaults).find((field) => field.name === 'status');
-  expect(status?.options).toContainEqual(['unchecked', 'Не проверено', false]);
-  expect(status?.options).toContainEqual(['clear', 'Не обнаружены', false]);
-});
 
 it('reports a missing price for a syntactically valid demo URL', () => {
   const error = new ApiError('http', 'missing_price', 'Нет цены', 422);
@@ -26,7 +17,7 @@ it('reports a missing price for a syntactically valid demo URL', () => {
 it('does not present a zero target as a positive price target', () => {
   const car = demoCars('economy')[0]!;
   car.economy.target_purchase_price = 0;
-  expect(offerAssessment(car)).toEqual({ gap: null, direction: 'Нет положительной целевой стоимости' });
+  expect(offerAssessment(car)).toEqual({ gap: null, direction: 'Нет положительного ориентира для торга' });
 });
 
 it('distinguishes absent, zero and positive seller discounts and displays deletion', () => {

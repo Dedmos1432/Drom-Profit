@@ -1,3 +1,10 @@
+.diagram, .choice {
+  --body-painted: #83b9f5;
+  --body-replaced: #c7a7f2;
+  --body-repair: #ffb36a;
+  --body-replace: #f58b91;
+}
+
 .diagram {
   display: inline-block;
   flex: none;
@@ -13,28 +20,33 @@
   --body-checked-shading: 0.3;
 }
 
-:is(.diagram [data-part-id], .swatch)[data-state='unchecked'] {
+:is(.diagram [data-part-id], .choice)[data-state='unchecked'] {
   --body-part-fill: var(--dp-color-body-diagram-unchecked-fill);
   --body-part-stroke: var(--dp-color-body-diagram-unchecked-stroke);
 }
 
-:is(.diagram [data-part-id], .swatch)[data-state='original'] {
+:is(.diagram [data-part-id], .choice)[data-state='original'] {
   --body-part-fill: var(--dp-color-body-diagram-original-fill);
   --body-part-stroke: var(--dp-color-body-diagram-original-stroke);
 }
 
-:is(.diagram [data-part-id], .swatch)[data-state='painted'] {
-  --body-part-fill: var(--dp-color-body-diagram-painted-fill);
-  --body-part-stroke: var(--dp-color-body-diagram-painted-stroke);
+:is(.diagram [data-part-id], .choice)[data-state='painted'] {
+  --body-part-fill: var(--body-painted);
+  --body-part-stroke: #2469b5;
 }
 
-:is(.diagram [data-part-id], .swatch)[data-state='replaced'] {
-  --body-part-fill: var(--dp-color-body-diagram-replaced-fill);
-  --body-part-stroke: var(--dp-color-body-diagram-replaced-stroke);
+:is(.diagram [data-part-id], .choice)[data-state='replaced'] {
+  --body-part-fill: var(--body-replaced);
+  --body-part-stroke: #7448af;
 }
 
-:is(.diagram [data-part-id], .swatch)[data-state='repair'] {
-  --body-part-fill: var(--dp-color-body-diagram-repair-fill);
+:is(.diagram [data-part-id], .choice)[data-state='repair'] {
+  --body-part-fill: var(--body-repair);
+  --body-part-stroke: #ad5b13;
+}
+
+:is(.diagram [data-part-id], .choice)[data-state='replace'] {
+  --body-part-fill: var(--body-replace);
   --body-part-stroke: var(--dp-color-body-diagram-repair-stroke);
 }
 
@@ -48,7 +60,7 @@
 
 /* Both exports paint the solid layer first and overlay the original gradient. */
 .diagram [data-part-id][data-state] > use[fill^='#'] {
-  fill: var(--body-part-fill);
+  fill: var(--body-pair-fill, var(--body-part-fill));
 }
 
 .diagram [data-part-id][data-state]:not([data-state='unchecked']) > use[fill^='url('] {
@@ -65,12 +77,25 @@
   stroke-width: calc(2 * var(--body-part-stroke-width));
 }
 
-.swatch {
-  width: 14px;
-  height: 14px;
-  border: 1px solid var(--body-part-stroke);
-  border-radius: 3px;
-  background: var(--body-part-fill);
+.diagram [data-part-id][data-state-pair] > use[fill^='url('] {
+  opacity: 0;
+}
+
+.choice label {
+  border: 1px solid color-mix(in srgb, var(--body-part-stroke) 32%, transparent);
+  background: color-mix(in srgb, var(--body-part-fill) 24%, white);
+  padding: 5px 8px;
+  min-height: 34px;
+  border-radius: 8px;
+}
+
+.choice:has(input:checked) label {
+  color: var(--body-part-stroke);
+  border-color: var(--body-part-stroke);
+}
+
+.choice input {
+  accent-color: var(--body-part-stroke);
 }
 
 .interactive svg * {

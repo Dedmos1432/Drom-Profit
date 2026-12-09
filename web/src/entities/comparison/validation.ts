@@ -20,6 +20,7 @@ export const usageCategories = [
 ] as const;
 export const checks = ['unchecked', 'clear', 'found'] as const;
 export const severities = ['critical', 'moderate', 'minor', 'unknown'] as const;
+export const workKinds = ['repair', 'replace'] as const;
 export const bodyStatuses = ['unchecked', 'original', 'painted', 'replaced'] as const;
 
 export const textField = (max: number) => z.string().trim().min(1, 'Заполните поле.').max(max);
@@ -84,6 +85,10 @@ export const inputs = {
     title: textField(200),
     comment: optionalComment,
     severity: z.enum(severities),
+    requires_remediation: z.boolean().optional(),
+    estimated_work_amount: amount.optional(),
+  }).refine((value) => value.requires_remediation !== false || value.estimated_work_amount == null, {
+    path: ['estimated_work_amount'], message: 'Укажите необходимость устранения.',
   }),
   notes: z.strictObject({ title: textField(200).nullable(), text: textField(20000) }),
   position: z.strictObject({ title: textField(200), amount }),
@@ -92,7 +97,9 @@ export const inputs = {
   body: z
     .strictObject({
       status: z.enum(bodyStatuses),
-      repair_required: z.boolean(),
+      repair_required: z.boolean().optional(),
+      work_kind: z.enum(workKinds).nullable().optional(),
+      estimated_work_amount: amount.optional(),
       paint_thickness_um: z
         .number()
         .min(0)
@@ -101,15 +108,18 @@ export const inputs = {
         .nullable(),
       comment: optionalComment,
     })
-    .refine(
-      (v) =>
-        v.status !== 'unchecked' ||
-        (!v.repair_required && v.paint_thickness_um === null && v.comment === null),
-      {
-        path: ['status'],
-        message: 'Сброс проверки очищает все поля детали.',
-      },
-    ),
+    .superRefine((v, ctx) => {
+      const issue = (field: string, message: string) =>
+        ctx.addIssue({ code: 'custom', path: [field], message });
+      const works = v.work_kind === undefined ? v.repair_required : v.work_kind !== null;
+      if (works === undefined) issue('work_kind', 'Выберите состояние детали.');
+      if (v.work_kind !== undefined && v.repair_required !== undefined && v.repair_required !== works)
+        issue('repair_required', 'Указаны несовместимые состояния.');
+      if (!works && v.estimated_work_amount != null)
+        issue('estimated_work_amount', 'Укажите необходимые работы.');
+      if (v.status === 'unchecked' && (works || v.paint_thickness_um !== null || v.comment !== null))
+        issue('status', 'Сброс проверки очищает все поля детали.');
+    }),
 };
 
 export function overrideValue(field: Field) {
