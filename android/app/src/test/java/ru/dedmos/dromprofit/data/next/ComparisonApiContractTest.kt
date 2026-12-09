@@ -73,6 +73,34 @@ class ComparisonApiContractTest {
     }
 
     @Test
+    fun workCommandsPreserveOmittedNullAndZeroAtRetrofitBoundary() = runTest {
+        val sent = mutableListOf<Map<String, Any?>>()
+        val repository = repository { request ->
+            val buffer = Buffer()
+            requireNotNull(request.body).writeTo(buffer)
+            sent += NextJson.record(buffer.readUtf8())
+            assertEquals("plan-1", request.header("X-Confirmation-Token"))
+            assertEquals("7", request.header("X-Car-Revision"))
+            200 to car
+        }
+        val base = mapOf("title" to "Синтетический недостаток", "severity" to "minor", "requires_remediation" to true)
+        val path = "api/cars/$ApiCarId/defects/00000000-0000-4000-8000-000000000002"
+        val estimates = listOf(base, base + ("estimated_work_amount" to null), base + ("estimated_work_amount" to 0L))
+        for (body in estimates) {
+            repository.execute(WriteAttempt(WriteCommand("PUT", path, body, ApiCarId), revision = 7, confirmationToken = "plan-1"))
+        }
+        assertEquals(estimates, sent)
+        sent.clear()
+        val part = mapOf("status" to "painted", "work_kind" to "replace", "paint_thickness_um" to null)
+        val bodyEstimates = listOf(part, part + ("estimated_work_amount" to null), part + ("estimated_work_amount" to 0L))
+        for (body in bodyEstimates) {
+            repository.execute(WriteAttempt(WriteCommand("PUT", "api/cars/$ApiCarId/body/hood", body, ApiCarId),
+                revision = 7, confirmationToken = "plan-1"))
+        }
+        assertEquals(bodyEstimates, sent)
+    }
+
+    @Test
     fun deletesNegotiationWithoutDeletingTheCar() = runTest {
         val repository = repository { request ->
             assertEquals("DELETE", request.method)

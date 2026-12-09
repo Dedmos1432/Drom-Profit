@@ -66,7 +66,7 @@ internal object NextJson {
     }
 
     private val IntegerFields = setOf(
-        "revision", "current_revision", "price", "market_valuation", "amount", "listing_price",
+        "revision", "current_revision", "price", "market_valuation", "amount", "estimated_work_amount", "listing_price",
         "negotiated_price", "seller_discount", "purchase_price", "target_purchase_price", "target_price_gap",
         "expenses_total", "acquisition_cost", "benefits_total", "comparison_total",
         "unpriced_expense_count", "included_expense_count", "included_benefit_count", "expense_count", "benefit_count",

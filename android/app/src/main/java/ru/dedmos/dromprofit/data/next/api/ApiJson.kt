@@ -63,6 +63,9 @@ private object ApiModelAdapter : TypeAdapterFactory {
                     validateField(item, rule)
                     if (!item.isJsonNull) validateType(item, field.genericType)
                 }
+                if (type.rawType == BodyPartInputDto::class.java) {
+                    require(obj.has("work_kind") || obj.has("repair_required")) { "Missing API work kind" }
+                }
                 if (type.rawType == OverrideDto::class.java) {
                     validateOverride(obj.get("field").asString, obj.get("value"))
                 }
@@ -141,6 +144,15 @@ internal object ApiJson {
 
     fun <T> request(body: Map<String, Any?>?, type: Class<T>): T = try {
         read(encode(body), type)
+    } catch (error: Exception) {
+        throw ApiRequestException(error)
+    }
+
+    fun command(body: Map<String, Any?>?, type: Class<*>): RequestBody = try {
+        val json = encode(body)
+        read(json, type)
+        // Round-tripping through a nullable DTO would turn omitted keys into explicit nulls.
+        json.toRequestBody("application/json; charset=utf-8".toMediaType())
     } catch (error: Exception) {
         throw ApiRequestException(error)
     }

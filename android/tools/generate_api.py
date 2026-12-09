@@ -90,7 +90,7 @@ def generate(spec):
         models.append(")\n")
     models.extend(enums)
 
-    api = [HEADER, PACKAGE, "import retrofit2.Response\nimport retrofit2.http.*\n",
+    api = [HEADER, PACKAGE, "import okhttp3.RequestBody\nimport retrofit2.Response\nimport retrofit2.http.*\n",
            "internal interface ComparisonApi {"]
     router = [HEADER, PACKAGE, "import retrofit2.Response\nimport ru.dedmos.dromprofit.domain.next.WriteCommand\n",
               "internal suspend fun ComparisonApi.write(operation: ApiOperation, command: WriteCommand, headers: Map<String, String>): Response<*> {",
@@ -119,8 +119,13 @@ def generate(spec):
                 args.append("@HeaderMap headers: Map<String, String>")
                 calls.append("headers")
             if request:
-                args.append(f"@Body body: {request_type}")
-                calls.append(f"ApiJson.request(command.body, {request_type}::class.java)")
+                request_fields, _ = properties(request, schemas)
+                if "estimated_work_amount" in request_fields:
+                    args.append("@Body body: RequestBody")
+                    calls.append(f"ApiJson.command(command.body, {request_type}::class.java)")
+                else:
+                    args.append(f"@Body body: {request_type}")
+                    calls.append(f"ApiJson.request(command.body, {request_type}::class.java)")
             api += [f'    @{method.upper()}("{path.lstrip("/")}")',
                     '    @Headers("X-Client-Platform: android")',
                     f'    suspend fun {op_id}({", ".join(args)}): Response<{response_type}>\n']

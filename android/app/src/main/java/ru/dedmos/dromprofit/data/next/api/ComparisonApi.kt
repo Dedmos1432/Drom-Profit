@@ -2,6 +2,7 @@
 
 package ru.dedmos.dromprofit.data.next.api
 
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -84,11 +85,11 @@ internal interface ComparisonApi {
 
     @POST("api/cars/{car_id}/defects")
     @Headers("X-Client-Platform: android")
-    suspend fun createDefect(@Path("car_id") car_id: String, @HeaderMap headers: Map<String, String>, @Body body: DefectInputDto): Response<CarDetailDto>
+    suspend fun createDefect(@Path("car_id") car_id: String, @HeaderMap headers: Map<String, String>, @Body body: RequestBody): Response<CarDetailDto>
 
     @PUT("api/cars/{car_id}/defects/{item_id}")
     @Headers("X-Client-Platform: android")
-    suspend fun updateDefect(@Path("car_id") car_id: String, @Path("item_id") item_id: String, @HeaderMap headers: Map<String, String>, @Body body: DefectInputDto): Response<CarDetailDto>
+    suspend fun updateDefect(@Path("car_id") car_id: String, @Path("item_id") item_id: String, @HeaderMap headers: Map<String, String>, @Body body: RequestBody): Response<CarDetailDto>
 
     @DELETE("api/cars/{car_id}/defects/{item_id}")
     @Headers("X-Client-Platform: android")
@@ -108,7 +109,7 @@ internal interface ComparisonApi {
 
     @PUT("api/cars/{car_id}/body/{part_id}")
     @Headers("X-Client-Platform: android")
-    suspend fun putBodyPart(@Path("car_id") car_id: String, @Path("part_id") part_id: String, @HeaderMap headers: Map<String, String>, @Body body: BodyPartInputDto): Response<CarDetailDto>
+    suspend fun putBodyPart(@Path("car_id") car_id: String, @Path("part_id") part_id: String, @HeaderMap headers: Map<String, String>, @Body body: RequestBody): Response<CarDetailDto>
 
     @POST("api/cars/{car_id}/expenses")
     @Headers("X-Client-Platform: android")

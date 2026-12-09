@@ -179,6 +179,10 @@ internal data class DefectInputDto(
     val comment: String? = null,
     @field:ApiField(required = true, nullable = false, kind = "string")
     val severity: DefectInputSeverity,
+    @field:ApiField(required = false, nullable = false, kind = "boolean")
+    val requires_remediation: Boolean? = null,
+    @field:ApiField(required = false, nullable = true, minimum = "0", maximum = "1000000000000", kind = "integer")
+    val estimated_work_amount: Long? = null,
 )
 
 @ApiObject("Defect")
@@ -191,14 +195,20 @@ internal data class DefectDto(
     val comment: String?,
     @field:ApiField(required = true, nullable = false, kind = "string")
     val severity: DefectSeverity,
+    @field:ApiField(required = true, nullable = false, kind = "boolean")
+    val requires_remediation: Boolean,
 )
 
 @ApiObject("BodyPartInput")
 internal data class BodyPartInputDto(
     @field:ApiField(required = true, nullable = false, kind = "string")
     val status: BodyPartInputStatus,
-    @field:ApiField(required = true, nullable = false, kind = "boolean")
-    val repair_required: Boolean,
+    @field:ApiField(required = false, nullable = true, kind = "string")
+    val work_kind: BodyPartInputWorkKind? = null,
+    @field:ApiField(required = false, nullable = false, kind = "boolean")
+    val repair_required: Boolean? = null,
+    @field:ApiField(required = false, nullable = true, minimum = "0", maximum = "1000000000000", kind = "integer")
+    val estimated_work_amount: Long? = null,
     @field:ApiField(required = true, nullable = true, minimum = "0", maximum = "100000", maxScale = 3, kind = "number")
     val paint_thickness_um: BigDecimal?,
     @field:ApiField(required = false, nullable = true, minLength = 1, maxLength = 4000, kind = "string")
@@ -211,6 +221,8 @@ internal data class BodyPartDto(
     val part_id: BodyPartPartId,
     @field:ApiField(required = true, nullable = false, kind = "string")
     val status: BodyPartStatus,
+    @field:ApiField(required = true, nullable = true, kind = "string")
+    val work_kind: BodyPartWorkKind?,
     @field:ApiField(required = true, nullable = false, kind = "boolean")
     val repair_required: Boolean,
     @field:ApiField(required = true, nullable = true, minimum = "0", maximum = "100000", maxScale = 3, kind = "number")
@@ -231,6 +243,8 @@ internal data class BodySummaryDto(
     val replaced_count: Long,
     @field:ApiField(required = true, nullable = false, minimum = "0", maximum = "13", kind = "integer")
     val repair_count: Long,
+    @field:ApiField(required = true, nullable = false, minimum = "0", maximum = "13", kind = "integer")
+    val replacement_required_count: Long,
     @field:ApiField(required = true, nullable = false, kind = "boolean")
     val all_clear: Boolean,
 )
@@ -662,6 +676,11 @@ internal enum class BodyPartInputStatus {
     @com.google.gson.annotations.SerializedName("replaced") REPLACED
 }
 
+internal enum class BodyPartInputWorkKind {
+    @com.google.gson.annotations.SerializedName("repair") REPAIR,
+    @com.google.gson.annotations.SerializedName("replace") REPLACE
+}
+
 internal enum class BodyPartPartId {
     @com.google.gson.annotations.SerializedName("front-bumper") FRONT_BUMPER,
     @com.google.gson.annotations.SerializedName("hood") HOOD,
@@ -683,6 +702,11 @@ internal enum class BodyPartStatus {
     @com.google.gson.annotations.SerializedName("original") ORIGINAL,
     @com.google.gson.annotations.SerializedName("painted") PAINTED,
     @com.google.gson.annotations.SerializedName("replaced") REPLACED
+}
+
+internal enum class BodyPartWorkKind {
+    @com.google.gson.annotations.SerializedName("repair") REPAIR,
+    @com.google.gson.annotations.SerializedName("replace") REPLACE
 }
 
 internal enum class ExpenseOrigin {
