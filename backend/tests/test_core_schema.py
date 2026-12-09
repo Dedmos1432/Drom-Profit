@@ -94,9 +94,9 @@ def test_child_constraints_and_cascades(cars):
     db, (owner, detail), (_, other) = cars
     car_id, other_id = detail["id"], other["id"]
     defect_id = str(uuid4())
-    db.execute(insert(schema.defects).values(id=defect_id, car_id=car_id, title="Synthetic", severity="minor"))
+    db.execute(insert(schema.defects).values(id=defect_id, car_id=car_id, title="Synthetic", severity="minor", requires_remediation=True))
     db.execute(insert(schema.parts).values(car_id=car_id, part_id="roof", status="painted",
-                                          repair_required=True, paint_thickness_um=Decimal("0.125")))
+                                          work_kind="repair", paint_thickness_um=Decimal("0.125")))
     assert db.scalar(select(schema.parts.c.paint_thickness_um)) == Decimal("0.125")
 
     def expense(**values):
@@ -150,7 +150,7 @@ def test_child_constraints_and_cascades(cars):
     db.execute(insert(schema.notes).values(id=str(uuid4()), car_id=car_id, text="Synthetic"))
     for values in ({"part_id": "invalid"}, {"part_id": "hood", "status": "unchecked"},
                    {"part_id": "hood", "paint_thickness_um": -1}):
-        part = {"car_id": car_id, "status": "painted", "repair_required": True} | values
+        part = {"car_id": car_id, "status": "painted", "work_kind": "repair"} | values
         rejects(db, insert(schema.parts).values(part), "23514", "ck_body_part")
 
     db.execute(delete(schema.defects).where(schema.defects.c.id == defect_id))

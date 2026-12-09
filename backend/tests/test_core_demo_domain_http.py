@@ -292,7 +292,8 @@ def test_linked_sources_keep_valuation_then_recreate(client, headers):
     car.change("PUT", "/body/roof", {"status": "unchecked", "repair_required": False, "paint_thickness_um": None})
     assert not car.detail["expenses"]
     assert next(row for row in car.detail["body_parts"] if row["part_id"] == "roof") == {
-        "part_id": "roof", "status": "unchecked", "repair_required": False, "paint_thickness_um": None, "comment": None,
+        "part_id": "roof", "status": "unchecked", "work_kind": None, "repair_required": False,
+        "paint_thickness_um": None, "comment": None,
     }
 
 

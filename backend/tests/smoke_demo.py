@@ -1,6 +1,7 @@
 """Smoke of the running Uvicorn demo process. Run inside the local Compose Backend."""
 
 import json
+from os import environ
 from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 from uuid import uuid4
@@ -10,7 +11,7 @@ http = build_opener(ProxyHandler({}))
 
 def request(method, path, headers=None, body=None):
     req = Request(
-        "http://127.0.0.1:8000" + path, method=method,
+        environ.get("DROM_SMOKE_API", "http://127.0.0.1:8000") + path, method=method,
         headers={"Content-Type": "application/json", **(headers or {})},
         data=None if body is None else json.dumps(body).encode(),
     )
@@ -27,7 +28,7 @@ def request(method, path, headers=None, body=None):
 
 def main():
     status, contract = request("GET", "/openapi.json")
-    assert status == 200 and contract["info"]["version"] == "2.1.0"
+    assert status == 200 and contract["info"]["version"] == "3.0.0"
     assert sum(map(len, contract["paths"].values())) == 36
     status, session = request("POST", "/api/session")
     assert status == 201 and session["token_type"] == "bearer"

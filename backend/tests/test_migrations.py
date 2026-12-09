@@ -14,7 +14,7 @@ def test_clean_database_applies_each_revision(empty_migration_engine):
     engine = empty_migration_engine
     with engine.connect() as conn:
         assert inspect(conn).get_table_names() == []
-    for revision in ("0001_core", "0002_money_contract", "0003_car_gallery", "0004_core_v1", "0005_negotiation_v2", "0006_product_analytics"):
+    for revision in ("0001_core", "0002_money_contract", "0003_car_gallery", "0004_core_v1", "0005_negotiation_v2", "0006_product_analytics", "0007_final_refinement"):
         migrate(engine, command.upgrade, revision)
         with engine.connect() as conn:
             assert conn.scalar(text("SELECT version_num FROM alembic_version")) == revision
@@ -27,7 +27,7 @@ def test_migrated_schema_matches_models(sql_engine):
     from app.schema_v2 import metadata
 
     with sql_engine.connect() as conn:
-        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0006_product_analytics"
+        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0007_final_refinement"
         assert compare_metadata(MigrationContext.configure(conn), metadata) == []
         inspector = inspect(conn)
         for table in ("expenses", "benefits", "notes"):
@@ -90,7 +90,7 @@ def test_upgrade_session_only_legacy(legacy_engine):
                      {"hash": token_hash})
     migrate(legacy_engine, command.upgrade, "head")
     with legacy_engine.connect() as conn:
-        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0006_product_analytics"
+        assert conn.scalar(text("SELECT version_num FROM alembic_version")) == "0007_final_refinement"
         row = conn.execute(text("SELECT token_hash, confirmation_secret FROM sessions")).one()
         assert row.token_hash == token_hash and row.confirmation_secret
     with Session(legacy_engine) as db:

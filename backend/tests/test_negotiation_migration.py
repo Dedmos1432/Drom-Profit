@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command as alembic
 from fastapi.testclient import TestClient
-from sqlalchemy import insert, select, text
+from sqlalchemy import inspect, insert, select, text
 from sqlalchemy.exc import DBAPIError
 
 from app import schema_v1 as v1, store
@@ -58,8 +58,14 @@ def seed_v1(engine):
 
 def rows_for_preservation(engine):
     with engine.connect() as conn:
-        return {table.name: conn.execute(select(table).order_by(*table.primary_key.columns)).all()
-                for table in (v1.sessions, v1.cars, *CHILDREN)}
+        migrated = "work_kind" in {column["name"] for column in inspect(conn).get_columns(v1.parts.name)}
+        result = {}
+        for table in (v1.sessions, v1.cars, *CHILDREN):
+            columns = list(table.c)
+            if table is v1.parts and migrated:
+                columns[columns.index(v1.parts.c.repair_required)] = text("(work_kind = 'repair') IS TRUE")
+            result[table.name] = conn.execute(select(*columns).order_by(*table.primary_key.columns)).all()
+        return result
 
 
 def verify_migrated_cars(engine, ids):

@@ -8,10 +8,12 @@ from core_http_helpers import command, import_car
 from test_core_demo_domain_http import Car
 
 
-VECTORS = json.loads(
-    (Path(__file__).resolve().parents[2] / "shared/fixtures/confirmation-plan-vectors.json")
-    .read_text(encoding="utf-8")
-)
+FIXTURES = Path(__file__).resolve().parents[2] / "shared/fixtures"
+VECTORS = json.loads((FIXTURES / "confirmation-plan-vectors.json").read_text(encoding="utf-8"))
+OVERRIDES = {vector["id"]: vector for vector in json.loads(
+    (FIXTURES / "refinement-vectors.json").read_text(encoding="utf-8")
+)["confirmationOverrides"]}
+VECTORS = [vector | OVERRIDES.get(vector["id"], {}) for vector in VECTORS]
 
 
 def resolve(value, ids):

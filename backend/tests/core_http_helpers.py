@@ -37,4 +37,10 @@ def economic_fixture_v2(detail):
     economy = {name: value for name, value in old.items() if name not in ("bargain", "price_after_bargain")}
     economy.update(purchase_price=purchase, target_purchase_price=target, target_price_gap=purchase - target,
                    is_provisional=old["unpriced_expense_count"] > 0, green_tag_amount=old["benefits_total"])
-    return detail | {"negotiation": negotiation, "economy": economy}
+    return detail | {
+        "negotiation": negotiation, "economy": economy,
+        "body_parts": [part | {"work_kind": "repair" if part["repair_required"] else None}
+                       for part in detail["body_parts"]],
+        "body_summary": detail["body_summary"] | {"replacement_required_count": 0},
+        "defects": [defect | {"requires_remediation": True} for defect in detail["defects"]],
+    }

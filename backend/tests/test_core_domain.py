@@ -36,9 +36,9 @@ def test_partial_import():
 
 @pytest.mark.parametrize("detail", fixture("comparison-six") + [fixture("negative-total")])
 def test_economic_examples(detail):
-    actual = deepcopy(detail)
-    del actual["body_summary"], actual["effective_characteristics"], actual["has_user_records"], actual["economy"]
     expected = economic_fixture_v2(detail)
+    actual = deepcopy(expected)
+    del actual["body_summary"], actual["effective_characteristics"], actual["has_user_records"], actual["economy"]
     refresh(actual, expected["negotiation"]["negotiated_price"])
     assert actual == expected
 
