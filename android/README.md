@@ -1,6 +1,6 @@
 # Дром Профит для Android
 
-Нативный Kotlin/Compose-клиент MVP с [REST API 2.1.0](https://github.com/Dedmos1432/Drom-Profit/blob/83a31142f1beca6ef561c18ddb3dcdc9beebf114/shared/openapi.yaml) и 36 операциями.
+Нативный Kotlin/Compose-клиент MVP с [REST API 3.0.0](https://github.com/Dedmos1432/Drom-Profit/blob/83a31142f1beca6ef561c18ddb3dcdc9beebf114/shared/openapi.yaml) и 36 операциями.
 
 ## Сборка
 
@@ -53,6 +53,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## API
 
+Debug без параметра API запускает автономный Demo. Для сетевой приёмки задайте изолированный endpoint Core с API 3.0.0. До совместного выпуска действующий сервер использует прежний контракт.
+
+Кандидат сохраняет application ID ru.dedmos.dromprofit и использует versionName 1.1, versionCode 2. Согласованный номер конкретного выпуска можно передать через -PdromProfitVersionCode. Перед обновлением проверьте установленный номер и совпадение сертификата.
+
 По умолчанию debug и release используют `https://drom-profit.ru/`. Сетевой режим начинает с серверного списка своей анонимной сессии. Для закрытой приёмки на настроенном телефоне включите профиль `Drom-Profit` в WireGuard. При сетевой ошибке приложение показывает сообщение и сохраняет уже открытое сравнение.
 
 Соберите сетевой debug для локального API на компьютере
@@ -81,7 +85,7 @@ Retrofit создаёт анонимную сессию через POST /api/ses
 
 Старые компоненты сохранены для существующего кода. Активный вход приложения использует новый экран сравнения.
 
-## Проверка R2 с Backend R1
+## Историческая проверка R2 с Backend R1
 
 Проверенный кандидат Backend — `575d4f203efe96d44cbd9a0daf56ffa8f59b4110` из `feature/review-fixes`. Полный аудит активного и исторического сетевого слоя, версии, результаты и закрытый стенд описаны в [отчёте R2](../docs/android-integration-acceptance-r2.md). [Матрица 35 операций](docs/api-operations-r2.md)
 
