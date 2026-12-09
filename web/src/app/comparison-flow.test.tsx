@@ -745,7 +745,29 @@ it.each(badges)('shows server-backed money actions for $id', async (vector) => {
     name.replace(/[\u00a0\u202f]/g, ' ').startsWith(vector.expected.expensesLabel + ' · Расходы ·') });
   const benefit = scope.getByRole('button', { name: (name) =>
     name.replace(/[\u00a0\u202f]/g, ' ').startsWith(vector.expected.benefitsLabel + ' · Преимущества ·') });
-  if (vector.expected.expensesSecondary) expect(expense).toHaveTextContent(vector.expected.expensesSecondary);
+  const disclosure = scope.getByRole('button', { name: 'Итоговая стоимость' });
+  const unknown = vector.economy.unpriced_expense_count;
+  const verifyLabels = () => {
+    const tooltip = 'Расходы без суммы не входят в числовой итог';
+    if (unknown > 0) {
+      expect(scope.getByText('Предварительный итог')).toHaveAttribute('title', tooltip);
+      expect(expense).toHaveAccessibleName(new RegExp(` · ${unknown} расход.* без суммы$`));
+    } else {
+      expect(scope.queryByText('Предварительный итог')).not.toBeInTheDocument();
+      expect(scope.queryByTitle(tooltip)).not.toBeInTheDocument();
+    }
+    if (vector.expected.expensesSecondary) {
+      expect(expense).toHaveTextContent(vector.expected.expensesSecondary);
+    } else {
+      expect(expense).not.toHaveTextContent('не оценено');
+      if (unknown > 0) expect(expense).toHaveAttribute('title', '1 расход без суммы');
+    }
+  };
+  verifyLabels();
+  await userEvent.click(disclosure);
+  expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+  verifyLabels();
+  await userEvent.click(disclosure);
   await userEvent.click(expense);
   expect(open).toHaveBeenLastCalledWith(car, { section: 'expenses' });
   await userEvent.click(benefit);

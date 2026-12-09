@@ -76,6 +76,7 @@ function MoneyActions({ car, open }: { car: Car; open: Open }) {
   const knownExpense = car.expenses.some(({ included, amount }) => included && amount !== null);
   const knownBenefit = car.benefits.some(({ included, amount }) => included && amount !== null);
   const unknown = economy.unpriced_expense_count;
+  const unknownLabel = unknown ? unpricedExpenses(unknown) : undefined;
   const expense = !car.expenses.length ? '+ Расходы'
     : knownExpense ? (economy.red_tag_amount > 0 ? '+' : '') + rubles(economy.red_tag_amount)
     : unknown ? 'Оценить расходы' : 'Расходы';
@@ -84,7 +85,8 @@ function MoneyActions({ car, open }: { car: Car; open: Open }) {
   return (
     <>
       <Action className={styles.expensePill}
-        label={expense + ' · Расходы · ' + carName(car)}
+        label={[expense, 'Расходы', carName(car), unknownLabel].filter(Boolean).join(' · ')}
+        title={knownExpense ? undefined : unknownLabel}
         onClick={() => open(car, { section: 'expenses' })}>
         <span><WrapMoney text={expense} /></span>
         {knownExpense && unknown > 0 && <small>{unknown} не оценено</small>}
@@ -102,11 +104,13 @@ function Action({
   children,
   onClick,
   label,
+  title,
   className = '',
 }: {
   children: ReactNode;
   onClick: () => void;
   label?: string;
+  title?: string;
   className?: string;
 }) {
   return (
@@ -114,6 +118,7 @@ function Action({
       type="button"
       className={`${styles.action} ${className}`}
       aria-label={label}
+      title={title}
       onClick={onClick}
     >
       {children}
@@ -244,11 +249,10 @@ function bodyTags(car: Car) {
   );
 }
 
-function Unpriced({ count }: { count: number }) {
-  if (!count) return null;
+function PreliminaryTotal() {
   return (
     <span className={styles.caption} title="Расходы без суммы не входят в числовой итог">
-      {unpricedExpenses(count)}{' '}
+      Предварительный итог{' '}
       <Info size={12} aria-label="Расходы без суммы не входят в числовой итог" />
     </span>
   );
@@ -609,7 +613,7 @@ export function ComparisonTable({
                       >
                         <WrapMoney text={amount} />
                       </Action>
-                      <Unpriced count={economy.unpriced_expense_count} />
+                      {economy.unpriced_expense_count > 0 && <PreliminaryTotal />}
                     </div>
                     <div className={styles.tagStack}>
                       <MoneyActions car={car} open={open} />
