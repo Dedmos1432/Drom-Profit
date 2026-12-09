@@ -97,7 +97,14 @@ def _read_many(db, sid, car_id=None, *, write=False):
         for row in rows:
             detail = result[row["id"]]
             detail["overrides"].sort(key=lambda entry: s.FIELDS.index(entry["field"]))
-            domain.refresh(detail, row["negotiated_price"])
+            try:
+                domain.validate_estimate_groups(detail["expenses"], detail["benefits"])
+                domain.refresh(detail, row["negotiated_price"])
+            except domain.DomainError as exc:
+                if exc.code != "amount_out_of_range":
+                    raise
+                # A stored total is a server integrity failure. The request did not supply it.
+                raise RuntimeError("Stored estimates exceed the group limit") from exc
     return list(result.values())
 
 

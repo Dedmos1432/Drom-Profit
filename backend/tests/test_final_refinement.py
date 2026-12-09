@@ -356,3 +356,67 @@ def test_update_defect_confirmation_is_bound_to_session_car_and_body(client, hea
     assert (foreign.status_code, foreign.json()["code"]) == (404, "not_found")
     first.change("PUT", first_path, removal, token=token)
     assert first.detail["expenses"] == []
+
+
+@pytest.mark.parametrize(("group", "field", "path", "operation", "record"), [
+    ("accidents", "accident_status", "/accident-status", "putAccidentStatus",
+     {"date_or_period": None, "description": None, "severity": "minor"}),
+    ("defects", "technical_status", "/technical-status", "putTechnicalStatus", DEFECT),
+])
+@pytest.mark.parametrize(("previous", "target"), [("unchecked", "clear"), ("clear", "clear"),
+                                                ("unchecked", "unchecked")])
+def test_status_change_confirms_deleted_records_even_if_status_is_inconsistent(
+        client, headers, sql_engine, group, field, path, operation, record, previous, target):
+    car = Car(client, headers, import_car(client, headers))
+    for _ in range(2):
+        car.change("POST", "/" + group, record, status=201)
+    with sql_engine.begin() as conn:
+        conn.execute(schema_v2.cars.update().where(schema_v2.cars.c.id == car.detail["id"])
+                     .values({field: previous}))
+        if previous == "clear":
+            # Keep the automatic benefit consistent so the only corruption is the extra records.
+            source_key = "accidents_clear" if group == "accidents" else "technical_clear"
+            conn.execute(schema_v2.benefits.insert().values(
+                car_id=car.detail["id"], id=str(uuid4()), title="Synthetic", origin="automatic", source_key=source_key,
+            ))
+    endpoint = "/api/cars/" + car.detail["id"]
+    car.detail = client.get(endpoint, headers=headers).json()
+    before = car.detail
+    request_body = {"status": target}
+    pending = car.request("PUT", path, request_body)
+    assert (pending.status_code, pending.json()["code"]) == (409, "confirmation_required")
+    validate_response(operation, 409, pending.headers, pending.json())
+    plan = pending.json()["confirmation"]
+    assert {item["key"] for item in plan["items"] if item["kind"] in {"accident", "defect"}} == {
+        record["id"] for record in before[group]
+    }
+    assert {item["key"] for item in plan["items"] if item["kind"] == "expense"} == {
+        expense["id"] for expense in before["expenses"]
+    }
+    assert plan["revision"] == before["revision"]
+    assert plan["before_total"] == before["economy"]["comparison_total"]
+    car.assert_saved()
+    saved = car.change("PUT", path, request_body, token=plan["confirmation_token"])
+    assert saved[field] == target and not saved[group] and not saved["expenses"]
+    assert saved["revision"] == before["revision"] + 1
+    assert plan["after_total"] == saved["economy"]["comparison_total"]
+
+
+@pytest.mark.parametrize("table", [schema_v2.expenses, schema_v2.benefits], ids=["expenses", "benefits"])
+def test_corrupt_saved_estimates_are_internal_errors(client, headers, sql_engine, table):
+    car = import_car(client, headers)
+    with sql_engine.begin() as conn:
+        conn.execute(table.insert(), [
+            dict(id=str(uuid4()), car_id=car["id"], title="Synthetic", amount=10**12, origin="manual"),
+            dict(id=str(uuid4()), car_id=car["id"], title="Synthetic", amount=1, origin="manual"),
+        ])
+    for operation, response in [
+        ("listCars", client.get("/api/cars", headers=headers)),
+        ("getCar", client.get("/api/cars/" + car["id"], headers=headers)),
+        ("putTechnicalStatus", command(client, headers, car, "PUT", "/technical-status", {"status": "clear"})),
+    ]:
+        assert (response.status_code, response.json()["code"]) == (500, "internal_error")
+        validate_response(operation, 500, response.headers, response.json())
+    with sql_engine.connect() as conn:
+        assert sorted(conn.scalars(select(table.c.amount)).all()) == [1, 10**12]
+        assert conn.scalar(select(schema_v2.cars.c.revision)) == car["revision"]

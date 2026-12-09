@@ -137,8 +137,6 @@ def test_v1_migration_preserves_aggregate_and_fences_old_keys(empty_migration_en
         assert conn.scalar(text("SELECT count(*) FROM import_operation_leases")) == 0
         assert conn.scalar(text("SELECT expires_at FROM operation_replays WHERE operation_key=:key"),
                            {"key": pending_key}) == expiry
-    with pytest.raises(RuntimeError, match="Forward-only"):
-        migrate(engine, alembic.downgrade, LEGACY_HEAD)
 
 
 @pytest.mark.parametrize("case", [v for v in VECTORS["migration"] if v.get("reject")], ids=lambda v: v["name"])

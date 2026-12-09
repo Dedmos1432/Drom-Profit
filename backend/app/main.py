@@ -63,7 +63,9 @@ def create_app(db_url=None, importer=None) -> FastAPI:
             if expected_head is None:
                 raise RuntimeError("Alembic head is missing")
             with engine.connect() as conn:
-                conn.execute(text("SELECT revision, negotiated_price FROM cars LIMIT 0"))
+                revisions = conn.execute(text("SELECT version_num FROM alembic_version")).scalars().all()
+                if revisions != [expected_head]:
+                    raise RuntimeError("Backend requires the current Alembic head")
             with session_for(engine) as db:
                 store.prune_expired(db)
             return expected_head

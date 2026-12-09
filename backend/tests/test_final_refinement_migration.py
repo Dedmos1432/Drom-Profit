@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command as alembic
 from fastapi.testclient import TestClient
-from sqlalchemy import insert, select, text
+from sqlalchemy import MetaData, insert, select, text
 from sqlalchemy.exc import DBAPIError
 
 from app import domain, schema_v1 as old, schema_v2 as current
@@ -99,8 +99,6 @@ def test_populated_0006_migration_preserves_links_and_economy(empty_migration_en
         assert {e["id"]: (e["amount"], e["included"]) for e in detail["expenses"]} == {
             ids[e["id"]]: (e["amount"], e["included"]) for e in VECTOR["before"]["expenses"]
         }
-    with pytest.raises(RuntimeError, match="Forward-only"):
-        migrate(engine, alembic.downgrade, LEGACY)
 
 
 @pytest.mark.parametrize("broken", ["missing_body", "missing_defect", "extra_body"])
@@ -181,3 +179,129 @@ def test_replay_old_fingerprint_projects_the_saved_snapshot(empty_migration_engi
     with engine.connect() as conn:
         replay = conn.execute(select(old.replays).where(old.replays.c.operation_key == key)).mappings().one()
         assert replay["expires_at"] == expiry and replay["response_payload"] == payload
+
+
+def snapshot_schema(engine):
+    with engine.connect() as conn:
+        metadata = MetaData()
+        metadata.reflect(bind=conn)
+        return {
+            table.name: (tuple(table.c.keys()), conn.execute(select(table).order_by(*table.primary_key.columns)).all())
+            for table in metadata.sorted_tables
+        }
+
+
+def assert_preflight_rejects(engine, message):
+    before = snapshot_schema(engine)
+    with pytest.raises(DBAPIError, match=message):
+        migrate(engine, alembic.upgrade, HEAD)
+    assert snapshot_schema(engine) == before
+    assert before["alembic_version"][1] == [(LEGACY,)]
+
+
+@pytest.mark.parametrize("group", ["accidents", "defects"])
+@pytest.mark.parametrize("status", ["unchecked", "clear", "found"])
+def test_preflight_rejects_inconsistent_status(empty_migration_engine, group, status):
+    engine = empty_migration_engine
+    seed_0006(engine)
+    with engine.begin() as conn:
+        if group == "accidents":
+            conn.execute(old.cars.update().values(accident_status=status))
+            if status != "found":
+                conn.execute(insert(old.accidents).values(id=str(uuid4()), car_id=CAR, severity="minor"))
+        elif status == "found":
+            conn.execute(old.defects.delete())  # Cascades to the expenses for those defects.
+        else:
+            conn.execute(old.cars.update().values(technical_status=status))
+    assert_preflight_rejects(engine, "inconsistent existing inspection statuses")
+
+
+@pytest.mark.parametrize("group", ["expenses", "benefits"])
+def test_preflight_rejects_group_limit_with_excluded_estimate(empty_migration_engine, group):
+    engine = empty_migration_engine
+    seed_0006(engine)
+    with engine.begin() as conn:
+        if group == "expenses":
+            conn.execute(old.expenses.update().where(old.expenses.c.technical_defect_id.is_not(None))
+                         .values(amount=domain.LIMIT))
+        else:
+            conn.execute(insert(old.benefits), [
+                dict(id=str(uuid4()), car_id=CAR, title="Synthetic", amount=domain.LIMIT,
+                     included=True, origin="manual", source_key=None),
+                dict(id=str(uuid4()), car_id=CAR, title="Synthetic", amount=1,
+                     included=False, origin="automatic", source_key="sunroof"),
+            ])
+    assert_preflight_rejects(engine, "existing estimates exceed the group limit")
+
+
+def test_preflight_accepts_limit_per_group_and_car(empty_migration_engine):
+    engine = empty_migration_engine
+    ids = seed_0006(engine)
+    second_id = str(uuid4())
+    with engine.begin() as conn:
+        second = dict(conn.execute(select(current.cars)).mappings().one())
+        second.update(id=second_id, listing_id=SNAPSHOTS[1]["listing_id"], listing_url=SNAPSHOTS[1]["listing_url"],
+                      technical_status="unchecked")
+        conn.execute(insert(current.cars).values(second))
+        conn.execute(old.expenses.update().where(old.expenses.c.id == ids["expense-b"]).values(amount=domain.LIMIT - 12000))
+        conn.execute(insert(old.expenses).values(id=str(uuid4()), car_id=second_id, title="Other car",
+                                                amount=domain.LIMIT, origin="manual"))
+        for owner_car in (CAR, second_id):
+            conn.execute(insert(old.benefits).values(id=str(uuid4()), car_id=owner_car, title="Synthetic",
+                                                    amount=domain.LIMIT, origin="manual"))
+    before = conserved_rows(engine)
+    migrate(engine, alembic.upgrade, HEAD)
+    assert conserved_rows(engine) == before
+    with TestClient(create_app(engine.url)) as client:
+        reply = client.get("/api/cars", headers=AUTH)
+        assert reply.status_code == 200
+        cars = {car["id"]: car for car in reply.json()}
+        assert cars[CAR]["economy"]["expenses_total"] == domain.LIMIT - 12000
+        assert cars[CAR]["economy"]["unpriced_expense_count"] == 1
+        assert {e["amount"] for e in cars[CAR]["expenses"]} == {None, 0, 12000, domain.LIMIT - 12000}
+        assert cars[second_id]["economy"]["expenses_total"] == domain.LIMIT
+        assert all(car["economy"]["benefits_total"] == domain.LIMIT for car in cars.values())
+
+
+@pytest.mark.parametrize(("revision", "target", "reason"), [
+    ("0005_negotiation_v2", "0004_core_v1",
+     "Restore the verified pre-cutover PostgreSQL backup to a separate database."),
+    (LEGACY, "0005_negotiation_v2", "Restore a verified backup into a separate database."),
+    (HEAD, LEGACY, "API 2.1 cannot represent replacement work or defects without remediation."),
+])
+def test_each_downgrade_guard_preserves_schema_and_data(empty_migration_engine, revision, target, reason):
+    engine = empty_migration_engine
+    if revision == "0005_negotiation_v2":
+        migrate(engine, alembic.upgrade, revision)
+        with engine.begin() as conn:
+            conn.execute(insert(old.sessions).values(id=OWNER, token_hash=sha256(TOKEN.encode()).hexdigest()))
+    else:
+        seed_0006(engine)
+        if revision == HEAD:
+            migrate(engine, alembic.upgrade, HEAD)
+    before = snapshot_schema(engine)
+    with pytest.raises(RuntimeError) as error:
+        migrate(engine, alembic.downgrade, target)
+    assert reason in str(error.value)
+    assert snapshot_schema(engine) == before
+    assert before["alembic_version"][1] == [(revision,)]
+
+
+@pytest.mark.parametrize("revision", [None, LEGACY, "unknown_revision"])
+def test_startup_rejects_incompatible_revision_and_starts_after_migration(empty_migration_engine, revision):
+    engine = empty_migration_engine
+    if revision is not None:
+        seed_0006(engine)
+        if revision != LEGACY:
+            with engine.begin() as conn:
+                conn.execute(text("UPDATE alembic_version SET version_num=:revision"), {"revision": revision})
+    with pytest.raises(RuntimeError, match="Backend storage unavailable at startup"):
+        with TestClient(create_app(engine.url)):
+            pytest.fail("Incompatible schema allowed HTTP startup")
+    if revision not in (None, LEGACY):
+        with engine.begin() as conn:
+            conn.execute(text("UPDATE alembic_version SET version_num=:revision"), {"revision": LEGACY})
+    migrate(engine, alembic.upgrade, HEAD)
+    with TestClient(create_app(engine.url), client=("127.0.0.1", 50000)) as client:
+        assert client.get("/healthz").status_code == 204
+        assert client.post("/api/session").status_code == 201

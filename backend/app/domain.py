@@ -157,10 +157,14 @@ def initial_detail(car_id, snapshot, created_at=None):
     return detail
 
 
-def economy(price, negotiated_price, expenses, benefits, *, expense_amount_field="amount"):
+def validate_estimate_groups(expenses, benefits, *, expense_amount_field="amount"):
     for group, field in ((expenses, expense_amount_field), (benefits, "amount")):
         if sum(row["amount"] or 0 for row in group) > LIMIT:
             invalid(field, "out_of_range", "amount_out_of_range" if field == "amount" else "validation_error")
+
+
+def economy(price, negotiated_price, expenses, benefits, *, expense_amount_field="amount"):
+    validate_estimate_groups(expenses, benefits, expense_amount_field=expense_amount_field)
     included_expenses = [row for row in expenses if row["included"]]
     included_benefits = [row for row in benefits if row["included"]]
     costs = sum(row["amount"] or 0 for row in included_expenses)
@@ -364,15 +368,19 @@ def confirmation_items(before, after, operation):
         structured = section in CATEGORIES
         previous = before[section]["status"] if structured else before[STATUS_FIELDS[section]]
         current = after[section]["status"] if structured else after[STATUS_FIELDS[section]]
-        if previous == "unchecked" or (not deleting and current == previous):
+        removed_records = []
+        if not structured:
+            retained = set() if deleting else {row["id"] for row in after[section]}
+            removed_records = [row for row in before[section] if row["id"] not in retained]
+        if not removed_records and (previous == "unchecked" or (not deleting and current == previous)):
             continue
         comment_lost = (
             structured and not deleting
             and before[section]["comment"] is not None and after[section]["comment"] is None
         )
-        if not deleting and current == "found" and not comment_lost:
+        if not deleting and current == "found" and not comment_lost and not removed_records:
             continue
-        required = required or structured or bool(before[section])
+        required = required or structured or bool(removed_records)
         items.append(loss("inspection", section, label))
         if comment_lost:
             items.append(loss("inspection", section + ".comment", "Комментарий к проверке"))
@@ -380,7 +388,7 @@ def confirmation_items(before, after, operation):
             for category in before[section]["categories"]:
                 items.append(loss(section + "_category", category, category))
         else:
-            for row in before[section]:
+            for row in removed_records:
                 kind = "defect" if section == "defects" else "accident"
                 title = row.get("title") or row.get("date_or_period") or row.get("description") or "ДТП"
                 items.append(loss(kind, row["id"], title))
