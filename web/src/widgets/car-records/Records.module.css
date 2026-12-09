@@ -459,45 +459,6 @@
   justify-content: space-between;
   gap: 10px;
 }
-.legend {
-  display: grid;
-  gap: 2px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-}
-.legend li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.bodyGrid .choices {
-  flex-direction: column;
-  gap: 5px;
-}
-.bodyGrid .choices label {
-  position: relative;
-  justify-content: center;
-  min-height: 40px;
-  padding: 8px;
-  border: 1px solid var(--dp-color-semantic-border-divider);
-  border-radius: var(--dp-radius-control);
-  text-align: center;
-}
-.bodyGrid .choices label:has(input:checked) {
-  color: var(--dp-color-semantic-action-selected-text);
-  background: var(--dp-color-semantic-action-selected-surface);
-  border-color: var(--dp-color-semantic-action-primary);
-}
-.bodyGrid .choices label:has(input:focus-visible) {
-  outline: 2px solid var(--dp-color-semantic-action-focus);
-  outline-offset: 2px;
-}
-.bodyGrid .choices input {
-  position: absolute;
-  opacity: 0;
-}
 .bodyMetrics {
   display: flex;
   flex-wrap: wrap;
@@ -513,12 +474,15 @@
   font-size: 24px;
 }
 .paintedMetric {
-  color: var(--dp-color-semantic-status-warning-text);
+  color: #2469b5;
 }
 .replacedMetric {
-  color: var(--dp-color-semantic-status-info-text);
+  color: #7448af;
 }
 .repairMetric {
+  color: #8d420b;
+}
+.replacementMetric {
   color: var(--dp-color-semantic-status-error-text);
 }
 
@@ -627,3 +591,26 @@
     block-size: auto;
   }
 }
+
+.bodyChoices {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.bodyChoiceHint {
+  margin: 0 0 4px;
+  color: var(--dp-color-semantic-text-secondary);
+  font-size: 13px;
+}
+.severityTag {
+  display: inline-flex;
+  width: fit-content;
+  padding: 2px 6px;
+  margin-top: 4px;
+  border-radius: 6px;
+  background: #f1f3f5;
+  font-size: 12px;
+}
+.severityTag[data-severity='critical'] { color: #a11d2a; background: #ffebed; }
+.severityTag:is([data-severity='minor'], [data-severity='moderate']) { color: #83470b; background: #fff3d4; }

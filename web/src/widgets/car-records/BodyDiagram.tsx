@@ -3,7 +3,7 @@ import type { KeyboardEvent, MouseEvent } from 'react';
 import full from '../../../../assets/body/Body-Full.svg?raw';
 import mini from '../../../../assets/body/Body-Mini-Camry.svg?raw';
 import type { Part } from '@/entities/comparison/contract';
-import { bodyStatus, formatNumber, partNames } from '@/entities/comparison/presentation';
+import { bodyStateLabels, formatNumber, partNames } from '@/entities/comparison/presentation';
 import styles from './BodyDiagram.module.css';
 
 type PartId = Part['part_id'];
@@ -102,7 +102,12 @@ function update(
   selected: PartId | undefined,
   interactive: boolean,
   compact: boolean,
+  prefix: string,
 ) {
+  svg.querySelector('[data-state-fills]')?.remove();
+  const fills = svg.ownerDocument.createElementNS(svg.namespaceURI, 'defs');
+  fills.setAttribute('data-state-fills', '');
+  svg.prepend(fills);
   svg.querySelector('[data-paint-labels]')?.remove();
   const labels = svg.ownerDocument.createElementNS(svg.namespaceURI, 'g');
   labels.setAttribute('data-paint-labels', '');
@@ -115,8 +120,28 @@ function update(
   for (const part of parts) {
     const group = svg.querySelector(`[data-part-id="${part.part_id}"]`);
     if (!group) continue;
-    const color = part.repair_required ? 'repair' : part.status;
+    const work = part.work_kind;
+    const historical = part.status === 'painted' || part.status === 'replaced';
+    const color = work && !historical ? work : part.status;
     group.setAttribute('data-state', color);
+    group.removeAttribute('data-state-pair');
+    (group as SVGGElement).style.removeProperty('--body-pair-fill');
+    if (work && historical) {
+      const gradient = svg.ownerDocument.createElementNS(svg.namespaceURI, 'linearGradient');
+      const id = prefix + '-state-' + part.part_id;
+      gradient.setAttribute('id', id);
+      gradient.setAttribute('x2', '0%');
+      gradient.setAttribute('y2', '100%');
+      for (const [offset, state] of [['0%', color], ['50%', color], ['50%', work], ['100%', work]]) {
+        const stop = svg.ownerDocument.createElementNS(svg.namespaceURI, 'stop');
+        stop.setAttribute('offset', offset!);
+        stop.setAttribute('stop-color', 'var(--body-' + state + ')');
+        gradient.append(stop);
+      }
+      fills.append(gradient);
+      group.setAttribute('data-state-pair', work);
+      (group as SVGGElement).style.setProperty('--body-pair-fill', 'url(#' + id + ')');
+    }
     group.setAttribute('data-selected', String(part.part_id === selected));
     if (interactive) {
       const outline = group.querySelector('path[stroke]:not([data-part-feedback])');
@@ -132,8 +157,8 @@ function update(
         'aria-label',
         partNames[part.part_id] +
           ', ' +
-          bodyStatus[part.status] +
-          (part.repair_required ? ', требуется ремонт' : '') +
+          bodyStateLabels[color] +
+          (work && historical ? ', ' + bodyStateLabels[work] : '') +
           coat,
       );
       if (part.paint_thickness_um !== null && !compact) {
@@ -160,8 +185,8 @@ export function BodyDiagram({
   const content = useMemo(() => ({ __html: markup('body' + id, compact) }), [id, compact]);
   useLayoutEffect(() => {
     const svg = diagram.current?.firstElementChild;
-    if (svg) update(svg, parts, selected, interactive, compact);
-  }, [parts, selected, interactive, compact, content]);
+    if (svg) update(svg, parts, selected, interactive, compact, 'body' + id);
+  }, [parts, selected, interactive, compact, content, id]);
 
   function select(event: MouseEvent<HTMLSpanElement> | KeyboardEvent<HTMLSpanElement>) {
     if ('key' in event && event.key !== 'Enter' && event.key !== ' ') return;

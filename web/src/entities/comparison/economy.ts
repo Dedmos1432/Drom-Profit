@@ -6,18 +6,18 @@ export function unpricedExpenses(count: number) {
 }
 
 export function targetLabel(provisional: boolean) {
-  return provisional ? 'Предварительная целевая стоимость' : 'Целевая стоимость';
+  return provisional ? 'Предварительный ориентир для торга' : 'Ориентир для торга';
 }
 
 export function offerAssessment(car: Car) {
   const { target_purchase_price: target, target_price_gap: gap } = car.economy;
-  if (target <= 0) return { gap: null, direction: 'Нет положительной целевой стоимости' };
+  if (target <= 0) return { gap: null, direction: 'Нет положительного ориентира для торга' };
   const direction =
     gap > 0
-      ? 'выше целевой стоимости'
+      ? 'выше ориентира для торга'
       : gap < 0
-        ? 'ниже целевой стоимости'
-        : 'совпадает с целевой стоимостью';
+        ? 'ниже ориентира для торга'
+        : 'совпадает с ориентиром для торга';
   return {
     gap,
     direction:

@@ -56,6 +56,15 @@ export const partNames: Record<Part['part_id'], string> = {
   'front-left-door': 'Передняя левая дверь',
 };
 
+export const bodyStateLabels = {
+  unchecked: 'Не проверено',
+  original: 'Без замечаний',
+  repair: 'Требуется ремонт / покраска',
+  replace: 'Требуется замена',
+  painted: 'Окрашена',
+  replaced: 'Заменена',
+} as const;
+
 export const bodyStatus = {
   unchecked: 'Не проверено',
   original: 'Без окраски и замены',

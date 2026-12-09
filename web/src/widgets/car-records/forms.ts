@@ -1,6 +1,6 @@
-import type { Car, Command, Part, Status } from '@/entities/comparison/contract';
+import type { Car, Command, Part } from '@/entities/comparison/contract';
 import {
-  bodyStatus,
+  bodyStateLabels,
   characteristic,
   fieldNames,
   legalLabels,
@@ -8,7 +8,7 @@ import {
 } from '@/entities/comparison/presentation';
 import type { Entry } from '@/entities/comparison/presentation';
 import {
-  bodyStatuses,
+  workKinds,
   checks,
   inputs,
   isField,
@@ -24,7 +24,7 @@ export type Draft = Record<string, string | boolean>;
 export type Control = {
   name: string;
   label: string;
-  kind?: 'text' | 'textarea' | 'number' | 'decimal' | 'checkbox' | 'radio' | 'select';
+  kind?: 'text' | 'textarea' | 'number' | 'decimal' | 'checkbox' | 'radio' | 'select' | 'body-states';
   options?: readonly (readonly [string, string, boolean?])[];
   placeholder?: string;
   maxLength?: number;
@@ -76,7 +76,7 @@ function decimal(value: string) {
 }
 
 export const statusLabels = {
-  accidents: { unchecked: 'Не проверено', clear: 'Не обнаружены', found: 'Обнаружены ДТП' },
+  accidents: { unchecked: 'Не проверено', clear: 'Не обнаружено', found: 'Обнаружены ДТП' },
   technical: { unchecked: 'Не проверено', clear: 'Без замечаний', found: 'Обнаружены недостатки' },
   legal: { unchecked: 'Не проверено', clear: 'Риски не обнаружены', found: 'Обнаружены риски' },
   usage: {
@@ -207,24 +207,26 @@ export function formFor(car: Car, target: Entry): FormSpec | undefined {
   if (section === 'body') {
     const saved = car.body_parts.find((part) => part.part_id === item);
     if (!saved) return;
+    const savedAmount = amountText(car.expenses.find((expense) => expense.body_part_id === item)?.amount);
     return {
       title: 'Выбранная деталь',
       defaults: {
         status: saved.status,
-        repair_required: saved.repair_required,
+        work_kind: saved.work_kind ?? '',
+        amount: savedAmount,
         paint_thickness_um: amountText(saved.paint_thickness_um),
         comment: saved.comment ?? '',
       },
       requiresChange: true,
       controls: (draft) => [
-        field('status', 'Состояние детали', {
-          kind: 'radio',
-          options: bodyStatuses.map((status) => [status, bodyStatus[status]]),
+        field('status', 'Можно выбрать несколько состояний', {
+          kind: 'body-states',
+          options: Object.entries(bodyStateLabels),
         }),
         ...(draft.status === 'unchecked'
           ? []
           : [
-              field('repair_required', 'Требуется ремонт', { kind: 'checkbox' }),
+              ...(draft.work_kind ? [field('amount', 'Предполагаемая стоимость работ, ₽ (необязательно)', { kind: 'number' })] : []),
               field('paint_thickness_um', 'Толщина ЛКП, мкм (необязательно)', { kind: 'decimal' }),
               comment,
             ]),
@@ -232,13 +234,15 @@ export function formFor(car: Car, target: Entry): FormSpec | undefined {
       command: (draft) => {
         const reset = draft.status === 'unchecked';
         const paint = text(draft.paint_thickness_um);
+        const work_kind = reset || !draft.work_kind ? null : z.enum(workKinds).parse(draft.work_kind);
         return {
           route: '/api/cars/{car_id}/body/{part_id}',
           method: 'put',
           params: { ...params, part_id: item },
           body: inputs.body.parse({
             status: draft.status,
-            repair_required: !reset && !!draft.repair_required,
+            work_kind,
+            ...(work_kind && text(draft.amount) !== savedAmount ? { estimated_work_amount: amount(draft) } : {}),
             paint_thickness_um: reset || !paint ? null : decimal(paint),
             comment: reset ? null : optional(draft.comment),
           }),
@@ -304,35 +308,11 @@ export function formFor(car: Car, target: Entry): FormSpec | undefined {
 
   if (section === 'accidents' || section === 'technical') {
     const accident = section === 'accidents';
-    if (item === 'status') {
-      const list = accident ? car.accidents : car.defects;
-      return {
-        title: 'Результат проверки',
-        requiresChange: true,
-        defaults: { status: accident ? car.accident_status : car.technical_status },
-        controls: () => [
-          field('status', 'Статус проверки', {
-            kind: 'radio',
-            options: checks.map((status) => [
-              status,
-              statusLabels[section][status],
-              status === 'found' && !list.length,
-            ]),
-          }),
-        ],
-        command: (draft) => ({
-          route: accident
-            ? '/api/cars/{car_id}/accident-status'
-            : '/api/cars/{car_id}/technical-status',
-          method: 'put',
-          params,
-          body: inputs.status.parse({ status: draft.status as Status }),
-        }),
-      };
-    }
+    if (item === 'status') return;
     const a = car.accidents.find((record) => record.id === item);
     const d = car.defects.find((record) => record.id === item);
     if (!add && !(accident ? a : d)) return;
+    const savedAmount = amountText(car.expenses.find((expense) => expense.technical_defect_id === item)?.amount);
     return {
       title: modifying + (accident ? ' ДТП' : ' недостатка'),
       defaults: accident
@@ -341,8 +321,9 @@ export function formFor(car: Car, target: Entry): FormSpec | undefined {
             comment: a?.description ?? '',
             severity: a?.severity ?? 'unknown',
           }
-        : { title: d?.title ?? '', comment: d?.comment ?? '', severity: d?.severity ?? 'unknown' },
-      controls: () => [
+        : { title: d?.title ?? '', comment: d?.comment ?? '', severity: d?.severity ?? 'unknown',
+            requires_remediation: d?.requires_remediation ?? false, amount: savedAmount },
+      controls: (draft) => [
         accident
           ? field('period', 'Дата или период (необязательно)', { maxLength: 200 })
           : field('title', 'Название недостатка', { maxLength: 200 }),
@@ -356,6 +337,8 @@ export function formFor(car: Car, target: Entry): FormSpec | undefined {
           kind: 'select',
           options: severities.map((severity) => [severity, severityLabels[severity]]),
         }),
+        ...(!accident ? [field('requires_remediation', 'Требуется устранение недостатка', { kind: 'checkbox' })] : []),
+        ...(!accident && draft.requires_remediation ? [field('amount', 'Предполагаемая стоимость устранения, ₽ (необязательно)', { kind: 'number' })] : []),
       ],
       command: (draft) => {
         if (accident) {
@@ -369,6 +352,8 @@ export function formFor(car: Car, target: Entry): FormSpec | undefined {
             : { route: '/api/cars/{car_id}/accidents/{item_id}', method: 'put', params: id, body };
         }
         const body = inputs.defects.parse({
+          requires_remediation: !!draft.requires_remediation,
+          ...(draft.requires_remediation && text(draft.amount) !== savedAmount ? { estimated_work_amount: amount(draft) } : {}),
           title: text(draft.title),
           comment: optional(draft.comment),
           severity: draft.severity,

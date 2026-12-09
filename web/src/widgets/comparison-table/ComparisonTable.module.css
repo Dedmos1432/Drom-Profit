@@ -337,17 +337,53 @@
 }
 .tagStack {
   display: grid;
-  grid-template-rows: minmax(25px, auto) auto;
-  justify-items: start;
+  justify-items: end;
   gap: 4px;
-  max-width: 106px;
+  max-width: 110px;
 }
-.greenAmount {
-  grid-row: 2;
+.tagStack :is(.expensePill, .benefitPill) {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 25px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  text-align: center;
+  line-height: 15px;
+  font-size: 13px;
+  font-weight: 500;
 }
-.tagStack .badge {
-  white-space: normal;
-  overflow-wrap: anywhere;
+.tagStack .expensePill {
+  background: #ffebed;
+  color: #a11d2a;
+}
+.tagStack .benefitPill {
+  background: #eafddd;
+  color: #266245;
+  font-size: 11.5px;
+  padding-inline: 6px;
+}
+.tagStack small {
+  font-size: 11px;
+}
+.recordsButton[data-records='true'] {
+  background: #d4e9fc;
+  color: #124478;
+}
+.recordsButton[data-records='true']:hover {
+  background: var(--dp-color-semantic-action-secondary-hover);
+}
+.reportButton {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.reportButton:hover {
+  background: var(--dp-color-semantic-action-secondary-hover);
 }
 .economicValue {
   display: grid;
@@ -421,4 +457,13 @@
 .demoOrigin {
   font-size: var(--dp-typography-size-caption);
   font-weight: var(--dp-typography-weight-regular);
+}
+
+.painted {
+  color: #124478;
+  background: #e2effa;
+}
+.replaced {
+  color: #69419f;
+  background: #f0e9fa;
 }
