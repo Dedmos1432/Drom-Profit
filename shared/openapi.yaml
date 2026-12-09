@@ -1,11 +1,13 @@
 openapi: 3.0.3
 info:
   title: Drom Profit — целевой API обновлённого MVP
-  version: 2.1.0
+  version: 3.0.0
   description: >-
-    Совместимое расширение API 2.0.0 для продуктовой телеметрии.
-    Ответ GET /api/cars передаёт X-Product-Analytics (on или off).
-    Клиенты указывают X-Client-Platform (web или android) для классификации серверных действий.
+    Целевой контракт финальных доработок MVP. CarDetail расширяет модели кузова
+    и технических недостатков. Формат ответа меняется для строгих декодеров.
+    Порядок перехода определён в технической спецификации.
+    GET /api/cars передаёт X-Product-Analytics (on или off).
+    X-Client-Platform (web или android) классифицирует серверные действия.
 servers:
 - url: /
 security:
@@ -1121,6 +1123,11 @@ paths:
     put:
       operationId: putAccidentStatus
       summary: Изменить статус ДТП
+      description: >-
+        Для ДТП unchecked и clear сохраняются напрямую при отсутствии потерь,
+        требующих подтверждения. Смена статуса с удалением записей или потерей
+        учитываемого преимущества с положительной суммой требует подтверждения.
+        found требует сохранённую запись. Первую запись создают через POST.
       tags:
       - Records
       responses:
@@ -1210,6 +1217,11 @@ paths:
     put:
       operationId: putTechnicalStatus
       summary: Изменить статус техсостояния
+      description: >-
+        Для технического состояния unchecked и clear сохраняются напрямую при отсутствии потерь,
+        требующих подтверждения. Смена статуса с удалением записей или потерей
+        учитываемого преимущества с положительной суммой требует подтверждения.
+        found требует сохранённую запись. Первую запись создают через POST.
       tags:
       - Records
       responses:
@@ -1299,6 +1311,10 @@ paths:
     post:
       operationId: createAccident
       summary: Создать запись accidents
+      description: >-
+        Первая запись (ДТП) сохраняется вместе со статусом found.
+        При потере учитываемого преимущества с положительной суммой требуется
+        существующий серверный план подтверждения.
       tags:
       - Records
       responses:
@@ -1555,6 +1571,10 @@ paths:
     post:
       operationId: createDefect
       summary: Создать запись defects
+      description: >-
+        Первая запись (недостаток) сохраняется вместе со статусом found.
+        При потере учитываемого преимущества с положительной суммой требуется
+        существующий серверный план подтверждения.
       tags:
       - Records
       responses:
@@ -1643,7 +1663,10 @@ paths:
   /api/cars/{car_id}/defects/{item_id}:
     put:
       operationId: updateDefect
-      summary: Изменить запись defects
+      summary: Изменить технический недостаток
+      description: >-
+        При отключении requires_remediation связанный расход удаляется. Удаление
+        оценённого расхода, включая 0 ₽ и исключённую оценку, требует подтверждения.
       tags:
       - Records
       responses:
@@ -1686,7 +1709,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorNotFound'
         '409':
-          description: idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict
+          description: idempotency_conflict | operation_in_progress | replay_invalidated | revision_conflict | confirmation_required
           headers:
             Cache-Control:
               $ref: '#/components/headers/NoStore'
@@ -1698,6 +1721,7 @@ paths:
                 - $ref: '#/components/schemas/ErrorOperationInProgress'
                 - $ref: '#/components/schemas/ErrorReplayInvalidated'
                 - $ref: '#/components/schemas/ErrorRevisionConflict'
+                - $ref: '#/components/schemas/ErrorConfirmationRequired'
         '422':
           description: validation_error
           headers:
@@ -1721,6 +1745,7 @@ paths:
       - $ref: '#/components/parameters/ItemId'
       - $ref: '#/components/parameters/OperationKey'
       - $ref: '#/components/parameters/Revision'
+      - $ref: '#/components/parameters/Confirm'
       requestBody:
         required: true
         content:
@@ -2067,6 +2092,11 @@ paths:
     put:
       operationId: putBodyPart
       summary: Сохранить или сбросить деталь
+      description: >-
+        Состояние, связанные работы и оценка изменяются одной командой.
+        При смене вида работ сохраняется идентичность расхода.
+        Сброс детали или снятие работ с потерей оценённого расхода требует
+        подтверждения через X-Confirmation-Token.
       tags:
       - Records
       responses:
@@ -3822,6 +3852,23 @@ components:
           - moderate
           - critical
           - unknown
+        requires_remediation:
+          type: boolean
+          description: >-
+            Для новых клиентов передаётся явно. Если поле отсутствует, при
+            создании действует прежнее правило true, при изменении сохраняется
+            текущий признак. false снимает необходимость работ.
+        estimated_work_amount:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+          nullable: true
+          description: >-
+            Только для команды. Отсутствие сохраняет текущую оценку при изменении
+            существующей связи. Новый расход тогда без оценки. null очищает оценку.
+            0 и положительные целые устанавливают оценку в ₽ и требуют связанного
+            расхода. Источник значения в ответе — expenses[].amount.
       required:
       - title
       - severity
@@ -3849,11 +3896,15 @@ components:
           - moderate
           - critical
           - unknown
+        requires_remediation:
+          type: boolean
+          description: Для недостатка с этим признаком сервер поддерживает один связанный расход.
       required:
       - id
       - title
       - comment
       - severity
+      - requires_remediation
     BodyPartInput:
       type: object
       additionalProperties: false
@@ -3865,8 +3916,36 @@ components:
           - original
           - painted
           - replaced
+        work_kind:
+          type: string
+          enum:
+          - repair
+          - replace
+          - null
+          nullable: true
+          description: >-
+            Вид работ независим от исторического status. null снимает работы.
+            Новые клиенты явно отправляют work_kind, в том числе null.
         repair_required:
           type: boolean
+          deprecated: true
+          description: >-
+            Прежний формат команды. При отсутствии work_kind true сохраняет
+            существующий replace либо выбирает repair. false снимает repair
+            или сбрасывает unchecked; для существующего replace в проверенной
+            детали требуется явный work_kind. Если оба поля переданы,
+            repair_required должен совпадать с (work_kind != null).
+        estimated_work_amount:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000000
+          nullable: true
+          description: >-
+            Только для команды. Отсутствие сохраняет текущую оценку при изменении
+            существующей связи. Новый расход тогда без оценки. null очищает оценку.
+            0 и положительные целые устанавливают оценку в ₽ и требуют связанного
+            расхода. Источник значения в ответе — expenses[].amount.
         paint_thickness_um:
           type: number
           minimum: 0
@@ -3878,11 +3957,18 @@ components:
           minLength: 1
           maxLength: 4000
           nullable: true
+      anyOf:
+      - required: [work_kind]
+      - required: [repair_required]
       required:
       - status
-      - repair_required
       - paint_thickness_um
-      description: unchecked требует false/null/null; сервер очищает все поля при корректном reset payload.
+      description: >-
+        Передать work_kind или прежний repair_required. unchecked допускает
+        только отсутствие работ, null ЛКП, отсутствие или null комментария и
+        отсутствие или null оценки. Корректная команда очищает деталь.
+        При checked состояние original означает отсутствие окраски и замены.
+        painted и replaced могут сочетаться с одним видом необходимых работ.
     BodyPart:
       type: object
       additionalProperties: false
@@ -3910,8 +3996,18 @@ components:
           - original
           - painted
           - replaced
+        work_kind:
+          type: string
+          enum:
+          - repair
+          - replace
+          - null
+          nullable: true
+          description: Необходимые работы. Для unchecked всегда null.
         repair_required:
           type: boolean
+          deprecated: true
+          description: Прежний признак. true для любого назначенного вида работ.
         paint_thickness_um:
           type: number
           minimum: 0
@@ -3927,6 +4023,7 @@ components:
       - part_id
       - status
       - repair_required
+      - work_kind
       - paint_thickness_um
       - comment
     BodySummary:
@@ -3958,6 +4055,13 @@ components:
           format: int32
           minimum: 0
           maximum: 13
+          description: Детали с work_kind repair, включая ранее окрашенные или заменённые.
+        replacement_required_count:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 13
+          description: Детали с work_kind replace. replaced_count учитывает историю.
         all_clear:
           type: boolean
       required:
@@ -3966,6 +4070,7 @@ components:
       - painted_count
       - replaced_count
       - repair_count
+      - replacement_required_count
       - all_clear
     ManualExpenseInput:
       type: object

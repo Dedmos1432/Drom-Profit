@@ -1,6 +1,6 @@
 # Дром Профит для Android
 
-Нативный Kotlin/Compose-клиент MVP с [REST API 2.1.0](../shared/openapi.yaml) и 36 операциями.
+Нативный Kotlin/Compose-клиент MVP с [REST API 2.1.0](https://github.com/Dedmos1432/Drom-Profit/blob/83a31142f1beca6ef561c18ddb3dcdc9beebf114/shared/openapi.yaml) и 36 операциями.
 
 ## Сборка
 
