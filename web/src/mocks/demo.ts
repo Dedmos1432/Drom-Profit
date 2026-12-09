@@ -30,11 +30,26 @@ const profiles: Record<string, { report?: string; note?: Schema['Note'] }> = {
 };
 
 // Shared 1.0 examples still supply the non-economic records for the demo.
-type CarRecords = Omit<Car, 'negotiation' | 'economy'>;
+type CarRecords = Omit<Car, 'negotiation' | 'economy' | 'body_parts' | 'body_summary' | 'defects'> & {
+  body_parts: (Omit<Schema['BodyPart'], 'work_kind'> & { work_kind?: Schema['BodyPart']['work_kind'] })[];
+  body_summary: Omit<Schema['BodySummary'], 'replacement_required_count'> & { replacement_required_count?: number };
+  defects: (Omit<Schema['Defect'], 'requires_remediation'> & { requires_remediation?: boolean })[];
+};
+
+export function upgradeDemoRecords(records: CarRecords) {
+  return {
+    ...records,
+    body_parts: records.body_parts.map((part) => ({
+      ...part, work_kind: part.work_kind === undefined ? (part.repair_required ? 'repair' : null) : part.work_kind,
+    })),
+    body_summary: { replacement_required_count: 0, ...records.body_summary },
+    defects: records.defects.map((defect) => ({ ...defect, requires_remediation: defect.requires_remediation ?? true })),
+  };
+}
 
 function createDemoCar(records: CarRecords, price: number | null = null): Car {
   const data = {
-    ...structuredClone(records),
+    ...upgradeDemoRecords(structuredClone(records)),
     negotiation: { negotiated_price: price, seller_discount: null },
   };
   return { ...data, economy: mockEconomy(data) };

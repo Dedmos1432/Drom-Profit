@@ -8,7 +8,7 @@ import type { Car, Command, Confirmation, Schema } from '@/entities/comparison/c
 import { inputs, isField, overrideInput } from '@/entities/comparison/validation';
 import { losses, partNames, project } from './aggregate';
 import { change } from './commands';
-import { cleanDemoCar, demoCars, demoSnapshots } from './demo';
+import { cleanDemoCar, demoCars, demoSnapshots, upgradeDemoRecords } from './demo';
 
 const aliases: Record<string, string> = demoAliases;
 const replayMs = 24 * 60 * 60 * 1000;
@@ -169,8 +169,15 @@ export function mvpHandlers(
   const prefix = 'drom-profit.mock.2.0.' + config.scenario + '.';
   const pending = new Map<string, string>();
   const retriedLists = new Set<string>();
-  const load = (token: string): Store | null =>
-    JSON.parse(storage.getItem(prefix + token) ?? 'null') as Store | null;
+  const load = (token: string): Store | null => {
+    const data = JSON.parse(storage.getItem(prefix + token) ?? 'null') as Store | null;
+    if (!data) return null;
+    data.cars = data.cars.map((car) => ({ ...car, ...upgradeDemoRecords(car) }));
+    for (const replay of Object.values(data.replay)) {
+      if (replay.result) replay.result = { ...replay.result, ...upgradeDemoRecords(replay.result) };
+    }
+    return data;
+  };
   const save = (token: string, data: Store) =>
     storage.setItem(prefix + token, JSON.stringify(data));
   return [
@@ -382,8 +389,8 @@ export function mvpHandlers(
         const code = change(next, cmd);
         if (code === 'not_found') return failure(code);
         if (code && section === 'negotiation') return invalid('negotiated_price');
-        if (code) return invalid('status', 'incompatible_state');
-        if (!project(next)) return invalid('amount', 'out_of_range', 'amount_out_of_range');
+        if (code) return invalid(code === 'validation_error' ? 'status' : code, 'incompatible_state');
+        if (!project(next, cmd)) return invalid('amount', 'out_of_range', 'amount_out_of_range');
       }
 
       const items = losses(current, next, section);
