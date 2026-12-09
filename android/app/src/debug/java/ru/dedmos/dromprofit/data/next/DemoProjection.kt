@@ -26,18 +26,43 @@ internal fun JsonObject.objects(key: String): List<JsonObject> = getAsJsonArray(
 internal fun jsonObject(value: Any?): JsonObject = JsonParser.parseString(NextJson.encode(value)).asJsonObject
 internal fun newPosition(fields: Map<String, Any?>): JsonObject = jsonObject(fields + ("id" to UUID.randomUUID().toString()))
 
-/** Debug-only projection of the same persisted fixtures and rules used by the Web MSW. */
-internal fun projectDemo(car: JsonObject) {
+internal fun upgradeDemoResponse(car: JsonObject): Boolean {
+    var changed = false
+    for (part in car.objects("body_parts")) {
+        if (!part.has("work_kind")) {
+            part.addProperty("work_kind", "repair".takeIf { part.flag("repair_required") })
+            changed = true
+        }
+    }
+    for (defect in car.objects("defects")) {
+        if (!defect.has("requires_remediation")) {
+            defect.addProperty("requires_remediation", true)
+            changed = true
+        }
+    }
+    val summary = car.getAsJsonObject("body_summary")
+    if (!summary.has("replacement_required_count")) {
+        summary.addProperty("replacement_required_count", 0)
+        changed = true
+    }
+    return changed
+}
+
+/** Debug projection keeps autonomous data independent of the network contract adapter. */
+internal fun projectDemo(car: JsonObject, estimate: DemoWorkEstimate? = null) {
+    upgradeDemoResponse(car)
     val listing = car.getAsJsonObject("listing")
     val characteristics = listing.getAsJsonObject("characteristics").deepCopy()
     car.objects("overrides").forEach { characteristics.add(it.text("field"), it.get("value")) }
     car.add("effective_characteristics", characteristics)
     val parts = car.objects("body_parts")
-    val normal = parts.count { it.text("status") == "original" && !it.flag("repair_required") }
+    val normal = parts.count { it.text("status") == "original" && it.text("work_kind") == null }
     val summary = mapOf(
         "all_clear" to (normal == 13), "checked_count" to parts.count { it.text("status") != "unchecked" },
         "normal_count" to normal, "painted_count" to parts.count { it.text("status") == "painted" },
-        "replaced_count" to parts.count { it.text("status") == "replaced" }, "repair_count" to parts.count { it.flag("repair_required") },
+        "replaced_count" to parts.count { it.text("status") == "replaced" },
+        "repair_count" to parts.count { it.text("work_kind") == "repair" },
+        "replacement_required_count" to parts.count { it.text("work_kind") == "replace" },
     )
     car.add("body_summary", jsonObject(summary))
     val beforeExpenses = car.objects("expenses")
@@ -47,15 +72,19 @@ internal fun projectDemo(car: JsonObject) {
         val saved = beforeExpenses.firstOrNull { it.text("origin") == origin && it.text(key) == sourceId }
         expenses += jsonObject(mapOf(
             "id" to (saved?.text("id") ?: UUID.randomUUID().toString()), "title" to title,
-            "amount" to saved?.get("amount"), "included" to (saved?.flag("included") ?: true),
+            "amount" to (estimate?.takeIf { it.sourceKey == key && it.sourceId == sourceId }?.amount ?: saved?.get("amount")),
+            "included" to (saved?.flag("included") ?: true),
             "origin" to origin, "technical_defect_id" to sourceId.takeIf { key == "technical_defect_id" },
             "body_part_id" to sourceId.takeIf { key == "body_part_id" }, "source_comment" to comment,
         ))
     }
-    car.objects("defects").forEach { expense("technical_defect", requireNotNull(it.text("id")), requireNotNull(it.text("title")), it.text("comment")) }
-    parts.filter { it.flag("repair_required") }.forEach {
+    car.objects("defects").filter { it.flag("requires_remediation") }.forEach {
+        expense("technical_defect", requireNotNull(it.text("id")), requireNotNull(it.text("title")), it.text("comment"))
+    }
+    parts.filter { it.text("work_kind") != null }.forEach {
         val id = requireNotNull(it.text("part_id"))
-        expense("body_repair", id, "Ремонт: ${nextPartNames[id]}", it.text("comment"))
+        val work = if (it.text("work_kind") == "replace") "Замена" else "Ремонт"
+        expense("body_repair", id, "$work: ${nextPartNames[id]}", it.text("comment"))
     }
     val beforeBenefits = car.objects("benefits")
     val benefits = beforeBenefits.filter { it.text("origin") == "manual" }.toMutableList()

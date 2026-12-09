@@ -36,6 +36,16 @@ internal fun formSpec(car: CarDetail, section: String, item: String): RecordForm
         return value.toLongOrNull()?.takeIf { it <= 1_000_000_000_000L }
             ?: throw IllegalArgumentException("Сумма превышает допустимый предел.")
     }
+    fun changedWorkAmount(draft: Map<String, String>, enabled: Boolean, savedAmount: Long?): Map<String, Long?> {
+        if (!enabled) return emptyMap()
+        val requested = money(draft)
+        val previous = if (draft.containsKey("original_amount")) draft["original_amount"]?.toLongOrNull() else savedAmount
+        return if (requested == previous) emptyMap() else mapOf("estimated_work_amount" to requested)
+    }
+    fun workAmountDefaults(amount: Long?): Map<String, String> {
+        val text = amount?.toString().orEmpty()
+        return mapOf("amount" to text, "original_amount" to text)
+    }
     fun decimal(value: String, max: Double, allowZero: Boolean = true): Double {
         require(Regex("\\d+(?:[.,]\\d{1,3})?").matches(value.trim())) { "Укажите число с точностью до трёх знаков." }
         return value.replace(',', '.').toDouble().also {
@@ -75,16 +85,34 @@ internal fun formSpec(car: CarDetail, section: String, item: String): RecordForm
     }
     if (section == "body") {
         val saved = car.bodyParts.find { it.text("part_id") == item } ?: return null
-        return RecordFormSpec(bodyPartNames[item] ?: item,
-            values(saved, "status", "repair_required", "paint_thickness_um", "comment"),
-            { draft -> listOf(RecordControl("status", "Состояние детали", "select", bodyStatusNames)) +
-                if (draft["status"] == "unchecked") emptyList() else listOf(RecordControl("repair_required", "Требуется ремонт", "checkbox"), RecordControl("paint_thickness_um", "Толщина ЛКП, мкм (необязательно)", "decimal"), comment()) },
+        val savedAmount = car.expenses.find { it.text("body_part_id") == item }?.long("amount")
+        return RecordFormSpec(
+            bodyPartNames[item] ?: item,
+            values(saved, "status", "work_kind", "paint_thickness_um", "comment") + workAmountDefaults(savedAmount),
+            { draft ->
+                buildList {
+                    add(RecordControl("status", "Можно выбрать несколько состояний", "body-conditions"))
+                    if (draft["status"] != "unchecked") {
+                        add(RecordControl("paint_thickness_um", "Толщина ЛКП, мкм (необязательно)", "decimal"))
+                        add(comment())
+                        if (!draft["work_kind"].isNullOrEmpty()) {
+                            add(RecordControl("amount", "Стоимость работ, ₽ (необязательно)", "number"))
+                        }
+                    }
+                }
+            },
             { draft ->
                 val reset = draft["status"] == "unchecked"
-                command("PUT", "body/$item", mapOf("status" to draft["status"], "repair_required" to (!reset && draft["repair_required"] == "true"),
-                    "paint_thickness_um" to if (reset || draft["paint_thickness_um"].isNullOrBlank()) null else decimal(draft.getValue("paint_thickness_um"), 100000.0),
-                    "comment" to if (reset) null else optional(draft, "comment")))
-            })
+                val work = draft["work_kind"]?.takeUnless { reset || it.isEmpty() }
+                val thickness = optional(draft, "paint_thickness_um")
+                command("PUT", "body/$item", mapOf(
+                    "status" to draft["status"],
+                    "work_kind" to work,
+                    "paint_thickness_um" to if (reset || thickness == null) null else decimal(thickness, 100000.0),
+                    "comment" to if (reset) null else optional(draft, "comment"),
+                ) + changedWorkAmount(draft, work != null, savedAmount))
+            },
+        )
     }
     if (section == "legal" || section == "usage") {
         val saved = if (section == "legal") car.legal else car.usage
@@ -110,14 +138,37 @@ internal fun formSpec(car: CarDetail, section: String, item: String): RecordForm
             { command("PUT", if (accidents) "accident-status" else "technical-status", mapOf("status" to it.getValue("status"))) })
         val saved = records.find { it.text("id") == item }
         if (item != "new" && saved == null) return null
+        val savedAmount = if (saved == null || accidents) null else
+            car.expenses.find { it.text("technical_defect_id") == item }?.long("amount")
         return RecordFormSpec(if (accidents) "Сведения о ДТП" else "Технический недостаток",
-            values(saved, "title", "date_or_period", "description", "comment") + ("severity" to (saved?.text("severity") ?: "unknown")),
-            { listOf(if (accidents) RecordControl("date_or_period", "Дата или период (необязательно)", limit = 200) else RecordControl("title", "Название недостатка", limit = 200),
-                if (accidents) RecordControl("description", "Описание повреждений (необязательно)", "textarea") else comment(),
-                RecordControl("severity", "Критичность", "select", severityNames)) },
+            values(saved, "title", "date_or_period", "description", "comment") + mapOf(
+                "severity" to (saved?.text("severity") ?: "unknown"),
+                "requires_remediation" to (saved?.flag("requires_remediation") ?: false).toString(),
+            ) + workAmountDefaults(savedAmount),
             { draft ->
+                buildList {
+                    if (accidents) {
+                        add(RecordControl("date_or_period", "Дата или период (необязательно)", limit = 200))
+                        add(RecordControl("description", "Описание повреждений (необязательно)", "textarea"))
+                    } else {
+                        add(RecordControl("title", "Название недостатка", limit = 200))
+                        add(comment())
+                    }
+                    add(RecordControl("severity", "Критичность", "select", severityNames))
+                    if (!accidents) {
+                        add(RecordControl("requires_remediation", "Требуется устранение недостатка", "checkbox"))
+                        if (draft["requires_remediation"] == "true") {
+                            add(RecordControl("amount", "Предполагаемая стоимость устранения, ₽", "number"))
+                        }
+                    }
+                }
+            },
+            { draft ->
+                val remediation = draft["requires_remediation"] == "true"
                 val body = if (accidents) mapOf("date_or_period" to optional(draft, "date_or_period"), "description" to optional(draft, "description"), "severity" to draft["severity"])
-                else mapOf("title" to required(draft, "title"), "comment" to optional(draft, "comment"), "severity" to draft["severity"])
+                else mapOf("title" to required(draft, "title"), "comment" to optional(draft, "comment"),
+                    "severity" to draft["severity"], "requires_remediation" to remediation) +
+                    changedWorkAmount(draft, remediation, savedAmount)
                 val route = if (accidents) "accidents" else "defects"
                 command(if (item == "new") "POST" else "PUT", route + if (item == "new") "" else "/$item", body)
             })

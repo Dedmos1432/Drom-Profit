@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.PathParser
@@ -56,37 +57,12 @@ private data class DiagramShape(
 
 private data class BodyOutline(val id: String, val path: Path, val region: Region)
 private data class BodyDrawing(val shapes: List<DiagramShape>, val outlines: List<BodyOutline>)
-private data class BodyColors(val fill: Color, val stroke: Color)
 
-private val bodyNames = linkedMapOf(
-    "front-bumper" to "Передний бампер",
-    "hood" to "Капот",
-    "front-left-fender" to "Переднее левое крыло",
-    "front-right-fender" to "Переднее правое крыло",
-    "front-left-door" to "Передняя левая дверь",
-    "front-right-door" to "Передняя правая дверь",
-    "rear-left-door" to "Задняя левая дверь",
-    "rear-right-door" to "Задняя правая дверь",
-    "rear-left-fender" to "Заднее левое крыло",
-    "rear-right-fender" to "Заднее правое крыло",
-    "roof" to "Крыша",
-    "trunk-lid" to "Крышка багажника",
-    "rear-bumper" to "Задний бампер",
-)
-
-private val bodyStatuses = mapOf(
-    "unchecked" to "Не проверено",
-    "original" to "Без окраски и замены",
-    "painted" to "Окрашена",
-    "replaced" to "Заменена",
-)
-
-private fun bodyColors(part: RecordData?): BodyColors = when {
-    part?.flag("repair_required") == true -> BodyColors(Color(0xFFF58B91), Color(0xFFC52D3C))
-    part?.text("status") == "original" -> BodyColors(Color(0xFF9CDA82), Color(0xFF36833B))
-    part?.text("status") == "painted" -> BodyColors(Color(0xFFFFD35C), Color(0xFFB77B0B))
-    part?.text("status") == "replaced" -> BodyColors(Color(0xFF83B9F5), Color(0xFF2469B5))
-    else -> BodyColors(Color(0xFFE2E6EB), Color(0xFF87939F))
+private fun bodyDescription(id: String, part: RecordData?): String = buildString {
+    append(bodyPartNames.getValue(id))
+    append(", ")
+    append((part?.conditions() ?: listOf(BodyCondition.UNCHECKED)).joinToString(", ") { it.label })
+    part?.number("paint_thickness_um")?.let { append(", $it мкм") }
 }
 
 /** Native rendering of the approved 13-part body geometry, shared by the table and editor. */
@@ -106,7 +82,12 @@ fun NextBodyDiagram(
     }
     val indexed = remember(parts) { parts.associateBy { it.text("part_id") } }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; isFakeBoldText = true } }
-    BoxWithConstraints(modifier.size(if (compact) 56.dp else 180.dp, if (compact) 112.dp else 357.dp)) {
+    val description = if (compact) Modifier.semantics {
+        contentDescription = parts.filter { it.text("status") != "unchecked" }.joinToString("; ") {
+            bodyDescription(requireNotNull(it.text("part_id")), it)
+        }.ifEmpty { "Кузов не проверен" }
+    } else Modifier
+    BoxWithConstraints(modifier.then(description).size(if (compact) 56.dp else 180.dp, if (compact) 112.dp else 357.dp)) {
         val width = constraints.maxWidth.toFloat()
         val height = constraints.maxHeight.toFloat()
         val scale = min(width / DiagramWidth, height / DiagramHeight)
@@ -126,21 +107,33 @@ fun NextBodyDiagram(
             withTransform({ translate(left, top); scale(scale, scale, Offset.Zero) }) {
                 for (shape in geometry.shapes) {
                     val part = indexed[shape.partId]
-                    val colors = bodyColors(part)
+                    val conditions = part?.conditions().orEmpty().ifEmpty { listOf(BodyCondition.UNCHECKED) }
+                    val secondary = conditions.getOrNull(1)
                     shape.fill?.let { fill ->
-                        drawPath(shape.path, if (shape.partId != null) colors.fill else fill, alpha = shape.alpha)
+                        if (shape.partId == null) {
+                            drawPath(shape.path, fill, alpha = shape.alpha)
+                        } else if (secondary == null) {
+                            drawPath(shape.path, conditions.first().color)
+                        } else {
+                            val bounds = geometry.outlines.first { it.id == shape.partId }.path.getBounds()
+                            val midpoint = bounds.center.x
+                            clipRect(0f, 0f, midpoint, DiagramHeight) {
+                                drawPath(shape.path, conditions.first().color)
+                            }
+                            clipRect(midpoint, 0f, DiagramWidth, DiagramHeight) {
+                                drawPath(shape.path, secondary.color)
+                            }
+                        }
                     }
                     shape.brush?.let { brush ->
-                        val checked = part?.text("status") != null && part.text("status") != "unchecked"
-                        val shade = if (shape.partId != null && checked) 0.55f else 1f
-                        drawPath(shape.path, brush, alpha = shape.alpha * shade)
+                        if (shape.partId == null || conditions.singleOrNull() == BodyCondition.UNCHECKED) {
+                            drawPath(shape.path, brush, alpha = shape.alpha)
+                        }
                     }
                     shape.stroke?.let { stroke ->
-                        val strokeWidth = if (shape.partId != null) {
-                            if (part?.text("status") == "unchecked" || part == null) 1.3f else 1.9f
-                        } else shape.strokeWidth
-                        drawPath(shape.path, if (shape.partId != null) colors.stroke else stroke,
-                            alpha = shape.alpha, style = Stroke(strokeWidth))
+                        val partStroke = Color(0xFF596575)
+                        drawPath(shape.path, if (shape.partId == null) stroke else partStroke,
+                            alpha = shape.alpha, style = Stroke(if (shape.partId == null) shape.strokeWidth else 1.5f))
                     }
                 }
                 geometry.outlines.firstOrNull { it.id == selected }?.let {
@@ -177,12 +170,7 @@ fun NextBodyDiagram(
             for (outline in geometry.outlines) {
                 val bounds = outline.path.getBounds()
                 val part = indexed[outline.id]
-                val status = bodyStatuses[part?.text("status")] ?: "Не проверено"
-                val description = buildString {
-                    append(bodyNames[outline.id]); append(", "); append(status)
-                    if (part?.flag("repair_required") == true) append(", требуется ремонт")
-                    part?.number("paint_thickness_um")?.let { append(", $it мкм") }
-                }
+                val description = bodyDescription(outline.id, part)
                 val boxLeft = (left + bounds.left * scale) / width * maxWidth.value
                 val boxTop = (top + bounds.top * scale) / height * maxHeight.value
                 Box(

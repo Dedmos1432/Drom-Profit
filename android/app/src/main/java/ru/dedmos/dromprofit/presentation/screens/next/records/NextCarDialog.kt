@@ -252,7 +252,6 @@ fun NextCarDialog(
                                 onSelect = if (pending) null else { part -> move("body/$part") },
                             )
                             Text("Задняя часть", modifier = Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.bodySmall)
-                            BodyLegend()
                             RecordChoice("Деталь кузова", item, bodyPartNames, !pending) { move("body/$it") }
                             RecordEditor(
                                 car, section, item, version, pending,
@@ -260,7 +259,7 @@ fun NextCarDialog(
                                 reveal = requestedItem.isNotEmpty(),
                             )
                             SummaryPanel("Сводка по кузову", "Проверено ${car.bodySummary.long("checked_count") ?: 0} из 13 деталей",
-                                "Окрашено ${car.bodySummary.long("painted_count") ?: 0} · Заменено ${car.bodySummary.long("replaced_count") ?: 0} · Требует ремонта ${car.bodySummary.long("repair_count") ?: 0}")
+                                "Окрашено ${car.bodySummary.long("painted_count") ?: 0} · Заменено ${car.bodySummary.long("replaced_count") ?: 0} · Требует ремонта ${car.bodySummary.long("repair_count") ?: 0} · Требует замены ${car.bodySummary.long("replacement_required_count") ?: 0}")
                         }
                         "legal", "usage" -> {
                             RecordHeading(recordSectionNames.getValue(section))
@@ -268,9 +267,18 @@ fun NextCarDialog(
                         }
                         "accidents", "technical" -> {
                             RecordHeading(if (section == "technical") "Техническое состояние" else "ДТП")
+                            val status = if (section == "technical") car.technicalStatus else car.accidentStatus
+                            val records = if (section == "technical") car.defects else car.accidents
                             if (item == "status") {
-                                RecordEditor(car, section, item, version, pending,
-                                    { submit(it) }, { dirty = false; version++ }, { dirty = it })
+                                RecordChoice("Результат проверки", status, statusNames(section), !pending) { selected ->
+                                    when {
+                                        selected == status -> Unit
+                                        selected == "found" -> move("$section/new")
+                                        else -> submit(command("PUT",
+                                            if (section == "technical") "technical-status" else "accident-status",
+                                            mapOf("status" to selected)))
+                                    }
+                                }
                             } else {
                                 TextButton(onClick = { move(section) }, enabled = !pending) {
                                     Text("Результат проверки")
@@ -279,7 +287,11 @@ fun NextCarDialog(
                                     { submit(it) { location = section } }, { move(section) }, { dirty = it })
                             }
                             RecordList(car, section, pending, ::move, { row -> leave { submit(command("DELETE", "${if (section == "technical") "defects" else section}/${row.item}")) } })
-                            OutlinedButton(onClick = { move("$section/new") }, enabled = !pending) { Text(if (section == "technical") "Добавить недостаток" else "Добавить ДТП") }
+                            if (records.isNotEmpty() && item != "new") {
+                                OutlinedButton(onClick = { move("$section/new") }, enabled = !pending) {
+                                    Text(if (section == "technical") "Добавить недостаток" else "Добавить ДТП")
+                                }
+                            }
                         }
                         "expenses", "benefits", "notes" -> {
                             RecordHeading(recordSectionNames.getValue(section))
@@ -365,6 +377,33 @@ private fun RecordEditor(
                 val value = draft[field.key].orEmpty()
                 fun change(updated: String) { draft = draft + (field.key to updated); validation = null }
                 when (field.kind) {
+                    "body-conditions" -> {
+                        Text(field.label)
+                        val selected = bodyConditions(draft["status"], draft["work_kind"])
+                        BodyCondition.entries.forEach { condition ->
+                            Surface(
+                                color = condition.color.copy(alpha = if (condition in selected) 0.58f else 0.26f),
+                                shape = MaterialTheme.shapes.small,
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+                                        value = condition in selected,
+                                        enabled = !pending,
+                                        role = Role.Checkbox,
+                                        onValueChange = {
+                                            draft = toggleBodyCondition(draft, condition)
+                                            validation = null
+                                        },
+                                    ).padding(horizontal = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(checked = condition in selected, onCheckedChange = null, enabled = !pending)
+                                    Text(condition.label)
+                                }
+                            }
+                        }
+                    }
                     "select" -> RecordChoice(field.label, value, field.options, !pending, ::change)
                     "checkbox" -> Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
@@ -587,20 +626,6 @@ private fun SummaryPanel(title: String, value: String, detail: String?) {
         Text(title)
         Text(value, fontWeight = FontWeight.Bold)
         detail?.let { RecordHint(it) }
-    }
-}
-
-@Composable
-private fun BodyLegend() {
-    val colors = listOf(Color(0xFFE2E6EB), Color(0xFF9CDA82), Color(0xFFFFD35C), Color(0xFF83B9F5), Color(0xFFF58B91))
-    val labels = bodyStatusNames.values.toList() + "Требуется ремонт"
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        labels.forEachIndexed { index, label ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(12.dp).background(colors[index], MaterialTheme.shapes.small))
-                Text(label, style = MaterialTheme.typography.bodySmall)
-            }
-        }
     }
 }
 

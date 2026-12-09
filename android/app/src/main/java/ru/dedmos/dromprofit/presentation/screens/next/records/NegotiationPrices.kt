@@ -45,9 +45,9 @@ internal fun CarDetail.negotiatedPriceCommand(price: Long?): WriteCommand {
 }
 
 internal fun differenceLabel(difference: Long): String = when {
-    difference > 0 -> "Выше целевой цены"
-    difference < 0 -> "Ниже целевой цены"
-    else -> "Совпадает с целевой ценой"
+    difference > 0 -> "Выше ориентира для торга"
+    difference < 0 -> "Ниже ориентира для торга"
+    else -> "Совпадает с ориентиром для торга"
 }
 
 internal fun expenseCountWithoutPrice(count: Long): String = when {

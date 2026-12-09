@@ -39,10 +39,10 @@ class NextRecordFormsTest {
 
     @Test
     fun bodyResetExplicitlyClearsPaintRepairAndComment() {
-        val car = car("body_parts" to listOf(mapOf("part_id" to "hood", "status" to "painted", "repair_required" to true, "paint_thickness_um" to 250.0, "comment" to "Вмятина")))
-        val command = requireNotNull(formSpec(car, "body", "hood")).command(mapOf("status" to "unchecked", "repair_required" to "true", "paint_thickness_um" to "250", "comment" to "Вмятина"))
+        val car = car("body_parts" to listOf(mapOf("part_id" to "hood", "status" to "painted", "work_kind" to "repair", "paint_thickness_um" to 250.0, "comment" to "Вмятина")))
+        val command = requireNotNull(formSpec(car, "body", "hood")).command(mapOf("status" to "unchecked", "work_kind" to "repair", "paint_thickness_um" to "250", "comment" to "Вмятина"))
         assertEquals("api/cars/car-1/body/hood", command.path)
-        assertEquals(mapOf("status" to "unchecked", "repair_required" to false, "paint_thickness_um" to null, "comment" to null), command.body)
+        assertEquals(mapOf("status" to "unchecked", "work_kind" to null, "paint_thickness_um" to null, "comment" to null), command.body)
     }
 
     @Test

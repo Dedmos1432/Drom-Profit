@@ -7,12 +7,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val productionApiBaseUrl = "https://drom-profit.ru/"
 val demoScenarioProperty = providers.gradleProperty("dromProfitDemoScenario").orNull
 val dromProfitDemoEmpty = demoScenarioProperty == null &&
     providers.gradleProperty("dromProfitDemoEmpty").orElse("false").get().toBooleanStrict()
-val dromProfitApiBaseUrl = providers.gradleProperty("dromProfitApiBaseUrl").orNull?.trim()
-    ?: if (demoScenarioProperty != null || dromProfitDemoEmpty) "" else productionApiBaseUrl
+val dromProfitApiBaseUrl = providers.gradleProperty("dromProfitApiBaseUrl").orElse("").get().trim()
 val dromProfitTestCa = providers.gradleProperty("dromProfitTestCa").orNull?.let(rootProject::file)
 val dromProfitTestIp = providers.gradleProperty("dromProfitTestIp").orElse("").get()
 require(dromProfitTestIp in setOf("", "10.0.2.2", "127.0.0.1")) { "Тестовый IP должен указывать на локальный стенд." }
@@ -73,8 +71,8 @@ android {
         applicationId = "ru.dedmos.dromprofit"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = providers.gradleProperty("dromProfitVersionCode").orElse("2").get().toInt()
+        versionName = "1.1"
 
         buildConfigField("String", "DROM_PROFIT_API_BASE_URL", "\"$dromProfitApiBaseUrl\"")
         buildConfigField("String", "DROM_PROFIT_TEST_IP", "\"\"")
@@ -94,6 +92,7 @@ android {
         test.inputs.files(
             sharedFixtures.resolve("money-contract-tests.json"),
             sharedFixtures.resolve("confirmation-plan-vectors.json"),
+            sharedFixtures.resolve("refinement-vectors.json"),
             sharedFixtures.resolve("demo-showcase.json"),
             sharedFixtures.resolve("demo-showcase-assessments.json"),
         )
@@ -110,8 +109,6 @@ android {
                 if (dromProfitTestCa == null) "@xml/debug_network_security" else "@xml/r2_network_security"
         }
         release {
-            val releaseOrigin = dromProfitApiBaseUrl.ifBlank { productionApiBaseUrl }
-            buildConfigField("String", "DROM_PROFIT_API_BASE_URL", "\"$releaseOrigin\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

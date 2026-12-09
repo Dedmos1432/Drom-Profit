@@ -18,15 +18,15 @@ class NextBodyDiagramTest {
         var selected: String? = null
         compose.setContent {
             NextBodyDiagram(
-                parts = listOf(RecordData(mapOf("part_id" to "hood", "status" to "original", "repair_required" to false))),
+                parts = listOf(RecordData(mapOf("part_id" to "hood", "status" to "painted", "work_kind" to "replace"))),
                 onSelect = { selected = it },
             )
         }
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Капот, Без окраски и замены"))
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Капот, Окрашена, Требуется замена"))
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithContentDescription("Капот, Без окраски и замены").assertExists().performClick()
+        compose.onNodeWithContentDescription("Капот, Окрашена, Требуется замена").assertExists().performClick()
         compose.runOnIdle { assertEquals("hood", selected) }
     }
 }

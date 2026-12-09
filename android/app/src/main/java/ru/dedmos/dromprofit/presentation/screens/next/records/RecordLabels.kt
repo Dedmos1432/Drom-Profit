@@ -30,10 +30,6 @@ val bodyPartNames = linkedMapOf(
     "rear-bumper" to "Задний бампер",
 )
 
-internal val bodyStatusNames = linkedMapOf(
-    "unchecked" to "Не проверено", "original" to "Без окраски и замены",
-    "painted" to "Окрашена", "replaced" to "Заменена",
-)
 internal val severityNames = linkedMapOf(
     "unknown" to "Не определена", "minor" to "Некритичная", "moderate" to "Средней критичности",
     "critical" to "Критичная",
@@ -51,7 +47,7 @@ internal val usageNames = linkedMapOf(
 internal fun statusNames(section: String) = linkedMapOf(
     "unchecked" to "Не проверено",
     "clear" to when (section) {
-        "accidents" -> "Не обнаружены"
+        "accidents" -> "Не обнаружено"
         "technical" -> "Без замечаний"
         "legal" -> "Риски не обнаружены"
         else -> "Особенности не выявлены"
@@ -103,7 +99,7 @@ internal fun recordRows(car: CarDetail, section: String): List<RecordRow> = when
     "body" -> car.bodyParts.filter { it.text("status") != "unchecked" }.map {
         val part = it.text("part_id").orEmpty()
         RecordRow(part, bodyPartNames[part] ?: part, listOfNotNull(
-            bodyStatusNames[it.text("status")], "Требуется ремонт".takeIf { _ -> it.flag("repair_required") },
+            it.conditions().joinToString(" + ") { state -> state.label },
             it.number("paint_thickness_um")?.let { value -> "${nextNumber(value)} мкм" }, it.text("comment"),
         ).joinToString(" · "))
     }
@@ -118,7 +114,13 @@ internal fun recordRows(car: CarDetail, section: String): List<RecordRow> = when
     }
     "technical" -> car.defects.map {
         RecordRow(it.text("id").orEmpty(), it.text("title").orEmpty(),
-            listOfNotNull(severityNames[it.text("severity")], it.text("comment")).joinToString(" · "), removable = true)
+            listOfNotNull(
+                severityNames[it.text("severity")], it.text("comment"),
+                if (it.flag("requires_remediation")) {
+                    val amount = car.expenses.find { expense -> expense.text("technical_defect_id") == it.text("id") }?.long("amount")
+                    "Требуется устранение · ${nextMoney(amount)}"
+                } else null,
+            ).joinToString(" · "), removable = true)
     }
     "notes" -> car.notes.map { RecordRow(it.text("id").orEmpty(), it.text("title") ?: "Заметка", it.text("text"), removable = true) }
     "legal", "usage" -> {

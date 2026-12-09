@@ -1,5 +1,6 @@
 package ru.dedmos.dromprofit.data.next
 
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import ru.dedmos.dromprofit.domain.next.ComparisonApiException
@@ -8,18 +9,31 @@ import ru.dedmos.dromprofit.domain.next.WriteCommand
 internal fun demoError(code: String, message: String, status: Int = 409) =
     ComparisonApiException(code, message, status)
 
-internal fun changeDemo(car: JsonObject, command: WriteCommand) {
+internal data class DemoWorkEstimate(val sourceKey: String, val sourceId: String, val amount: JsonElement)
+
+internal fun changeDemo(car: JsonObject, command: WriteCommand): DemoWorkEstimate? {
     val path = command.path.trim('/').split('/').drop(3)
     val section = path.getOrNull(0) ?: throw demoError("not_found", "Запись не найдена.", 404)
     val item = path.getOrNull(1)
     val action = path.getOrNull(2)
     val method = command.method.uppercase()
     val body = jsonObject(command.body ?: emptyMap<String, Any?>())
-    if (body.has("amount") && !body.get("amount").isJsonNull) {
-        val amount = body.get("amount").asBigDecimal
-        if (amount.scale() > 0 || amount.signum() < 0 || amount > java.math.BigDecimal("1000000000000")) {
+    fun validateAmount(key: String) {
+        val value = body.get(key)?.takeUnless { it.isJsonNull } ?: return
+        val amount = value.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asString?.toLongOrNull()
+        if (amount == null || amount !in 0L..1_000_000_000_000L) {
             throw demoError("amount_out_of_range", "Введите целую сумму от 0 до 1 000 000 000 000 рублей.", 422)
         }
+    }
+    validateAmount("amount")
+    validateAmount("estimated_work_amount")
+    val amount = body.remove("estimated_work_amount")
+    var estimate: DemoWorkEstimate? = null
+    fun workEstimate(key: String, id: String, enabled: Boolean) {
+        if (!enabled && amount != null && !amount.isJsonNull) {
+            throw demoError("incompatible_state", "Стоимость можно указать только для назначенных работ.", 422)
+        }
+        if (enabled && amount != null) estimate = DemoWorkEstimate(key, id, amount)
     }
     when (section) {
         "overrides" -> {
@@ -68,13 +82,29 @@ internal fun changeDemo(car: JsonObject, command: WriteCommand) {
         "body" -> {
             val part = car.objects("body_parts").firstOrNull { it.text("part_id") == item }
                 ?: throw demoError("not_found", "Деталь не найдена.", 404)
-            body.entrySet().forEach { part.add(it.key, it.value) }
-            if (!body.has("comment")) part.add("comment", null)
-            if (part.text("status") == "unchecked") {
-                part.addProperty("repair_required", false)
-                part.add("paint_thickness_um", null)
-                part.add("comment", null)
+            val status = body.text("status")
+            if (status !in listOf("unchecked", "original", "painted", "replaced")) {
+                throw demoError("validation_error", "Выберите состояние детали.", 422)
             }
+            val workKind = when {
+                body.has("work_kind") -> body.text("work_kind")
+                body.flag("repair_required") -> part.text("work_kind") ?: "repair"
+                body.has("repair_required") && (part.text("work_kind") != "replace" || status == "unchecked") -> null
+                else -> throw demoError("incompatible_state", "Укажите вид работ явно.", 422)
+            }
+            val inconsistent = body.has("repair_required") && body.flag("repair_required") != (workKind != null)
+            if (workKind !in listOf(null, "repair", "replace") || inconsistent ||
+                status == "unchecked" && (workKind != null || body.text("comment") != null ||
+                    body.get("paint_thickness_um")?.isJsonNull == false)
+            ) {
+                throw demoError("incompatible_state", "Сочетание состояния и работ недопустимо.", 422)
+            }
+            workEstimate("body_part_id", requireNotNull(item), workKind != null)
+            part.addProperty("status", status)
+            part.addProperty("work_kind", workKind)
+            part.addProperty("repair_required", workKind != null)
+            part.add("paint_thickness_um", body.get("paint_thickness_um"))
+            part.add("comment", body.get("comment"))
         }
         "accidents", "defects", "notes", "expenses", "benefits" -> {
             val entries = car.objects(section).toMutableList()
@@ -87,8 +117,14 @@ internal fun changeDemo(car: JsonObject, command: WriteCommand) {
                     else fields["source_key"] = null
                 }
                 if (section == "notes" && body.text("text").isNullOrBlank()) throw demoError("validation_error", "Введите текст заметки.", 422)
-                if (section == "defects" && !fields.containsKey("comment")) fields["comment"] = null
-                entries += newPosition(fields)
+                if (section == "defects") {
+                    if (body.text("title").isNullOrBlank()) throw demoError("validation_error", "Введите название.", 422)
+                    if (!fields.containsKey("comment")) fields["comment"] = null
+                    fields.putIfAbsent("requires_remediation", true)
+                }
+                val created = newPosition(fields)
+                entries += created
+                if (section == "defects") workEstimate("technical_defect_id", requireNotNull(created.text("id")), created.flag("requires_remediation"))
             } else {
                 val index = entries.indexOfFirst { it.text("id") == item }
                 if (index < 0) throw demoError("not_found", "Запись не найдена.", 404)
@@ -97,8 +133,17 @@ internal fun changeDemo(car: JsonObject, command: WriteCommand) {
                     val manual = existing.text("origin") == "manual"
                     if ((action != null) == manual) throw demoError("validation_error", "Измените связанную запись через её источник.", 422)
                 }
-                if (method == "DELETE") entries.removeAt(index)
-                else body.entrySet().forEach { existing.add(it.key, it.value) }
+                if (method == "DELETE") {
+                    entries.removeAt(index)
+                } else {
+                    if (section == "defects") {
+                        if (body.text("title").isNullOrBlank()) throw demoError("validation_error", "Введите название.", 422)
+                        val remediation = if (body.has("requires_remediation")) body.flag("requires_remediation")
+                            else existing.flag("requires_remediation")
+                        workEstimate("technical_defect_id", requireNotNull(item), remediation)
+                    }
+                    body.entrySet().forEach { existing.add(it.key, it.value) }
+                }
             }
             car.add(section, JsonParser.parseString(NextJson.encode(entries)))
             if (section == "accidents" || section == "defects") {
@@ -107,6 +152,7 @@ internal fun changeDemo(car: JsonObject, command: WriteCommand) {
         }
         else -> throw demoError("not_found", "Операция не найдена.", 404)
     }
+    return estimate
 }
 
 internal fun demoLosses(before: JsonObject, after: JsonObject?, path: String): List<Map<String, Any?>> {
@@ -126,8 +172,16 @@ internal fun demoLosses(before: JsonObject, after: JsonObject?, path: String): L
                 add(kind, requireNotNull(it.text("id")), it.text("title") ?: it.text("date_or_period") ?: title)
             }
         }
-        for ((field, label) in mapOf("accident_status" to "Результат проверки ДТП", "technical_status" to "Результат технической проверки")) {
-            if (before.text(field) == "clear" && after.text(field) == "unchecked") add("inspection", field, label)
+        for ((field, source, label) in listOf(
+            Triple("accident_status", "accidents_clear", "Результат проверки ДТП"),
+            Triple("technical_status", "technical_clear", "Результат технической проверки"),
+        )) {
+            val valued = before.objects("benefits").any {
+                it.text("source_key") == source && it.flag("included") && it.money("amount") > 0L
+            }
+            if (valued && before.text(field) == "clear" && after.text(field) == "unchecked") {
+                add("inspection", field, label)
+            }
         }
     }
     for (section in listOf("legal", "usage")) {
