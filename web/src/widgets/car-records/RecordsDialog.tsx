@@ -731,8 +731,8 @@ export function RecordsDialog({
 
               {statusSection && (
                 <>
-                  <fieldset className={styles.choices} disabled={busy || item === 'new'}>
-                    <legend>Статус проверки</legend>
+                  <fieldset className={`${styles.choices} ${styles.statusChoices}`} disabled={busy || item === 'new'}>
+                    <legend>{statusSection === 'accidents' ? 'Сведения об авариях' : 'Сведения о технических недостатках'}</legend>
                     {checks.map((value) => (
                       <Radio
                         key={value}
@@ -745,6 +745,11 @@ export function RecordsDialog({
                       />
                     ))}
                   </fieldset>
+                  {!hasStatusRecords && item !== 'new' && (
+                    <div className={styles.summary}>
+                      <strong>{statusSection === 'accidents' ? 'ДТП пока не добавлены' : 'Недостатки пока не добавлены'}</strong>
+                    </div>
+                  )}
                   {editorFor(sectionRows.filter((record) => record.entry.item !== 'status'))}
                 </>
               )}

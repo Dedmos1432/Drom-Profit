@@ -63,7 +63,7 @@ export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: R
 
 function WrapMoney({ text }: { text: string }) {
   // Break at the digit-group boundaries when a very large amount reaches 230 px.
-  return text.split(/(?<=[\u00a0\u202f])(?=\d)/u).map((part, index) => (
+  return text.replace(/ (?=₽)/u, '\u00a0').split(/(?<=[\u00a0\u202f])(?=\d)/u).map((part, index) => (
     <Fragment key={index}>
       {index !== 0 && <wbr />}
       {part}

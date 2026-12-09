@@ -614,3 +614,18 @@
 }
 .severityTag[data-severity='critical'] { color: #a11d2a; background: #ffebed; }
 .severityTag:is([data-severity='minor'], [data-severity='moderate']) { color: #83470b; background: #fff3d4; }
+
+.statusChoices {
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.statusChoices label {
+  padding: 4px 10px;
+  border: 1px solid var(--dp-color-semantic-border-divider);
+  border-radius: var(--dp-radius-control);
+  background: var(--dp-color-semantic-background-surface);
+}
+.statusChoices label:has(input:checked) {
+  border-color: var(--dp-color-semantic-action-primary);
+  background: var(--dp-color-semantic-action-selected-surface);
+}
