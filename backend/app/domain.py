@@ -72,15 +72,15 @@ def check_target(detail, operation, params):
         lookup(detail["overrides"], params["field"], "field")
 
 
-def money(value):
+def money(value, field="amount"):
     if value is None:
         return
     if type(value) is not int:
-        invalid("amount", "invalid_integer")
+        invalid(field, "invalid_integer")
     if value < 0:
-        invalid("amount", "invalid_negative")
+        invalid(field, "invalid_negative")
     if value > LIMIT:
-        invalid("amount", "out_of_range", "amount_out_of_range")
+        invalid(field, "out_of_range", "amount_out_of_range" if field == "amount" else "validation_error")
 
 
 def measurement(value, field, maximum, positive=False):
@@ -137,7 +137,7 @@ def report_url(url):
 
 
 def empty_part(part_id):
-    return dict(part_id=part_id, status="unchecked", repair_required=False, paint_thickness_um=None, comment=None)
+    return dict(part_id=part_id, status="unchecked", work_kind=None, repair_required=False, paint_thickness_um=None, comment=None)
 
 
 def initial_detail(car_id, snapshot, created_at=None):
@@ -157,10 +157,10 @@ def initial_detail(car_id, snapshot, created_at=None):
     return detail
 
 
-def economy(price, negotiated_price, expenses, benefits):
-    for group in (expenses, benefits):
+def economy(price, negotiated_price, expenses, benefits, *, expense_amount_field="amount"):
+    for group, field in ((expenses, expense_amount_field), (benefits, "amount")):
         if sum(row["amount"] or 0 for row in group) > LIMIT:
-            invalid("amount", "out_of_range", "amount_out_of_range")
+            invalid(field, "out_of_range", "amount_out_of_range" if field == "amount" else "validation_error")
     included_expenses = [row for row in expenses if row["included"]]
     included_benefits = [row for row in benefits if row["included"]]
     costs = sum(row["amount"] or 0 for row in included_expenses)
@@ -191,36 +191,49 @@ def sync_linked(rows, wanted, identity):
             row.update(source)
         kept.append(row)
     for source in wanted.values():
-        kept.append(dict(id=str(uuid4()), amount=None, included=True, **source))
+        kept.append(dict(id=str(uuid4()), amount=None, included=True) | source)
     rows[:] = kept
 
 
-def refresh(detail, negotiated_price):
+def refresh(detail, negotiated_price, *, estimate=None):
     effective = dict(detail["listing"]["characteristics"])
     effective.update({entry["field"]: entry["value"] for entry in detail["overrides"]})
     detail["effective_characteristics"] = effective
     parts = detail["body_parts"]
     counts = Counter(p["status"] for p in parts)
-    normal = sum(p["status"] == "original" and not p["repair_required"] for p in parts)
+    work_counts = Counter(p["work_kind"] for p in parts)
+    normal = sum(p["status"] == "original" and p["work_kind"] is None for p in parts)
+    for part in parts:
+        part["repair_required"] = part["work_kind"] is not None
     detail["body_summary"] = dict(
         checked_count=len(parts) - counts["unchecked"], normal_count=normal, painted_count=counts["painted"],
-        replaced_count=counts["replaced"], repair_count=sum(p["repair_required"] for p in parts), all_clear=normal == 13,
+        replaced_count=counts["replaced"], repair_count=work_counts["repair"],
+        replacement_required_count=work_counts["replace"], all_clear=normal == len(PARTS),
     )
     expenses = {
         ("technical_defect", row["id"]): dict(origin="technical_defect", title=row["title"],
             source_comment=row["comment"], technical_defect_id=row["id"], body_part_id=None)
-        for row in detail["defects"]
+        for row in detail["defects"] if row["requires_remediation"]
     }
     for part in parts:
-        if part["repair_required"]:
+        if work := part["work_kind"]:
             key = part["part_id"]
-            expenses["body_repair", key] = dict(origin="body_repair", title="Ремонт " + PARTS[key],
+            action = "Ремонт" if work == "repair" else "Замена"
+            expenses["body_repair", key] = dict(origin="body_repair", title=f"{action} {PARTS[key]}",
                 source_comment=part["comment"], technical_defect_id=None, body_part_id=key)
+    amount_field = "amount"
+    if estimate is not None:
+        source, amount = estimate
+        amount_field = "estimated_work_amount"
+        if source in expenses:
+            expenses[source]["amount"] = amount
+        elif amount is not None:
+            invalid(amount_field, "incompatible_state")
     sync_linked(detail["expenses"], expenses, lambda row: (row["origin"], row["technical_defect_id"] or row["body_part_id"]))
     conditions = dict(
         sunroof=effective["sunroof"] == "yes", accidents_clear=detail["accident_status"] == "clear",
         legal_clear=detail["legal"]["status"] == "clear", usage_clear=detail["usage"]["status"] == "clear",
-        body_clear=normal == 13, technical_clear=detail["technical_status"] == "clear",
+        body_clear=detail["body_summary"]["all_clear"], technical_clear=detail["technical_status"] == "clear",
     )
     benefits = {key: dict(origin="automatic", source_key=key, title=BENEFIT_TITLES[key])
                 for key, active in conditions.items() if active}
@@ -228,7 +241,8 @@ def refresh(detail, negotiated_price):
     price = detail["listing"]["price"]
     detail["negotiation"] = dict(negotiated_price=negotiated_price,
                                  seller_discount=None if negotiated_price is None else price - negotiated_price)
-    detail["economy"] = economy(price, negotiated_price, detail["expenses"], detail["benefits"])
+    detail["economy"] = economy(price, negotiated_price, detail["expenses"], detail["benefits"],
+                                expense_amount_field=amount_field)
     detail["has_user_records"] = any((
         detail["overrides"], detail["notes"], detail["expenses"], detail["benefits"], negotiated_price is not None,
         detail["body_summary"]["checked_count"], detail["accident_status"] != "unchecked",
@@ -265,11 +279,25 @@ def set_part(detail, key, body):
     thickness = body["paint_thickness_um"]
     if thickness is not None:
         thickness = measurement(thickness, "paint_thickness_um", 100000)
-    if body["status"] == "unchecked" and (
-        body["repair_required"] or thickness is not None or body.get("comment") is not None
-    ):
-        invalid("status", "incompatible_state")
-    part.update(body, paint_thickness_um=thickness, comment=body.get("comment"))
+    status = body["status"]
+    if "work_kind" in body:
+        work = body["work_kind"]
+        if "repair_required" in body and body["repair_required"] != (work is not None):
+            invalid("repair_required", "incompatible_state")
+    elif "repair_required" not in body:
+        invalid("work_kind", "required")
+    elif body["repair_required"]:
+        work = "replace" if part["work_kind"] == "replace" else "repair"
+    else:
+        if status != "unchecked" and part["work_kind"] == "replace":
+            invalid("work_kind", "incompatible_state")
+        work = None
+    if status == "unchecked":
+        for field, value in (("work_kind" if "work_kind" in body else "repair_required", work),
+                             ("paint_thickness_um", thickness), ("comment", body.get("comment"))):
+            if value is not None:
+                invalid(field, "incompatible_state")
+    part.update(status=status, work_kind=work, paint_thickness_um=thickness, comment=body.get("comment"))
 
 
 def edit_record(detail, operation, params, body):
@@ -279,6 +307,7 @@ def edit_record(detail, operation, params, body):
         item = dict(id=str(uuid4()), **body)
         if name == "defects":
             item.setdefault("comment", None)
+            item.setdefault("requires_remediation", True)
         if name in {"expenses", "benefits"}:
             item.update(origin="manual", included=True)
             if name == "expenses":
@@ -288,7 +317,7 @@ def edit_record(detail, operation, params, body):
         rows.append(item)
         if name in STATUS_FIELDS:
             detail[STATUS_FIELDS[name]] = "found"
-        return
+        return item
     item = lookup(rows, str(params["item_id"]))
     if name in {"expenses", "benefits"} and (item["origin"] == "manual") == operation.startswith("set"):
         invalid("item_id", "incompatible_state")
@@ -300,6 +329,7 @@ def edit_record(detail, operation, params, body):
         item.update(body)
         if name == "defects":
             item["comment"] = body.get("comment")
+        return item
 
 
 def loss(kind, key, title, amount=None, included=None):
@@ -342,7 +372,7 @@ def confirmation_items(before, after, operation):
         )
         if not deleting and current == "found" and not comment_lost:
             continue
-        required = True
+        required = required or structured or bool(before[section])
         items.append(loss("inspection", section, label))
         if comment_lost:
             items.append(loss("inspection", section + ".comment", "Комментарий к проверке"))
@@ -371,6 +401,12 @@ def mutate(detail, operation, params, body):
             invalid(key)
     if "amount" in body:
         money(body["amount"])
+    estimate = None
+    has_estimate = "estimated_work_amount" in body
+    if has_estimate:
+        body = body.copy()
+        work_amount = body.pop("estimated_work_amount")
+        money(work_amount, "estimated_work_amount")
     negotiated_price = detail["negotiation"]["negotiated_price"]
     if operation == "deleteCar":
         return after, confirmation_items(detail, after, operation)
@@ -394,10 +430,15 @@ def mutate(detail, operation, params, body):
             after[group] = []
         after[STATUS_FIELDS[group]] = body["status"]
     elif operation == "putBodyPart":
-        set_part(after, params["part_id"], body)
+        part_id = params["part_id"]
+        set_part(after, part_id, body)
+        if has_estimate:
+            estimate = (("body_repair", part_id), work_amount)
     else:
-        edit_record(after, operation, params, body)
-    refresh(after, negotiated_price)
+        item = edit_record(after, operation, params, body)
+        if has_estimate:
+            estimate = (("technical_defect", item["id"]), work_amount)
+    refresh(after, negotiated_price, estimate=estimate)
     if after != detail:
         after["revision"] += 1
     return after, confirmation_items(detail, after, operation)

@@ -82,7 +82,7 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                 await run_in_threadpool(client.close)
             await run_in_threadpool(engine.dispose)
 
-    app = FastAPI(title="Drom Profit", version="2.1.0", lifespan=lifespan)
+    app = FastAPI(title="Drom Profit", version="3.0.0", lifespan=lifespan)
     app.state.analytics_enabled = environ.get("DROM_ANALYTICS_ENABLED", "no") == "yes"
     origins = [v.strip() for v in environ.get("DROM_CORS_ORIGINS", "").split(",") if v.strip()]
     if "*" in origins:
@@ -140,6 +140,10 @@ def create_app(db_url=None, importer=None) -> FastAPI:
                       "int_type": "invalid_integer", "literal_error": "invalid_value",
                       "greater_than_equal": "out_of_range", "less_than_equal": "out_of_range",
                       "string_too_long": "out_of_range", "string_too_short": "invalid_value"}.get(error["type"], "invalid_type")
+            if error["type"] == "work_field_required":
+                field, reason = "work_kind", "required"
+            if field == "estimated_work_amount" and error["type"] == "greater_than_equal":
+                reason = "invalid_negative"
             if field == "amount" and reason == "out_of_range":
                 code = "amount_out_of_range"
                 if error["type"] == "greater_than_equal":

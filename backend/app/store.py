@@ -1,4 +1,4 @@
-"""Owner-scoped aggregate storage and transaction ordering for Core 2.0."""
+"""Owner-scoped aggregate storage and transaction ordering for Core."""
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -195,7 +195,19 @@ def _replay_result(row, fingerprint):
     _check_fingerprint(row, fingerprint)
     if row["state"] == "invalidated":
         raise _conflict("replay_invalidated")
-    return row["status_code"], row["response_payload"]
+    payload = row["response_payload"]
+    if payload is not None:
+        # Project the saved snapshot in memory. Keep the replay row and its TTL unchanged.
+        payload = {
+            **payload,
+            "body_parts": [
+                {"work_kind": "repair" if part["repair_required"] else None, **part}
+                for part in payload["body_parts"]
+            ],
+            "body_summary": {"replacement_required_count": 0, **payload["body_summary"]},
+            "defects": [{"requires_remediation": True, **defect} for defect in payload["defects"]],
+        }
+    return row["status_code"], payload
 
 
 def _historical(db, sid, key, fingerprint):

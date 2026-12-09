@@ -72,6 +72,10 @@ CREATESESSION_ERRORS = {
     500: wire.ErrorInternalError,
 }
 
+def _source_command(body):
+    # Keep the canonical legacy comment and distinguish omitted command fields from null.
+    presence_sensitive = {"work_kind", "repair_required", "requires_remediation", "estimated_work_amount"}
+    return body.model_dump(exclude=presence_sensitive - body.model_fields_set)
 
 
 @router.post("/api/session", operation_id="createSession", status_code=201, response_model=wire.Session,
@@ -203,13 +207,13 @@ def deleteAccident(car_id: CarId, item_id: ItemId, key: Key, revision: Revision,
             responses=responses(DELETECAR_ERRORS, 201))
 def createDefect(car_id: CarId, key: Key, revision: Revision, body: wire.DefectInput, db: Database, owner: Owner, confirmation: Confirm = None):
     return store.mutate(db, owner, key, "POST", "createDefect", {'car_id': car_id},
-                        body.model_dump(), revision, confirmation)[1]
+                        _source_command(body), revision, confirmation)[1]
 
 @router.put("/api/cars/{car_id}/defects/{item_id}", operation_id="updateDefect", status_code=200, response_model=wire.CarDetail,
-            responses=responses(PUTREPORT_ERRORS, 200))
-def updateDefect(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, body: wire.DefectInput, db: Database, owner: Owner):
+            responses=responses(DELETECAR_ERRORS, 200))
+def updateDefect(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, body: wire.DefectInput, db: Database, owner: Owner, confirmation: Confirm = None):
     return store.mutate(db, owner, key, "PUT", "updateDefect", {'car_id': car_id, 'item_id': item_id},
-                        body.model_dump(), revision, None)[1]
+                        _source_command(body), revision, confirmation)[1]
 
 @router.delete("/api/cars/{car_id}/defects/{item_id}", operation_id="deleteDefect", status_code=200, response_model=wire.CarDetail,
             responses=responses(DELETECAR_ERRORS, 200))
@@ -239,7 +243,7 @@ def deleteNote(car_id: CarId, item_id: ItemId, key: Key, revision: Revision, db:
             responses=responses(DELETECAR_ERRORS, 200))
 def putBodyPart(car_id: CarId, part_id: PartId, key: Key, revision: Revision, body: wire.BodyPartInput, db: Database, owner: Owner, confirmation: Confirm = None):
     return store.mutate(db, owner, key, "PUT", "putBodyPart", {'car_id': car_id, 'part_id': part_id},
-                        body.model_dump(), revision, confirmation)[1]
+                        _source_command(body), revision, confirmation)[1]
 
 @router.post("/api/cars/{car_id}/expenses", operation_id="createExpense", status_code=201, response_model=wire.CarDetail,
             responses=responses(PUTNEGOTIATION_ERRORS, 201))

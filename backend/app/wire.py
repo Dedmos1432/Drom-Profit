@@ -1,6 +1,7 @@
-"""Strict HTTP DTOs for the MVP 1.0 wire contract."""
+"""Strict HTTP DTOs for the MVP 3.0 wire contract."""
 from typing import Annotated, Literal
-from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, model_validator
+from pydantic_core import PydanticCustomError
 
 
 class WireModel(BaseModel):
@@ -192,10 +193,16 @@ class Accident(WireModel):
     severity: Literal['minor', 'moderate', 'critical', 'unknown']
 
 
+WorkKind = Literal["repair", "replace"]
+EstimatedWorkAmount = Annotated[int, Field(ge=0, le=10**12, json_schema_extra={"format": "int64"})]
+
+
 class DefectInput(WireModel):
     title: Annotated[str, Field(min_length=1, max_length=200)]
     comment: Annotated[str, Field(min_length=1, max_length=4000)] | None = None
     severity: Literal['minor', 'moderate', 'critical', 'unknown']
+    requires_remediation: bool = Field(default_factory=lambda: True)
+    estimated_work_amount: EstimatedWorkAmount | None = None
 
 
 class Defect(WireModel):
@@ -203,19 +210,32 @@ class Defect(WireModel):
     title: Annotated[str, Field(min_length=1, max_length=200)]
     comment: Annotated[str, Field(min_length=1, max_length=4000)] | None
     severity: Literal['minor', 'moderate', 'critical', 'unknown']
+    requires_remediation: bool
 
 
 class BodyPartInput(WireModel):
+    model_config = ConfigDict(json_schema_extra={
+        "anyOf": [{"required": ["work_kind"]}, {"required": ["repair_required"]}],
+    })
     status: Literal['unchecked', 'original', 'painted', 'replaced']
-    repair_required: bool
+    work_kind: WorkKind | None = None
+    repair_required: bool = Field(default_factory=lambda: False, deprecated=True)
+    estimated_work_amount: EstimatedWorkAmount | None = None
     paint_thickness_um: Annotated[float, Field(ge=0, le=100000, json_schema_extra={'x-max-decimal-places': 3})] | None
     comment: Annotated[str, Field(min_length=1, max_length=4000)] | None = None
+
+    @model_validator(mode="after")
+    def require_work_field(self):
+        if self.model_fields_set.isdisjoint({"work_kind", "repair_required"}):
+            raise PydanticCustomError("work_field_required", "Укажите вид работ")
+        return self
 
 
 class BodyPart(WireModel):
     part_id: Literal['front-bumper', 'hood', 'front-left-fender', 'front-right-fender', 'rear-left-door', 'front-right-door', 'rear-right-door', 'rear-left-fender', 'rear-right-fender', 'roof', 'trunk-lid', 'rear-bumper', 'front-left-door']
     status: Literal['unchecked', 'original', 'painted', 'replaced']
-    repair_required: bool
+    work_kind: WorkKind | None
+    repair_required: bool = Field(deprecated=True)
     paint_thickness_um: Annotated[float, Field(ge=0, le=100000, json_schema_extra={'x-max-decimal-places': 3})] | None
     comment: Annotated[str, Field(min_length=1, max_length=4000)] | None
 
@@ -226,6 +246,7 @@ class BodySummary(WireModel):
     painted_count: Annotated[int, Field(ge=0, le=13, json_schema_extra={'format': 'int32'})]
     replaced_count: Annotated[int, Field(ge=0, le=13, json_schema_extra={'format': 'int32'})]
     repair_count: Annotated[int, Field(ge=0, le=13, json_schema_extra={'format': 'int32'})]
+    replacement_required_count: Annotated[int, Field(ge=0, le=13, json_schema_extra={"format": "int32"})]
     all_clear: bool
 
 
