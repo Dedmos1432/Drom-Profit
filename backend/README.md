@@ -1,6 +1,6 @@
 # Backend
 
-Core Backend Drom Profit обслуживает анонимные выборки автомобилей, пользовательские записи и расчёт стоимости через REST API 2.0.0.
+Core Backend Drom Profit обслуживает анонимные выборки автомобилей, пользовательские записи и расчёт стоимости через REST API 3.0.0.
 
 ## Стек
 
@@ -169,3 +169,51 @@ python3 tests/smoke_demo.py
 <a name="создание-локального-env"></a>
 
 Для API 0.3.0 используйте отдельный checkout исходной версии. [Исторический README Backend и создание .env](https://github.com/Dedmos1432/Drom-Profit/blob/b75ea2e189cebd70136e8a3031b95155b95f6a99/backend/README.md#создание-локального-env)
+
+### Интеграционный стенд API 3.0.0
+
+Выполняйте команды из `backend/`. Для демонстрации и тестов используются отдельные проекты `drom-final-core-demo` и `drom-final-core-test`. Создайте каталоги секретов один раз.
+
+```bash
+mkdir -p .local
+sh prepare-compose.sh dev .local/final-core-demo
+sh prepare-compose.sh test .local/final-core-test
+printf '%s\n' 'DROM_CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173' >> .local/final-core-demo/compose.env
+cat > .local/final-core-ports.yaml <<'YAML'
+services:
+  api-loopback:
+    command: ["18080", "backend", "8000"]
+    ports: !override ["127.0.0.1:18080:18080"]
+YAML
+dev() { docker compose -f compose.yaml -f .local/final-core-ports.yaml --env-file .local/final-core-demo/compose.env -p drom-final-core-demo "$@"; }
+test_stack() { docker compose --env-file .local/final-core-test/compose.env -p drom-final-core-test --profile test "$@"; }
+dev build backend
+dev up -d --wait postgres redis
+dev exec -T postgres psql -U drom -d drom_profit -Atc 'SELECT current_database(), current_user'
+dev up -d --wait backend redis api-loopback
+dev exec -T backend python -m alembic heads
+dev exec -T backend python -m alembic current
+DROM_SMOKE_API=http://127.0.0.1:18080 python3 tests/smoke_refinement.py
+```
+
+Ожидаемая ревизия базы — `0007_final_refinement`. Если стандартные диапазоны Docker заняты, задайте свободные непересекающиеся подсети в локальном Compose override через `networks.<имя>.ipam.config`. Сети Backend, PostgreSQL и Redis сохраняют `internal: true`, а профиль приложения использует `DROM_LISTINGS_SOURCE=demo`.
+
+Web на том же ПК использует `http://127.0.0.1:18080`. Его точный origin задаётся в `compose.env`. Для Android Emulator с доступом к loopback хоста используется `http://10.0.2.2:18080` в debug-конфигурации с разрешённым HTTP. Для устройства с ADB можно пробросить `adb reverse tcp:18080 tcp:18080` и подключиться к `http://127.0.0.1:18080` на устройстве. Стенд слушает loopback хоста. Для доступа с другого компьютера нужен согласованный туннель. Остановка через `dev stop` и `test_stack stop` сохраняет именованные тома демо-стенда.
+
+Создайте сессию через `POST /api/session` и передавайте `Authorization: Bearer <token>`. В `POST /api/cars/import` передайте UUID в `Idempotency-Key` и JSON `{"url":"https://auto.drom.ru/demo/990000001.html"}`. Доступны шесть ссылок с ID `990000001`–`990000006` из [синтетических снимков](../shared/fixtures/import-snapshots.json). Для команд по автомобилю добавьте `X-Car-Revision` из последнего `CarDetail`.
+
+| Команда | JSON и ожидаемый результат |
+|---|---|
+| `PUT /api/cars/{car_id}/body/hood` | `{"status":"painted","work_kind":"repair","paint_thickness_um":null,"estimated_work_amount":30000}` создаёт один расход. В ответе `repair_required: true`. |
+| Смена ремонта на замену | `{"status":"painted","work_kind":"replace","paint_thickness_um":null}` сохраняет UUID, сумму и учёт. `replacement_required_count` учитывает эту деталь. |
+| `POST /api/cars/{car_id}/defects` | `{"title":"Синтетический недостаток","severity":"minor","requires_remediation":false}` сохраняет недостаток без расхода и устанавливает `technical_status: "found"`. |
+| `PUT /api/cars/{car_id}/defects/{item_id}` | При `requires_remediation: true` значение `"estimated_work_amount":0` сохраняет нулевую оценку. Пропущенный ключ сохраняет сумму существующей связи, явный `null` очищает её. |
+| Снятие работ | Кузов принимает `work_kind: null`, недостаток — `requires_remediation: false`. Если у удаляемой связи есть сумма, сервер возвращает `409 confirmation_required` с планом и токеном. |
+
+Сумма в ответе читается из `expenses[].amount` по `body_part_id` или `technical_defect_id`. Для подтверждения повторите команду с новым `Idempotency-Key`, исходной ревизией и `X-Confirmation-Token` из плана. При потере успешного ответа повторите команду с теми же телом, ревизией, ключом и токеном, если он использовался. Исторический replay сохраняет исходную ревизию, поэтому клиент применяет ответ с учётом уже известной ревизии. Клиенту 2.1.0 со строгим декодированием нужен обновлённый APK для работы с обязательными полями ответа 3.0.0.
+
+### Проверка восстановления с 0006
+
+На синтетической копии проверьте `current_database()` и Alembic-ревизию. Снимите `pg_dump -Fc` до миграции, восстановите через `pg_restore --exit-on-error --single-transaction` в пустую БД отдельного экземпляра и сравните ревизии, владельцев, UUID, суммы и учёт. После `alembic upgrade head` сверяйте `GET /api/cars/{car_id}` и строки связей с исходным снимком. Сценарий `migration.0006_existing_links` и отказ при несогласованных связях проверяет `tests/test_final_refinement_migration.py`.
+
+Для возврата к точке 0006 восстановите проверенную копию в отдельную пустую БД. API 2.1.0 не выражает назначенную замену (`work_kind=replace`) и недостаток без работ (`requires_remediation=false`). После появления таких записей восстановление снимка требует отдельного решения по сохранению новых данных.
