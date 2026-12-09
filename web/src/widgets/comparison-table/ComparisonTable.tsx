@@ -53,7 +53,7 @@ function ListingLink({ car }: { car: Car }) {
 }
 
 type Open = (car: Car, target: Entry | 'description' | 'report' | 'remove') => void;
-type Tone = 'neutral' | 'warning' | 'positive' | 'danger' | 'info' | 'painted' | 'replaced';
+type Tone = 'neutral' | 'warning' | 'positive' | 'danger' | 'info' | 'painted' | 'replaced' | 'bodyRepair';
 type Block = 'economy' | 'notes' | 'features';
 type Column = (car: Car) => ReactNode;
 
@@ -211,7 +211,7 @@ function bodyTags(car: Car) {
   return (
     <>
       {repairs > 0 && (
-        <Badge tone="warning">
+        <Badge tone="bodyRepair">
           Ремонт {repairs} {repairs === 1 ? 'детали' : 'деталей'}
         </Badge>
       )}
@@ -797,7 +797,7 @@ export function ComparisonTable({
               onClick={() => open(car, { section: 'body' })}
             >
               <BodyDiagram parts={car.body_parts} compact />
-              <span className={styles.tagStack}>{bodyTags(car)}</span>
+              <span className={styles.bodySummary}>{bodyTags(car)}</span>
             </button>
           ))}
           {row('Техническое состояние', (car) => (

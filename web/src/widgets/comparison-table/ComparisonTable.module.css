@@ -311,8 +311,8 @@
 }
 .total {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
-  column-gap: 8px;
+  grid-template-columns: minmax(min(98.5px, 50%), 1fr) minmax(0, max-content);
+  column-gap: 4px;
   align-items: start;
 }
 .total > div {
@@ -414,6 +414,18 @@
   display: flex;
   align-items: start;
   gap: 6px;
+}
+
+.bodySummary {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bodyRepair {
+  color: #8d420b;
+  background: #fff0e1;
 }
 
 .badge {
