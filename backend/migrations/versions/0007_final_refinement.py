@@ -10,8 +10,9 @@ depends_on = None
 
 
 def upgrade():
-    # Keep the preflight and backfill on the same consistent set of existing links.
-    op.execute("LOCK TABLE technical_defects, body_part_inspections, expenses IN ACCESS EXCLUSIVE MODE")
+    # Keep the preflight and backfill on the same consistent set of existing rows.
+    op.execute("LOCK TABLE cars, accident_events, technical_defects, body_part_inspections, expenses, benefits "
+               "IN SHARE ROW EXCLUSIVE MODE")
     op.execute("""
         DO $$
         BEGIN
@@ -33,6 +34,24 @@ def upgrade():
                    OR (e.origin = 'technical_defect' AND d.id IS NULL)
             ) THEN
                 RAISE EXCEPTION 'Core 0007: inconsistent existing expense links';
+            END IF;
+            IF EXISTS (
+                SELECT 1 FROM cars c
+                WHERE (c.accident_status = 'found') <> EXISTS (
+                    SELECT 1 FROM accident_events a WHERE a.car_id = c.id
+                ) OR (c.technical_status = 'found') <> EXISTS (
+                    SELECT 1 FROM technical_defects d WHERE d.car_id = c.id
+                )
+            ) THEN
+                RAISE EXCEPTION 'Core 0007: inconsistent existing inspection statuses';
+            END IF;
+            -- PostgreSQL SUM(bigint) returns numeric. Include all rows and ignore unknown estimates.
+            IF EXISTS (
+                SELECT 1 FROM expenses GROUP BY car_id HAVING sum(amount) > 1000000000000
+            ) OR EXISTS (
+                SELECT 1 FROM benefits GROUP BY car_id HAVING sum(amount) > 1000000000000
+            ) THEN
+                RAISE EXCEPTION 'Core 0007: existing estimates exceed the group limit';
             END IF;
         END
         $$;
