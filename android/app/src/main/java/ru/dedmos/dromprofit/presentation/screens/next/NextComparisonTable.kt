@@ -41,6 +41,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
@@ -269,22 +270,26 @@ private fun ComparisonColumns.ComparisonRows(open: (CarDetail, String) -> Unit, 
             else Text(if (car.listing.text("description_status") == "absent") "Нет описания" else "Описание недоступно", color = Muted)
         }
         GridLine(ComparisonRow.REPORT) { car ->
-            car.reportUrl?.let { url -> CellLink("Открыть отчёт ↗") { safeOpen(url, uri::openUri) } }
+            car.reportUrl?.let { url ->
+                OutlinedButton(onClick = { safeOpen(url, uri::openUri) },
+                    contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Открыть отчёт") }
+            }
             CellLink(if (car.reportUrl == null) "+ Добавить ссылку" else "Управлять ссылкой") {
                 open(car, "report")
             }
         }
         GridLine(ComparisonRow.RECORDS) { car ->
-            OutlinedButton(
-                onClick = { open(car, "all") },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-            ) {
-                Text(
-                    if (car.hasUserRecords) "Все записи" else "Добавить информацию",
-                    style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center,
-                )
+            val modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            val padding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            val action = { open(car, "all") }
+            if (car.hasUserRecords) {
+                OutlinedButton(onClick = action, modifier = modifier, contentPadding = padding) {
+                    Text("Все записи", textAlign = TextAlign.Center)
+                }
+            } else {
+                Button(onClick = action, modifier = modifier, contentPadding = padding) {
+                    Text("Добавить информацию", textAlign = TextAlign.Center)
+                }
             }
         }
         GridLine(ComparisonRow.NOTES, detailsLabel = "Тексты заметок") { car ->
@@ -301,12 +306,8 @@ private fun ComparisonColumns.ComparisonRows(open: (CarDetail, String) -> Unit, 
         }
         GridLine(ComparisonRow.ECONOMY, detailsLabel = "Детали стоимости") { car ->
             Text(money(car.economy.long("comparison_total")), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            val added = car.economy.long("red_tag_amount") ?: 0L
-            val saved = car.economy.long("green_tag_amount") ?: 0L
-            if (added > 0) Tag("+${money(added)}", "danger")
-            if (saved > 0) Tag("−${money(saved)}", "positive")
-            val unpriced = car.economy.long("unpriced_expense_count") ?: 0L
-            if (unpriced > 0) Text("Без суммы · $unpriced", style = MaterialTheme.typography.bodySmall, color = Muted)
+            EconomyPill(expensePill(car), true) { open(car, "expenses") }
+            EconomyPill(benefitPill(car), false) { open(car, "benefits") }
             if ((car.economy.long("comparison_total") ?: 0L) < 0) Text("Персональная ценность преимуществ превышает затраты на приобретение", style = MaterialTheme.typography.bodySmall, color = Muted)
         }
         if (isExpanded(ComparisonRow.ECONOMY) && expansion.isDetailed(ComparisonRow.ECONOMY)) {
@@ -317,24 +318,10 @@ private fun ComparisonColumns.ComparisonRows(open: (CarDetail, String) -> Unit, 
                 CellLink(price?.let(::money) ?: "+ Указать") { open(car, "bargain") }
             }
             GridLine(ComparisonRow.EXPENSES) { car ->
-                val amount = car.economy.long("expenses_total") ?: 0L
-                val count = car.economy.long("expense_count") ?: 0L
-                val label = when {
-                    amount > 0 -> "+${money(amount)}"
-                    count > 0 -> money(0)
-                    else -> "+ Добавить"
-                }
-                CellLink(label, color = if (amount > 0) ErrorText else LinkBlue) {
-                    open(car, "expenses")
-                }
-                val unpriced = car.economy.long("unpriced_expense_count") ?: 0L
-                if (unpriced > 0) Text("Без суммы · $unpriced", style = MaterialTheme.typography.bodySmall, color = Muted)
+                EconomyPill(expensePill(car), true) { open(car, "expenses") }
             }
             GridLine(ComparisonRow.BENEFITS) { car ->
-                val amount = car.economy.long("benefits_total") ?: 0L
-                val count = car.economy.long("included_benefit_count") ?: 0L
-                if (amount > 0) Text("−${money(amount)}", color = SuccessText)
-                CellLink(if (count > 0) "Учтено · $count" else "+ Добавить") { open(car, "benefits") }
+                EconomyPill(benefitPill(car), false) { open(car, "benefits") }
             }
             GridLine(ComparisonRow.ACQUISITION_COST) {
                 Text(money(it.economy.long("acquisition_cost")), fontWeight = FontWeight.Bold)
@@ -343,7 +330,7 @@ private fun ComparisonColumns.ComparisonRows(open: (CarDetail, String) -> Unit, 
                 val prices = car.negotiationPrices()
                 val label = when {
                     prices.targetPrice == null -> "Нет данных"
-                    prices.targetPrice <= 0L -> "Нет положительной цены"
+                    prices.targetPrice <= 0L -> "Нет положительного ориентира"
                     else -> money(prices.targetPrice)
                 }
                 CellLink(label, color = ActionText) { open(car, "bargain") }
@@ -370,21 +357,30 @@ private fun ComparisonColumns.ComparisonRows(open: (CarDetail, String) -> Unit, 
         GridLine(ComparisonRow.LEGAL) { car -> CategoryCell(car.legal, legalLossNames, "Нет рисков", "danger") { open(car, "legal") } }
         GridLine(ComparisonRow.USAGE) { car -> CategoryCell(car.usage, usageLossNames, "Не выявлены", "warning") { open(car, "usage") } }
         GridLine(ComparisonRow.BODY) { car ->
-            Column(Modifier.fillMaxWidth().clickable { open(car, "body") }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                NextBodyDiagram(car.bodyParts, Modifier.fillMaxWidth().height(84.dp), compact = true)
-                val summary = car.bodySummary
-                val count = summary.long("checked_count") ?: 0L
-                if (count == 0L) Tag("Не проверено")
-                else {
-                    for ((key, label, tone) in listOf(Triple("repair_count", "Ремонт", "danger"), Triple("painted_count", "Окрашены", "warning"), Triple("replaced_count", "Заменены", "info"))) {
-                        val value = summary.long(key) ?: 0L
-                        if (value > 0) Tag("$label · $value", tone)
+            Row(
+                Modifier.fillMaxWidth().clickable { open(car, "body") },
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NextBodyDiagram(car.bodyParts, Modifier.width(32.dp).height(72.dp), compact = true)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val summary = car.bodySummary
+                    val count = summary.long("checked_count") ?: 0L
+                    if (count == 0L) Tag("Не проверено")
+                    else {
+                        val tags = listOf(
+                            Triple("painted_count", "Окрашены", "info"),
+                            Triple("replaced_count", "Заменены", "purple"),
+                            Triple("repair_count", "Ремонт", "warning"),
+                            Triple("replacement_required_count", "Замена", "danger"),
+                        )
+                        tags.forEach { (key, label, tone) ->
+                            val value = summary.long(key) ?: 0L
+                            if (value > 0) Tag("$label · $value", tone)
+                        }
+                        if (summary.flag("all_clear")) Tag("Без замечаний", "positive")
+                        Text("Проверено $count из 13", style = MaterialTheme.typography.bodySmall, color = Muted)
                     }
-                    if (summary.flag("all_clear")) Tag("Без замечаний", "positive")
-                    else if ((summary.long("normal_count") ?: 0L) > 0 && listOf("repair_count", "painted_count", "replaced_count").all { (summary.long(it) ?: 0L) == 0L }) {
-                        Tag("В норме · ${summary.long("normal_count")}", "positive")
-                    }
-                    Text("Проверено $count из 13", style = MaterialTheme.typography.bodySmall, color = Muted)
                 }
             }
         }
@@ -524,6 +520,51 @@ private fun ComparisonColumns.CharacteristicRow(
     }
 }
 
+internal data class EconomyPillText(val label: String, val detail: String? = null)
+
+internal fun expensePill(car: CarDetail): EconomyPillText {
+    val economy = car.economy
+    val count = economy.long("expense_count") ?: 0L
+    val included = economy.long("included_expense_count") ?: 0L
+    val unpriced = economy.long("unpriced_expense_count") ?: 0L
+    val amount = economy.long("red_tag_amount")
+    return when {
+        count == 0L -> EconomyPillText("+ Расходы")
+        included == 0L -> EconomyPillText("Расходы")
+        included == unpriced -> EconomyPillText("Оценить расходы")
+        else -> EconomyPillText(
+            if (amount != null && amount > 0L) "+${money(amount)}" else money(amount),
+            "$unpriced не оценено".takeIf { unpriced > 0L },
+        )
+    }
+}
+
+internal fun benefitPill(car: CarDetail): EconomyPillText = when {
+    car.economy.long("benefit_count") == 0L -> EconomyPillText("+ Преимущества")
+    car.benefits.none { it.flag("included") && it.long("amount") != null } -> EconomyPillText("Преимущества")
+    else -> EconomyPillText(money(car.economy.long("green_tag_amount")))
+}
+
+@Composable
+private fun EconomyPill(text: EconomyPillText, expense: Boolean, open: () -> Unit) {
+    val contentColor = if (expense) ErrorText else SuccessText
+    Surface(
+        onClick = open,
+        modifier = Modifier.heightIn(min = 48.dp),
+        color = contentColor.copy(alpha = 0.12f),
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Column(
+            Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(text.label, color = contentColor, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium)
+            text.detail?.let { Text(it, color = contentColor, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) }
+        }
+    }
+}
+
 @Composable
 private fun CellLink(
     text: String,
@@ -576,6 +617,7 @@ private fun Tag(text: String, tone: String = "neutral") {
         "danger" -> ErrorBackground to ErrorText
         "warning" -> WarningBackground to WarningText
         "info" -> ActionBackground to ActionText
+        "purple" -> Color(0xFFF0E8F8) to Color(0xFF63338D)
         else -> DisabledBackground to Muted
     }
     Text(text, Modifier.background(colors.first, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp), color = colors.second, fontSize = 13.sp, lineHeight = 17.sp)

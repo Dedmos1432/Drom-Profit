@@ -101,7 +101,9 @@ internal class DemoComparisonRepository(
         val current = cars[index]
         if (current.money("revision") != attempt.revision) throw demoError("revision_conflict", "Данные изменились. Проверьте новые значения и повторите действие.")
         val deleting = command.method.equals("DELETE", true) && path.split('/').size == 3
-        val updated = if (deleting) null else current.deepCopy().apply { changeDemo(this, command); projectDemo(this) }
+        val updated = if (deleting) null else current.deepCopy().apply {
+            projectDemo(this, changeDemo(this, command))
+        }
         val losses = demoLosses(current, updated, path)
         val plan = attempt.confirmationToken?.let(plans::getAsJsonObject)
         if (losses.isNotEmpty() && (plan == null || plan.text("digest") != digest || plan.money("expires") <= now)) {
@@ -130,11 +132,20 @@ internal class DemoComparisonRepository(
     private suspend fun load(): JsonObject {
         snapshots.read(scope)?.let { stored ->
             val data = JsonParser.parseString(stored).asJsonObject
-            val oldCars = data.objects("cars").filterNot { it.has("negotiation") }
-            if (oldCars.isNotEmpty()) {
-                oldCars.forEach(::projectDemo)
-                save(data)
+            var upgraded = false
+            data.objects("cars").forEach {
+                if (!it.has("negotiation")) {
+                    projectDemo(it)
+                    upgraded = true
+                } else if (upgradeDemoResponse(it)) {
+                    upgraded = true
+                }
             }
+            data.getAsJsonObject("replay").entrySet().forEach { (_, entry) ->
+                val saved = entry.asJsonObject.get("result")
+                if (saved?.isJsonObject == true && upgradeDemoResponse(saved.asJsonObject)) upgraded = true
+            }
+            if (upgraded) save(data)
             return data
         }
         val initial = when (scenario) {

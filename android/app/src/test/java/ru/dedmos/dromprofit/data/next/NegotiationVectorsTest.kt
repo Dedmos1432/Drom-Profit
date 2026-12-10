@@ -52,9 +52,9 @@ class NegotiationVectorsTest {
                     val gap = requireNotNull(prices.difference)
                     assertEquals(name, expected["target_price_gap"].asLong, gap)
                     val label = when (expected["assessment"].asString) {
-                        "above" -> "Выше целевой цены"
-                        "below" -> "Ниже целевой цены"
-                        "equal" -> "Совпадает с целевой ценой"
+                        "above" -> "Выше ориентира для торга"
+                        "below" -> "Ниже ориентира для торга"
+                        "equal" -> "Совпадает с ориентиром для торга"
                         else -> error("Unknown assessment in $name")
                     }
                     assertEquals(name, label, differenceLabel(gap))

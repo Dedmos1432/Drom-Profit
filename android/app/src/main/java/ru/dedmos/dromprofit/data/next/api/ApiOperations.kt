@@ -41,4 +41,4 @@ internal val apiOperations = listOf(
         ApiOperation("setBenefitInclusion", "PUT", "api/cars/{car_id}/benefits/{item_id}/inclusion", 200, InclusionInputDto::class.java),
 )
 
-internal const val apiSchemaSha256 = "46a79f94cc09f87abed1229bbac4f4f7322519c5031751a5cd5bb1951667b3eb"
+internal const val apiSchemaSha256 = "225944a42e9e562171ff4b25f4b81862e13d6254632e225469f3b1f783806426"

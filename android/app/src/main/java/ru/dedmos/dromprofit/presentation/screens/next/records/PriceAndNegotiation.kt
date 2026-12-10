@@ -84,14 +84,14 @@ internal fun PriceAndNegotiation(
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                "Целевая цена покупки",
+                "Ориентир для торга",
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
             val target = prices.targetPrice
             when {
                 target == null -> Text("Нет данных", style = MaterialTheme.typography.bodyLarge)
-                target <= 0L -> Text("Нет положительной целевой цены", style = MaterialTheme.typography.bodyLarge)
+                target <= 0L -> Text("Нет положительного ориентира", style = MaterialTheme.typography.bodyLarge)
                 else -> Text(nextMoney(target), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             }
             if (prices.isProvisional) {
@@ -180,7 +180,7 @@ internal fun PriceAndNegotiation(
         Surface(color = WarningBackground, contentColor = WarningText, shape = MaterialTheme.shapes.medium) {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(expenseCountWithoutPrice(prices.unpricedExpenses), fontWeight = FontWeight.SemiBold)
-                Text("Целевая цена может измениться после уточнения расходов.", style = MaterialTheme.typography.bodySmall)
+                Text("Ориентир для торга может измениться после уточнения расходов.", style = MaterialTheme.typography.bodySmall)
             }
         }
     }

@@ -17,6 +17,7 @@ import ru.dedmos.dromprofit.domain.next.ConfirmationPlan
 import ru.dedmos.dromprofit.domain.next.RecordData
 import ru.dedmos.dromprofit.domain.next.WriteCommand
 import ru.dedmos.dromprofit.presentation.screens.next.NextOperationDialog
+import ru.dedmos.dromprofit.presentation.screens.next.records.NextCarDialog
 import ru.dedmos.dromprofit.presentation.screens.next.records.PriceAndNegotiation
 import ru.dedmos.dromprofit.presentation.ui.theme.DromProfitTheme
 
@@ -87,9 +88,50 @@ class NextConfirmationAndPricesTest {
         ui.onNodeWithText("Скидка продавца", substring = true).assertDoesNotExist()
         for (target in listOf(0L, -1L)) {
             ui.runOnIdle { card = card(target = target); version++ }
-            ui.onNodeWithText("Нет положительной целевой цены").performScrollTo().assertIsDisplayed()
+            ui.onNodeWithText("Нет положительного ориентира").performScrollTo().assertIsDisplayed()
             ui.onNodeWithText("По цене объявления").assertDoesNotExist()
-            ui.onNodeWithText("выше целевой цены", substring = true, ignoreCase = true).assertDoesNotExist()
+            ui.onNodeWithText("выше ориентира для торга", substring = true, ignoreCase = true).assertDoesNotExist()
+        }
+    }
+
+    @Test fun firstDefectOnlyChangesStatusAfterPostAndCancellationSendsNothing() {
+        var current by mutableStateOf(CarDetail(mapOf(
+            "id" to "car-1", "revision" to 1L, "technical_status" to "unchecked",
+            "listing" to mapOf("brand" to "Toyota", "model" to "Camry"),
+        )))
+        val sent = mutableListOf<WriteCommand>()
+        ui.setContent {
+            DromProfitTheme {
+                NextCarDialog(current, "technical", false, null, { command, after ->
+                    sent += command
+                    val status = if (command.method == "POST") "found" else command.body?.get("status")
+                    val defects = if (command.method == "POST") listOf(command.body.orEmpty() + ("id" to "defect-1"))
+                        else emptyList()
+                    current = CarDetail(current.fields + mapOf("technical_status" to status, "defects" to defects))
+                    after()
+                }, {})
+            }
+        }
+        ui.onNodeWithText("Добавить недостаток").assertDoesNotExist()
+        ui.onNodeWithText("Не проверено").performClick()
+        ui.onNodeWithText("Обнаружены недостатки").performClick()
+        ui.runOnIdle { assertEquals(emptyList<WriteCommand>(), sent) }
+        ui.onNodeWithText("Отмена").performScrollTo().performClick()
+        ui.onNodeWithText("Не проверено").assertExists()
+        ui.runOnIdle { assertEquals(emptyList<WriteCommand>(), sent) }
+
+        ui.onNodeWithText("Не проверено").performClick()
+        ui.onNodeWithText("Без замечаний").performClick()
+        ui.onNodeWithText("Без замечаний").assertExists()
+        ui.runOnIdle { assertEquals("PUT", sent.single().method) }
+        ui.onNodeWithText("Без замечаний").performClick()
+        ui.onNodeWithText("Обнаружены недостатки").performClick()
+        ui.onAllNodes(hasSetTextAction())[0].performScrollTo().performTextInput("Синтетический недостаток")
+        ui.onNodeWithText("Сохранить").performScrollTo().performClick()
+        ui.onNodeWithText("Добавить недостаток").assertExists()
+        ui.runOnIdle {
+            assertEquals(listOf("PUT", "POST"), sent.map(WriteCommand::method))
+            assertEquals(false, sent.last().body?.get("requires_remediation"))
         }
     }
 

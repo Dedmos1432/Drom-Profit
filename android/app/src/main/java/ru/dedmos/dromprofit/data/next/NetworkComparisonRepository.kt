@@ -41,7 +41,7 @@ internal class NetworkComparisonRepository(
     override suspend fun getCars(): List<CarDetail> = request { service ->
         val token = token(service)
         val cars = requireNotNull(read(service.listCars(headers(token)), token, 200)).map { it.toDomain() }
-        snapshots.save(NextSnapshot(scope(token), NextJson.encode(cars.map(CarDetail::fields))))
+        saveSnapshot(token, cars)
         cars
     }
 
@@ -84,19 +84,28 @@ internal class NetworkComparisonRepository(
             if (current.none { it.id == car.id }) current + car
             else current.map { if (it.id == car.id && it.revision < car.revision) car else it }
         }
-        snapshots.save(NextSnapshot(scope(token), NextJson.encode(revised.map(CarDetail::fields))))
+        saveSnapshot(token, revised)
         car
     }
 
     override suspend fun restartSession() = request { service ->
         val oldToken = tokenFile?.readOrNull()
         createToken(service)
-        oldToken?.let { snapshots.clear(scope(it)) }
+        oldToken?.let {
+            snapshots.clear(scope(it))
+            snapshots.clear(previousScope(it))
+        }
         rejected.value = false
     }
 
     private fun headers(token: String) = mapOf("Authorization" to "Bearer $token", "Accept" to "application/json")
-    private fun scope(token: String) = endpoint + "/" + token.sha256()
+    private fun previousScope(token: String) = endpoint + "/" + token.sha256()
+    private fun scope(token: String) = previousScope(token) + "/v3"
+
+    private suspend fun saveSnapshot(token: String, cars: List<CarDetail>) {
+        snapshots.save(NextSnapshot(scope(token), NextJson.encode(cars.map(CarDetail::fields))))
+        snapshots.clear(previousScope(token))
+    }
     private suspend fun token(service: NextApi): String = tokenFile?.readOrNull()?.takeIf(String::isNotBlank)
         ?: createToken(service)
 
